@@ -108,7 +108,7 @@ The NixOS image takes everything from the flake.
 
 | Component | Source | Where it runs |
 |---|---|---|
-| mesa with the d3d12 changes | `weaselway/mesa`, branch `mesa-26.2.7-wsl` | user distro (`/run/opengl-driver`) |
+| mesa with the d3d12 changes | `weaselway/mesa`, branch `mesa-26.2.8-wsl` | user distro (`/run/opengl-driver`) |
 | dxgdrm kernel module | `weaselway/dxgdrm` flake | user distro kernel, loaded from the store |
 | weaselwayd | [weaselwayd/](weaselwayd) in this repo | user distro, as a unit of the user manager |
 | mutter | nixpkgs, plus three patches (`nix/mutter-*.patch`) | user distro (gnome-shell links it) |
@@ -173,7 +173,7 @@ problems that show up there but are unrelated to RDP:
 
 - **weaselway** (this repository): the flake, the NixOS modules, the overlay, the image
   configuration, weaselwayd, the shell scripts and the install script for other distros.
-- **mesa**: the image builds the branch `mesa-26.2.7-wsl` with nixpkgs' Mesa package definition.
+- **mesa**: the image builds the branch `mesa-26.2.8-wsl` with nixpkgs' Mesa package definition.
   `mesa-26.3.1-wsl` and `main` carry the same commits on top of the 26.3.1 tag and upstream main.
   The image builds `mesa-26.3.1-wsl` while nixpkgs' Mesa is 26.3 (nixos-unstable now), and `main`
   once it is 27 or newer, because nixpkgs' package only builds the Mesa major it targets. The
@@ -563,7 +563,7 @@ for any commit that CI has built.
 To build against unpushed commits of `freerdp` or `dxgdrm`, override the input, for example
 `--override-input freerdp 'git+file:../freerdp?ref=main'`. For mesa, point `src` of
 `weaselway-mesa` in [nix/overlay.nix](nix/overlay.nix) at a local checkout for the build, for
-example `builtins.fetchGit { url = "/path/to/mesa"; ref = "mesa-26.2.7-wsl"; }`, and build with
+example `builtins.fetchGit { url = "/path/to/mesa"; ref = "mesa-26.2.8-wsl"; }`, and build with
 `--impure`.
 
 ### Building on aarch64

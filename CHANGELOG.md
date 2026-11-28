@@ -3,6 +3,22 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- Mesa 26.2.8. Images on nixos-unstable stay on Mesa 26.3.1 and get the
+  dzn, d3d12 and VA fixes that 26.2.8 brings.
+- Hardware video decoding (VA-API) works in more players and for more
+  videos. Firefox decodes in hardware when its media sandbox is off,
+  instead of falling back to software. GStreamer hands decoded frames to
+  the display without copying them, so 1080p60 H.264, HEVC and VP9 play at
+  60 fps without dropped frames. mpv no longer crashes when it starts
+  VA-API decoding, and it shows 10-bit video through the dma-buf path.
+  VP9 videos smaller than 64x64 decode in hardware, and VP9 videos with
+  chroma quantizer deltas get the right colours. On an Intel HD 630, HEVC
+  videos that change their stream parameters no longer hang the decoder.
+- mpv's `--vo=gpu-next` works on NVIDIA GPUs. It failed with
+  `VK_ERROR_OUT_OF_HOST_MEMORY` when ending a command buffer.
+
 ## v1.11.0 - 2026-11-27
 
 - GNOME's hot corner works in a fullscreen viewer: pushing the mouse into
