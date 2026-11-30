@@ -465,6 +465,7 @@ ones you are most likely to need:
 | `/sdl-touchpad-raw` | Send every touchpad finger to the desktop (experimental) |
 | `/sdl-show-stats[:<scale>]` | Overlay with frame rate and timings |
 | `/sdl-allow-screensaver:off` | Keep the monitor on while the viewer runs |
+| `/hotkey-mod:<keys>` | Keys to hold for the hotkeys, like `lctrl+lalt` |
 
 The desktop takes the size of the window, also when you resize it later.
 The sections below and [Keyboard, touchpad and audio](#keyboard-touchpad-and-audio)
@@ -484,6 +485,11 @@ these keys:
 | M | Minimize |
 | D | Disconnect and close the viewer |
 | H | Show these keys in the window |
+
+To hold other keys instead, pass them to `/hotkey-mod`, joined by `+`, for
+example `ww-start-viewer /hotkey-mod:lctrl+lalt`. The names are `lctrl`,
+`rctrl`, `lshift`, `rshift`, `lalt`, `ralt`, `lwin` and `rwin`. Each names
+the left or right key only, because the viewer waits for every listed key.
 
 The viewer lets Windows turn the monitor off and start the screen saver
 (`/sdl-allow-screensaver`). Without that option, SDL keeps the monitor on

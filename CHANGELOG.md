@@ -18,6 +18,11 @@ release they led to. Weekly nixpkgs updates are not listed.
   videos that change their stream parameters no longer hang the decoder.
 - mpv's `--vo=gpu-next` works on NVIDIA GPUs. It failed with
   `VK_ERROR_OUT_OF_HOST_MEMORY` when ending a command buffer.
+- `ww-start-viewer /hotkey-mod:lctrl+lalt` changes the keys you hold for
+  the viewer's hotkeys, which are Right Shift+Right Ctrl by default. It
+  takes `lctrl`, `rctrl`, `lshift`, `rshift`, `lalt`, `ralt`, `lwin` and
+  `rwin`, joined by `+`. The images and the installer now use viewer
+  v1.5.1, which adds the option.
 
 ## v1.11.0 - 2026-11-27
 
