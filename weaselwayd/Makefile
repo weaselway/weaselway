@@ -109,6 +109,10 @@ TEST_LIBS := $(shell pkg-config --libs $(TEST_PKGS))
 tests/test-formats: tests/test-formats.c formats.c formats.h
 	$(CC) $(TEST_CFLAGS) -o $@ tests/test-formats.c formats.c $(TEST_LIBS)
 
+# The row copies.
+tests/test-copy: tests/test-copy.c copy.c copy.h
+	$(CC) $(TEST_CFLAGS) -o $@ tests/test-copy.c copy.c
+
 # The monitor layout and the Weaselway::Display parser.
 tests/test-layout: tests/test-layout.c layout.c layout.h wwdisplay.c wwdisplay.h
 	$(CC) $(TEST_CFLAGS) -o $@ tests/test-layout.c layout.c wwdisplay.c
@@ -137,15 +141,16 @@ tests/egl-load: tests/egl-load.c tests/xdg-shell-protocol.c tests/xdg-shell-clie
 	$(CC) $(TEST_CFLAGS) -Itests -o $@ tests/egl-load.c tests/xdg-shell-protocol.c \
 		$(shell pkg-config --cflags --libs wayland-client wayland-egl egl glesv2)
 
-check: tests/test-formats tests/test-layout
+check: tests/test-formats tests/test-layout tests/test-copy
 	tests/test-formats
 	tests/test-layout
+	tests/test-copy
 
 install: weaselwayd
 	install -D -m 0755 weaselwayd $(DESTDIR)$(PREFIX)/bin/weaselwayd
 
 clean:
-	rm -f weaselwayd weaselwayd-asan $(OBJECTS) $(ASAN_OBJECTS) tests/test-formats tests/test-layout tests/selection-tool \
+	rm -f weaselwayd weaselwayd-asan $(OBJECTS) $(ASAN_OBJECTS) tests/test-formats tests/test-layout tests/test-copy tests/selection-tool \
 		tests/rdp-harness tests/egl-load tests/xdg-shell-client-protocol.h tests/xdg-shell-protocol.c \
 		ext-data-control-v1-client-protocol.h ext-data-control-v1-protocol.c \
 		xdg-output-unstable-v1-client-protocol.h xdg-output-unstable-v1-protocol.c

@@ -5,6 +5,7 @@
 /weaselwayd/gfxredir/*.o
 /weaselwayd/tests/test-formats
 /weaselwayd/tests/test-layout
+/weaselwayd/tests/test-copy
 /weaselwayd/tests/selection-tool
 /weaselwayd/tests/rdp-harness
 /weaselwayd/tests/egl-load
