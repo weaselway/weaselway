@@ -158,4 +158,28 @@ void rdp_server_end_frame(struct rdp_server *server, const struct rdp_frame *fra
                           const struct rdp_rect *rect);
 void rdp_server_cancel_frame(struct rdp_server *server, const struct rdp_frame *frame);
 
+/*
+ * Frames over VAIL instead (vail.h), while the client can take them: the
+ * compositor's buffer goes to the client, which copies @rect out of it on its
+ * GPU and acks.
+ *
+ * session   non-zero while the client takes VAIL frames, and another number
+ *           for every client: a buffer shared for an earlier one has to be
+ *           shared again.
+ * buffer    tells the client about a buffer shared as @handle; @handle 0
+ *           retires it.
+ * present   in state RDP_READY only, like begin_frame. Until the client acks,
+ *           the state is RDP_BUSY, and the compositor must not get the
+ *           buffer back: rdp_server_vail_inflight().
+ * fail      VAIL did not work out; gfxredir for the rest of this client, from
+ *           a whole screen.
+ */
+uint64_t rdp_server_vail_session(struct rdp_server *server);
+void rdp_server_vail_buffer(struct rdp_server *server, int output, uint64_t buffer_id,
+                            uint64_t handle, int width, int height, uint32_t format);
+bool rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_id,
+                             const struct rdp_rect *rect);
+bool rdp_server_vail_inflight(struct rdp_server *server, int output);
+void rdp_server_vail_fail(struct rdp_server *server, const char *reason);
+
 #endif

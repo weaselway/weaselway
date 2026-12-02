@@ -54,6 +54,7 @@
 #include "rdp.h"
 #include "screens-wayland.h"
 #include "selection.h"
+#include "vail.h"
 
 #define MAX_IMPORTS 8
 
@@ -66,6 +67,18 @@ struct import {
     EGLImage image;
     GLuint texture;
     GLuint fbo;
+};
+
+/* One scanout buffer opened for VAIL, and shared as @handle with the client
+ * of VAIL session @session; 0 while it is not. */
+struct shared {
+    uint64_t buffer_id;
+    uint64_t last_used;
+    struct vail_resource res;
+    uint64_t session;
+    uint64_t handle;
+    int width, height;
+    uint32_t format;
 };
 
 /* A readback that has been issued and whose pixels have not landed yet. At
@@ -112,6 +125,12 @@ struct output {
     /* The output's scanout and cursor buffers. A compositor flips between a
      * handful. */
     struct import imports[MAX_IMPORTS];
+    /* The same buffers for VAIL, and whether the client's screen came from
+     * VAIL last, which gfxredir's buffers know nothing of. */
+    struct shared shared[MAX_IMPORTS];
+    bool vail_shown;
+    /* The buffer of the last VAIL present. */
+    uint64_t vail_buffer;
 
     /* While no compositor owns the display the client gets placeholder.c's
      * screen, as large as the window it asked for, and while the compositor
@@ -176,6 +195,8 @@ struct weaselwayd {
     struct selection *selection;
     struct wayland_screens *screens;
     struct inhibit *inhibit;
+    /* NULL without /dev/dxg; every frame is read back then. */
+    struct vail *vail;
 
     struct output outputs[DXGDRM_MAX_OUTPUTS];
     /* A compositor owns the display; one flag for all outputs. */
@@ -498,6 +519,98 @@ get_import(struct output *out, uint64_t buffer_id, int fd, uint32_t width, uint3
     import->last_used = ++p->use_counter;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, import->fbo);
     return import;
+}
+
+/* The client is told when a buffer it has goes. */
+static void
+destroy_shared(struct output *out, struct shared *sh)
+{
+    struct weaselwayd *p = out->p;
+
+    if (!sh->buffer_id)
+        return;
+    if (sh->session && sh->session == rdp_server_vail_session(p->rdp))
+        rdp_server_vail_buffer(p->rdp, out->index, sh->buffer_id, 0, 0, 0, 0);
+    vail_close(p->vail, &sh->res);
+    memset(sh, 0, sizeof(*sh));
+}
+
+static void
+destroy_all_shared(struct output *out)
+{
+    for (int i = 0; i < MAX_IMPORTS; i++)
+        destroy_shared(out, &out->shared[i]);
+}
+
+static struct shared *
+find_shared(struct output *out, uint64_t buffer_id)
+{
+    for (int i = 0; i < MAX_IMPORTS; i++) {
+        if (out->shared[i].buffer_id == buffer_id)
+            return &out->shared[i];
+    }
+    return NULL;
+}
+
+/* Open a scanout buffer for VAIL while its descriptor is at hand, in place of
+ * the one that has not been used for the longest. Sharing it with a client
+ * comes later, and needs only what is opened here. */
+static void
+open_shared(struct output *out, uint64_t buffer_id, int fd, int width, int height,
+            uint32_t format)
+{
+    struct shared *sh = find_shared(out, buffer_id);
+
+    if (!sh) {
+        sh = &out->shared[0];
+        for (int i = 1; i < MAX_IMPORTS; i++) {
+            if (out->shared[i].last_used < sh->last_used)
+                sh = &out->shared[i];
+        }
+        destroy_shared(out, sh);
+        if (!vail_open(out->p->vail, fd, &sh->res))
+            return;
+        sh->buffer_id = buffer_id;
+        sh->width = width;
+        sh->height = height;
+        sh->format = format;
+    }
+    sh->last_used = ++out->p->use_counter;
+}
+
+/* Show @rect of the buffer on screen through VAIL. False to read it back
+ * instead: the client takes no VAIL frames, or the buffer cannot be shared. */
+static bool
+present_vail(struct output *out, struct rdp_rect rect)
+{
+    struct weaselwayd *p = out->p;
+    uint64_t session = rdp_server_vail_session(p->rdp);
+    struct shared *sh = find_shared(out, out->buffer_id);
+
+    if (!session || !sh)
+        return false;
+
+    if (sh->session != session) {
+        sh->handle = vail_share(p->vail, &sh->res);
+        if (!sh->handle) {
+            rdp_server_vail_fail(p->rdp, "cannot share a buffer with the host");
+            return false;
+        }
+        sh->session = session;
+        rdp_server_vail_buffer(p->rdp, out->index, sh->buffer_id, sh->handle, sh->width,
+                               sh->height, sh->format);
+    }
+
+    if (!rdp_server_vail_present(p->rdp, out->index, sh->buffer_id, &rect))
+        return false;
+    out->pending = false;
+    out->vail_shown = true;
+    out->vail_buffer = sh->buffer_id;
+    p->frames++;
+    out->frames++;
+    out->stat_frames++;
+    out->stat_pixels += (double)rect.width * rect.height;
+    return true;
 }
 
 static void
@@ -1056,8 +1169,13 @@ fetch_frame(struct output *out, GError **error)
 
     /* The compositor has new buffers for the new size. Imports of the old
      * ones would keep those alive until they had all been pushed out. */
-    if (resized)
+    if (resized) {
         destroy_imports(out);
+        destroy_all_shared(out);
+    }
+    if (!out->dumb && p->vail)
+        open_shared(out, frame.buffer_id, frame.fd, (int)frame.width, (int)frame.height,
+                    frame.format);
 
     /* Imported while the fd is at hand; the readback finds it by its id. */
     if (!out->dumb && !get_import(out, frame.buffer_id, frame.fd, frame.width, frame.height,
@@ -1121,6 +1239,11 @@ ack_frame(struct output *out)
     };
 
     if (!out->have_frame || out->acked_seq == out->primary_seq)
+        return;
+    /* The flip hands the compositor back the buffer that was on screen
+     * before, which must wait while the client's GPU still copies out of it.
+     * The one on screen now it may read on. */
+    if (rdp_server_vail_inflight(p->rdp, out->index) && out->vail_buffer != out->buffer_id)
         return;
     if (out->pending &&
         (out->readback.active || rdp_server_state(p->rdp, out->index) == RDP_BUSY))
@@ -1295,6 +1418,14 @@ try_present(struct output *out)
         return;
     }
 
+    if (!out->dumb && present_vail(out, out->pending_rect))
+        return;
+    /* gfxredir's buffers missed what went over VAIL. */
+    if (out->vail_shown) {
+        out->vail_shown = false;
+        add_full_damage(out);
+    }
+
     rect = out->pending_rect;
     if (!out->dumb) {
         /* Widen to a multiple of 64 pixels, moving left where the right edge
@@ -1437,7 +1568,7 @@ on_stats(gpointer data)
                       i, out->stat_frames, out->primary_seq - out->stat_primary_seq,
                       ms_since(p->stat_since, now) / 1000.0, out->stat_ms / out->stat_frames,
                       100.0 * out->stat_pixels / out->stat_frames / (screen > 0 ? screen : 1.0),
-                      out->dumb ? "dumb" : readback_path(p));
+                      out->dumb ? "dumb" : out->vail_shown ? "VAIL" : readback_path(p));
         out->stat_frames = 0;
         out->stat_primary_seq = out->primary_seq;
         out->stat_ms = out->stat_pixels = 0.0;
@@ -1549,6 +1680,7 @@ main(int argc, char **argv)
         return EXIT_FAILURE;
     }
     p.inhibit = inhibit_new(on_inhibit_changed, &p);
+    p.vail = vail_new();
 
     /* The first call for an output is what makes the node poll readable for
      * it from then on. It returns a frame if a compositor is already up. */
@@ -1576,6 +1708,9 @@ main(int argc, char **argv)
             readback_disarm(&p.outputs[i]);
     }
     inhibit_free(p.inhibit);
+    for (int i = 0; i < DXGDRM_MAX_OUTPUTS && p.vail; i++)
+        destroy_all_shared(&p.outputs[i]);
+    vail_free(p.vail);
     rdp_server_free(p.rdp);
     selection_free(p.selection);
     wayland_screens_free(p.screens);

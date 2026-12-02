@@ -159,6 +159,12 @@ struct peer_context {
     HANDLE wwdisplay;
     /* The WWDISPLAY_INHIBIT_* flags the client holds. */
     uint32_t inhibit_sent;
+    /* VAIL: the client's session number while it takes VAIL frames, 0
+     * otherwise; it failed once, and gets gfxredir from then on; per output
+     * the present it has not acked, 0 for none. */
+    uint64_t vail_session;
+    bool vail_failed;
+    uint64_t vail_inflight[RDP_MAX_OUTPUTS];
 
     /* rdpsnd and audin; see audio.h. */
     struct audio_out *audio_out;
@@ -259,6 +265,8 @@ struct rdp_server {
 
     /* WWDISPLAY_INHIBIT_* flags, for the client to hold. */
     uint32_t inhibit;
+    /* The last VAIL session number handed out. */
+    uint64_t vail_sessions;
 };
 
 #define MS(ms) ((gint64)(ms) * G_TIME_SPAN_MILLISECOND)
@@ -1119,6 +1127,30 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
             out->present_timing_frames = pdu.frames;
             out->present_timing_slack_us = pdu.slack_us;
             out->present_timing_pending = true;
+            continue;
+        }
+        if (pdu.type == WWDISPLAY_PDU_VAIL_CAPS) {
+            if (!(pdu.vail_flags & WWDISPLAY_VAIL_ACTIVE) || peer_ctx->vail_failed) {
+                if (peer_ctx->vail_session)
+                    rdp_server_vail_fail(server, "the client turned VAIL off");
+                continue;
+            }
+            if (!peer_ctx->vail_session) {
+                peer_ctx->vail_session = ++server->vail_sessions;
+                g_message("VAIL: the client takes the compositor's buffers");
+                request_full(server);
+            }
+            continue;
+        }
+        if (pdu.type == WWDISPLAY_PDU_VAIL_ACK) {
+            if (pdu.status) {
+                g_autofree char *reason =
+                    g_strdup_printf("the client could not show a buffer (status %u)", pdu.status);
+
+                rdp_server_vail_fail(server, reason);
+            } else if (pdu.present_id >= peer_ctx->vail_inflight[pdu.monitor]) {
+                peer_ctx->vail_inflight[pdu.monitor] = 0;
+            }
             continue;
         }
         /* Unknown types are for a newer client. */
@@ -2412,7 +2444,8 @@ rdp_server_state(struct rdp_server *server, int output)
     if (peer_sync_desktop_size(peer_ctx))
         return RDP_CONNECTING;
     pool = &peer_ctx->pools[output];
-    if (pool->writing >= 0 || pool->n_presents_inflight >= N_BUFFERS)
+    if (pool->writing >= 0 || pool->n_presents_inflight >= N_BUFFERS ||
+        peer_ctx->vail_inflight[output])
         return RDP_BUSY;
     return RDP_READY;
 }
@@ -2453,6 +2486,113 @@ rdp_server_take_present_timing(struct rdp_server *server, int output, uint32_t *
     *frames = out->present_timing_frames;
     *slack_us = out->present_timing_slack_us;
     return pending;
+}
+
+static void
+put_le32(uint8_t *p, uint32_t v)
+{
+    p[0] = v;
+    p[1] = v >> 8;
+    p[2] = v >> 16;
+    p[3] = v >> 24;
+}
+
+static void
+put_le64(uint8_t *p, uint64_t v)
+{
+    put_le32(p, (uint32_t)v);
+    put_le32(p + 4, (uint32_t)(v >> 32));
+}
+
+static bool
+wwdisplay_write(struct peer_context *peer_ctx, uint8_t *pdu, size_t length, unsigned type,
+                int output)
+{
+    pdu[0] = type;
+    pdu[1] = type >> 8;
+    pdu[2] = output;
+    pdu[3] = output >> 8;
+    if (!WTSVirtualChannelWrite(peer_ctx->wwdisplay, (PCHAR)pdu, (ULONG)length, NULL))
+        return false;
+    flush_channels(peer_ctx);
+    return true;
+}
+
+uint64_t
+rdp_server_vail_session(struct rdp_server *server)
+{
+    struct peer_context *peer_ctx = server->peer;
+
+    return peer_ctx && !peer_ctx->failed ? peer_ctx->vail_session : 0;
+}
+
+void
+rdp_server_vail_buffer(struct rdp_server *server, int output, uint64_t buffer_id,
+                       uint64_t handle, int width, int height, uint32_t format)
+{
+    uint8_t pdu[32];
+
+    if (!rdp_server_vail_session(server))
+        return;
+    g_debug("VAIL buffer %llu: output %d, handle 0x%llx, %dx%d", (unsigned long long)buffer_id,
+            output, (unsigned long long)handle, width, height);
+    put_le64(pdu + 4, buffer_id);
+    put_le64(pdu + 12, handle);
+    put_le32(pdu + 20, (uint32_t)width);
+    put_le32(pdu + 24, (uint32_t)height);
+    put_le32(pdu + 28, format);
+    if (!wwdisplay_write(server->peer, pdu, sizeof(pdu), WWDISPLAY_PDU_VAIL_BUFFER, output))
+        rdp_server_vail_fail(server, "cannot send VAIL_BUFFER");
+}
+
+bool
+rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_id,
+                        const struct rdp_rect *rect)
+{
+    struct peer_context *peer_ctx = server->peer;
+    uint64_t present_id;
+    uint8_t pdu[36];
+
+    if (!rdp_server_vail_session(server) || rdp_server_state(server, output) != RDP_READY)
+        return false;
+
+    present_id = ++peer_ctx->last_present_id;
+    put_le64(pdu + 4, present_id);
+    put_le64(pdu + 12, buffer_id);
+    put_le32(pdu + 20, (uint32_t)rect->x);
+    put_le32(pdu + 24, (uint32_t)rect->y);
+    put_le32(pdu + 28, (uint32_t)rect->width);
+    put_le32(pdu + 32, (uint32_t)rect->height);
+    if (!wwdisplay_write(peer_ctx, pdu, sizeof(pdu), WWDISPLAY_PDU_VAIL_PRESENT, output)) {
+        rdp_server_vail_fail(server, "cannot send VAIL_PRESENT");
+        return false;
+    }
+    peer_ctx->vail_inflight[output] = present_id;
+    if (server->config.verbose)
+        g_debug("VAIL present %llu: output %d buffer %llu, %dx%d+%d+%d",
+                (unsigned long long)present_id, output, (unsigned long long)buffer_id,
+                rect->width, rect->height, rect->x, rect->y);
+    return true;
+}
+
+bool
+rdp_server_vail_inflight(struct rdp_server *server, int output)
+{
+    return server->peer && server->peer->vail_inflight[output];
+}
+
+void
+rdp_server_vail_fail(struct rdp_server *server, const char *reason)
+{
+    struct peer_context *peer_ctx = server->peer;
+
+    if (!peer_ctx || !peer_ctx->vail_session)
+        return;
+    g_warning("VAIL: %s; gfxredir from now on", reason);
+    peer_ctx->vail_session = 0;
+    peer_ctx->vail_failed = true;
+    memset(peer_ctx->vail_inflight, 0, sizeof(peer_ctx->vail_inflight));
+    request_full(server);
 }
 
 bool
