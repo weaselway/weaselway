@@ -1443,6 +1443,7 @@ on_stats(gpointer data)
         out->stat_ms = out->stat_pixels = 0.0;
     }
     p->stat_since = now;
+    copy_log_stats();
     return G_SOURCE_CONTINUE;
 }
 

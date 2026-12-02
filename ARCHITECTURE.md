@@ -691,6 +691,11 @@ and the duration of the readback) and every step of a copy and paste. `G_MESSAGE
 (or `rdp`, `audio`, `weaselwayd`) enables the same output for one part. The startup log and the
 statistics line name the readback path in use (`compute` or `glReadPixels`).
 
+At startup weaselwayd times memcpy against non-temporal stores (stores that bypass the CPU cache)
+for the copy into the pool and logs which one frames use. `G_MESSAGES_DEBUG=copy` (or `--verbose`)
+adds the copy bandwidth every 5 seconds, by rect width and by kind of copy, for example
+`copy: 1024-2047 px wide with non-temporal stores: 290 rect(s), 870.0 MiB, 210 us each, 14.98 GB/s`.
+
 To run weaselwayd by hand, stop the unit first with `systemctl --user stop weaselwayd`. `--tcp N`
 listens on 127.0.0.1 instead of the vsock, for a client on the Linux side. `--no-clipboard` keeps the
 two clipboards separate.

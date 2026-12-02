@@ -2,6 +2,7 @@
 
 #include "copy.h"
 
+#include <limits.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,16 +86,6 @@ copy_rows_stream(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src
 #endif
 }
 
-void
-copy_frame_rows(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride,
-                size_t row_bytes, int rows)
-{
-    if (use_stream && rows > 0 && row_bytes * (size_t)rows >= STREAM_MIN_BYTES)
-        copy_rows_stream(dst, dst_stride, src, src_stride, row_bytes, rows);
-    else
-        copy_rows(dst, dst_stride, src, src_stride, row_bytes, rows);
-}
-
 static double
 now_us(void)
 {
@@ -102,6 +93,62 @@ now_us(void)
 
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
+}
+
+/* The frame copies since copy_log_stats last ran, by the rect's width in
+ * pixels and by how they were copied. Only the main thread copies frames. */
+static const struct {
+    int below;
+    const char *name;
+} width_bins[] = {
+    { 64, "1-63" },       { 256, "64-255" }, { 1024, "256-1023" },
+    { 2048, "1024-2047" }, { INT_MAX, "2048+" },
+};
+#define N_WIDTH_BINS G_N_ELEMENTS(width_bins)
+
+struct copy_stat {
+    unsigned rects;
+    double bytes, us;
+};
+static struct copy_stat stats[N_WIDTH_BINS][2];
+
+void
+copy_frame_rows(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride,
+                size_t row_bytes, int rows)
+{
+    bool stream = use_stream && rows > 0 && row_bytes * (size_t)rows >= STREAM_MIN_BYTES;
+    size_t bin = 0;
+    double start = now_us();
+
+    if (stream)
+        copy_rows_stream(dst, dst_stride, src, src_stride, row_bytes, rows);
+    else
+        copy_rows(dst, dst_stride, src, src_stride, row_bytes, rows);
+
+    if (rows <= 0 || !row_bytes)
+        return;
+    while (bin + 1 < N_WIDTH_BINS && row_bytes / 4 >= (size_t)width_bins[bin].below)
+        bin++;
+    stats[bin][stream].rects++;
+    stats[bin][stream].bytes += (double)row_bytes * rows;
+    stats[bin][stream].us += now_us() - start;
+}
+
+void
+copy_log_stats(void)
+{
+    for (size_t bin = 0; bin < N_WIDTH_BINS; bin++) {
+        for (int stream = 0; stream < 2; stream++) {
+            struct copy_stat *st = &stats[bin][stream];
+
+            if (st->rects)
+                g_debug("%s px wide with %s: %u rect(s), %.1f MiB, %.0f us each, %.2f GB/s",
+                        width_bins[bin].name, stream ? "non-temporal stores" : "memcpy",
+                        st->rects, st->bytes / (1024 * 1024), st->us / st->rects,
+                        st->us > 0 ? st->bytes / st->us / 1000 : 0.0);
+            *st = (struct copy_stat){ 0 };
+        }
+    }
 }
 
 static int
@@ -141,7 +188,8 @@ copy_init(void)
         for (int stream = 0; stream < 2; stream++, i++) {
             const uint8_t *s = src + (size_t)(i % N_SRC) * WIDTH * HEIGHT;
             int slot = i % N_DST;
-            uint8_t *d = dst + (size_t)(slot / 3) * 1080 * STRIDE + ((size_t)(slot % 3) * 1280 + 1) * 4;
+            uint8_t *d = dst + (size_t)(slot / 3) * 1080 * STRIDE +
+                         ((size_t)(slot % 3) * 1280 + 1) * 4;
             double t = now_us();
 
             if (stream)

@@ -25,8 +25,13 @@ void copy_rows_stream(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_
                       size_t row_bytes, int rows);
 
 /* The same for pixels on their way to the client, which this process does
- * not read again: large copies with what copy_init found faster. */
+ * not read again: large copies with what copy_init found faster. Counted for
+ * copy_log_stats. */
 void copy_frame_rows(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride,
                      size_t row_bytes, int rows);
+
+/* The bandwidth of the frame copies since the last call, by rect width, at
+ * debug level (--verbose, or G_MESSAGES_DEBUG=copy). */
+void copy_log_stats(void);
 
 #endif

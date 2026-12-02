@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <glib.h>
+
 #include "copy.h"
 
 typedef void copy_fn(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride,
@@ -53,6 +55,45 @@ test_copy(copy_fn *fn)
     check(fn, 0, 64, 64, 64, 0);
 }
 
+static unsigned stat_lines;
+
+static GLogWriterOutput
+count_stat_lines(GLogLevelFlags level, const GLogField *fields, gsize n_fields, gpointer data)
+{
+    for (gsize i = 0; i < n_fields; i++) {
+        if (!g_strcmp0(fields[i].key, "MESSAGE") && strstr(fields[i].value, " px wide with "))
+            stat_lines++;
+    }
+    return G_LOG_WRITER_HANDLED;
+}
+
+/* A line per width and kind of copy that had rects, and none once logged. */
+static void
+test_stats(void)
+{
+    size_t size = 4096 * 4 * 64;
+    uint8_t *src = calloc(1, size), *dst = calloc(1, size);
+
+    assert(src && dst);
+    copy_log_stats();
+    g_log_set_debug_enabled(TRUE);
+    g_log_set_writer_func(count_stat_lines, NULL, NULL);
+
+    copy_frame_rows(dst, 4096 * 4, src, 4096 * 4, 10 * 4, 3);
+    copy_frame_rows(dst, 4096 * 4, src, 4096 * 4, 20 * 4, 3);
+    copy_frame_rows(dst, 4096 * 4, src, 4096 * 4, 300 * 4, 3);
+    copy_frame_rows(dst, 4096 * 4, src, 4096 * 4, 4096 * 4, 3);
+    copy_frame_rows(dst, 4096 * 4, src, 4096 * 4, 4096 * 4, 0);
+    copy_log_stats();
+    assert(stat_lines == 3);
+
+    stat_lines = 0;
+    copy_log_stats();
+    assert(stat_lines == 0);
+    free(src);
+    free(dst);
+}
+
 int
 main(void)
 {
@@ -60,6 +101,7 @@ main(void)
     test_copy(copy_rows_stream);
     copy_init();
     test_copy(copy_frame_rows);
+    test_stats();
     printf("test-copy: ok\n");
     return 0;
 }
