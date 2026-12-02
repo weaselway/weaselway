@@ -39,6 +39,10 @@ release they led to. Weekly nixpkgs updates are not listed.
   such as a laptop's NVIDIA GPU; the viewer then copies each frame through
   system memory. `ww-start-viewer -sdl-vail` turns it off for one run.
   This needs a new viewer.
+- When the first frame arrives, the viewer shows for four seconds how
+  frames reach it: "GPU sharing: zero copy over VAIL", GPU sharing
+  copied from another GPU, or "Shared memory". It shows the message again
+  when that changes. This needs a new viewer.
 - The viewer's stats overlay (`/sdl-show-stats`) no longer makes the
   desktop skip frames. It was drawn on the thread that shows the frames
   and held it up for about 30 ms twice a second. With the service above,
