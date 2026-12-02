@@ -31,6 +31,17 @@ wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *pdu)
         pdu->frames = le32(data + 4);
         pdu->slack_us = (int32_t)le32(data + 8);
         return true;
+    case WWDISPLAY_PDU_VAIL_CAPS:
+        if (length != 8)
+            return false;
+        pdu->vail_flags = le32(data + 4);
+        return true;
+    case WWDISPLAY_PDU_VAIL_ACK:
+        if (length != 16)
+            return false;
+        pdu->present_id = le32(data + 4) | (uint64_t)le32(data + 8) << 32;
+        pdu->status = le32(data + 12);
+        return true;
     default:
         return true;
     }

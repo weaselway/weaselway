@@ -99,7 +99,17 @@ test_wwdisplay(void)
     const uint8_t refresh[] = { 1, 0, 2, 0, 0xa0, 0xea, 0x02, 0x00 }; /* 191 Hz, monitor 2 */
     const uint8_t timing[] = { 2, 0, 1, 0, 60, 0, 0, 0, 0x18, 0xfc, 0xff, 0xff };
     const uint8_t unknown[] = { 9, 0, 0, 0, 1, 2, 3 };
+    const uint8_t caps[] = { 4, 0, 0, 0, 1, 0, 0, 0 };
+    const uint8_t ack[] = { 7, 0, 3, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0 };
     struct wwdisplay_pdu pdu;
+
+    assert(wwdisplay_parse(caps, sizeof(caps), &pdu));
+    assert(pdu.type == WWDISPLAY_PDU_VAIL_CAPS && pdu.vail_flags == WWDISPLAY_VAIL_ACTIVE);
+    assert(wwdisplay_parse(ack, sizeof(ack), &pdu));
+    assert(pdu.type == WWDISPLAY_PDU_VAIL_ACK && pdu.monitor == 3);
+    assert(pdu.present_id == 0x10000002aull && pdu.status == 5);
+    assert(!wwdisplay_parse(ack, 12, &pdu));
+    assert(!wwdisplay_parse(caps, 4, &pdu));
 
     assert(wwdisplay_parse(refresh, sizeof(refresh), &pdu));
     assert(pdu.type == WWDISPLAY_PDU_REFRESH_RATE && pdu.monitor == 2);
