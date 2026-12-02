@@ -23,6 +23,13 @@ release they led to. Weekly nixpkgs updates are not listed.
   takes `lctrl`, `rctrl`, `lshift`, `rshift`, `lalt`, `ralt`, `lwin` and
   `rwin`, joined by `+`. The images and the installer now use viewer
   v1.5.1, which adds the option.
+- An optional Windows service, `weaselway-vail.exe`, lets the viewer take
+  the desktop's frames from the GPU without copying them through shared
+  memory. weaselwayd then spends no time reading frames back, about 10 ms
+  per frame at 2560x1440 on an Intel HD 630. Install it from an elevated
+  prompt with `weaselway-vail.exe --install`; without it, nothing changes.
+  `ww-start-viewer -sdl-vail` turns it off for one run. This needs a new
+  viewer.
 
 ## v1.11.0 - 2026-11-27
 

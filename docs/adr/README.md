@@ -51,6 +51,7 @@ are in dxgdrm's `docs/adr`, and are referred to as "dxgdrm NNNN".
 | [0036](0036-one-python-installer-for-other-distros.md) | One Python installer for other distros, patching the distro's packages | Accepted |
 | [0037](0037-one-gfxredir-window-per-output.md) | One gfxredir window and pool per output | Accepted |
 | [0038](0038-session-inhibitors-reach-windows.md) | The session's sleep and idle inhibitors reach Windows | Accepted |
+| [0039](0039-gpu-buffers-over-vail.md) | The viewer takes the compositor's GPU buffers over VAIL | Accepted |
 
 ## Known risks
 
@@ -82,3 +83,6 @@ Found while writing these records, details in the linked files:
   ([0033](0033-gpu-priority-through-dxgkrnl-contexts.md)).
 - Vulkan clients present through dxgdrm dma-bufs, so Mesa and dxgdrm have to
   be updated together ([0014](0014-graphics-stack.md)).
+- The optional VAIL service runs as LocalSystem, borrows the token of WSL's
+  `vmwp.exe`, and gives the screen's GPU buffers to any interactive user who
+  asks ([0039](0039-gpu-buffers-over-vail.md)).

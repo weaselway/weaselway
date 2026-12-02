@@ -47,6 +47,15 @@ gfxredir buffer (the frame format of WSLg's RDP extension) in the shared memory 
 client maps. The client opens that memory as a Direct3D 12 heap and copies the damaged rectangles
 on the GPU into the texture it draws. Layouts it cannot open that way go through a CPU copy.
 
+With the optional Windows service `weaselway-vail.exe` installed, the client takes the compositor's
+buffers themselves instead ([0039](docs/adr/0039-gpu-buffers-over-vail.md)). weaselwayd shares each
+scanout buffer with the host once per connection (`LX_DXSHAREOBJECTWITHHOST` on `/dev/dxg`), and
+dxgkrnl puts a handle to it into the service, which has registered itself as the VM's VAIL process.
+The client claims the handle from the service, opens the buffer with Direct3D 12, and copies the
+damaged rectangles from it on the GPU. weaselwayd then reads nothing back; per frame, it sends
+only the buffer id and the damage on the `Weaselway::Display` channel. Without the service, for
+dumb buffers and after any failure, frames go through gfxredir as above.
+
 weaselwayd acknowledges a frame to dxgdrm before it issues the readback, unless the output's
 previous readback is still running or the client holds every buffer of its pool. dxgdrm withholds the compositor's
 page-flip event until then, and completes it on its next virtual vblank. A slow client therefore
@@ -204,6 +213,8 @@ problems that show up there but are unrelated to RDP:
     Direct3D 12 heap on the shared memory (`-sdl-zero-copy` turns that off);
   - the `wwdisplay` channel, which reports each monitor's refresh rate and vblank timing, and
     receives the session's sleep and idle inhibitors;
+  - `weaselway-vail.exe` and the VAIL frame path, which shows the compositor's GPU buffers without
+    a readback (`-sdl-vail` turns that off);
   - gfxredir with several pools, each window drawn from its own, and `/sdl-windows:<n>`, which
     shows the desktop as n monitors in n windows;
   - touchpad gestures, Alt+F4 sent to the session, and the signed 16-bit PCM fix.
@@ -800,3 +811,7 @@ when working on the code.
 - dxgdrm's udev rule is not always applied in time. On one boot the render node had mode `0666`, as
   the rule intends. On another it was `root:render`. The group memberships cover both cases.
 - Compositors other than mutter, KWin and Hyprland have seen little testing on the virtual display.
+- The VAIL path has been tested with GNOME on one Intel HD 630 laptop only. There, about every
+  second `OpenSharedHandle` on a valid buffer handle fails with `E_NOINTERFACE`, and the viewer
+  retries. The service registers with the first VM that HCS lists with the owner `WSL`, and any
+  interactive Windows user can claim the handles it holds.

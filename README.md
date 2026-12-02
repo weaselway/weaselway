@@ -466,6 +466,7 @@ ones you are most likely to need:
 | `/sdl-show-stats[:<scale>]` | Overlay with frame rate and timings |
 | `/sdl-allow-screensaver:off` | Keep the monitor on while the viewer runs |
 | `/hotkey-mod:<keys>` | Keys to hold for the hotkeys, like `lctrl+lalt` |
+| `-sdl-vail` | Do not use the VAIL service, see below |
 
 The desktop takes the size of the window, also when you resize it later.
 The sections below and [Keyboard, touchpad and audio](#keyboard-touchpad-and-audio)
@@ -522,6 +523,26 @@ With `/mouse:relative`, Windows applies no pointer speed or acceleration
 own instead, so you set both in its mouse settings, for example
 Settings → Mouse & Touchpad in GNOME. With Mouse Acceleration off there, the
 desktop only scales the motion by the pointer speed.
+
+The desktop's frames normally reach the viewer through shared memory: each
+frame is copied from the GPU to memory and back. An optional Windows service
+lets the viewer take the frames straight from the GPU instead, which saved
+about 10 ms of work per frame at 2560x1440 on an Intel HD 630. The service
+runs as LocalSystem, so it needs administrator rights to install, and it
+relies on undocumented parts of Windows
+([0039](docs/adr/0039-gpu-buffers-over-vail.md)). To install it, download
+`freerdp-<version>.zip` from the
+[viewer's releases](https://github.com/weaselway/freerdp/releases),
+unpack it, and run this from an elevated prompt in that directory:
+
+```bat
+weaselway-vail.exe --install
+```
+
+It copies itself to `C:\Program Files\Weaselway` and starts with Windows.
+The viewer uses it from the next connection on, and falls back to shared
+memory whenever it cannot. The stats overlay shows `upload vail` while the
+service is in use. `weaselway-vail.exe --uninstall` removes it.
 
 To run a different build of the viewer, set `WEASELWAY_VIEWER`:
 
@@ -674,6 +695,9 @@ viewer's hotkeys.
   from the desktop.
 - Compositors other than GNOME and Plasma have seen little testing. If one
   does not start on the virtual display, please open an issue.
+- The optional VAIL service has been tested with GNOME on one Intel GPU
+  only. Every interactive user of the Windows machine can read the screen's
+  GPU buffers through it.
 
 [Known issues](ARCHITECTURE.md#known-issues) in ARCHITECTURE.md has the
 details.
