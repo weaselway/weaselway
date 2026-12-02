@@ -543,6 +543,20 @@ starts with Windows. The viewer uses the service from the next connection
 on, and falls back to shared memory whenever it cannot. The stats overlay
 shows `upload vail` while the service is in use.
 
+To install the service into another folder, give its Windows path with
+`--dir`:
+
+```sh
+ww-install-vail --dir 'D:\Weaselway'
+```
+
+The installer refuses a folder that users other than administrators can
+change, directly or through a folder above it, because they could replace
+the service and run programs as LocalSystem. It then fails with error 1722,
+and the Application event log in Event Viewer has the reason under the
+source `WeaselwayVail`. Updates stay in the folder of the last install; to
+move the service, remove it and install it again.
+
 `ww-install-vail --copy /mnt/c/Users/<you>/Downloads` copies the MSI to
 that Windows directory instead, for example to install it on another
 machine. Each release of the viewer also has it as

@@ -25,9 +25,14 @@ then the call succeeds.
 - A small Windows service, `weaselway-vail.exe` (service `WeaselwayVail`),
   runs as LocalSystem. It is built with the viewer, along with its
   installer `weaselway-vail.msi`, which `ww-install-vail` runs from the
-  distro. The installer always installs into `%ProgramFiles%\Weaselway`. The folder is fixed because whoever can
-  replace the exe runs code as LocalSystem, and only administrators can
-  change Program Files. A newer MSI replaces an installed one. It finds the WSL VM through HCS (the Host
+  distro. The installer installs into `%ProgramFiles%\Weaselway`, or into
+  the folder given as `INSTALLFOLDER`. Whoever can replace the exe runs
+  code as LocalSystem, so before it copies the files, the installer runs
+  `weaselway-vail.exe --secure-folder` as SYSTEM from a copy inside the
+  MSI. That command refuses folders that users other than administrators
+  can change, directly or through a folder above them, and lets only
+  SYSTEM and Administrators change the folder. A newer MSI replaces an
+  installed one. The service finds the WSL VM through HCS (the Host
   Compute Service API), impersonates `vmwp.exe` only for the registration
   call, and registers again when the VM has restarted.
 - The viewer stays an unprivileged process. It claims each handle from the
