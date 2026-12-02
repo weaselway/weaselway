@@ -30,8 +30,10 @@ release they led to. Weekly nixpkgs updates are not listed.
   the desktop's frames from the GPU without copying them through shared
   memory. weaselwayd then spends no time reading frames back, about 10 ms
   per frame at 2560x1440 on an Intel HD 630. Install it with
-  `weaselway-vail-<version>.msi` from the viewer's releases; without it,
-  nothing changes. A newer MSI updates it.
+  `ww-install-vail`, which runs the service's installer
+  (`weaselway-vail.msi`) that comes with the viewer; without it, nothing
+  changes. `ww-install-vail --copy DIR` copies the installer to a Windows
+  directory. A newer MSI updates the service.
   It also works when the desktop renders on a GPU without the display,
   such as a laptop's NVIDIA GPU; the viewer then copies each frame through
   system memory. `ww-start-viewer -sdl-vail` turns it off for one run.

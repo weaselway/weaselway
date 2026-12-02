@@ -23,9 +23,9 @@ then the call succeeds.
 ## Decision
 
 - A small Windows service, `weaselway-vail.exe` (service `WeaselwayVail`),
-  runs as LocalSystem. It is built with the viewer and installed with
-  `weaselway-vail-<version>.msi` from the viewer's releases, always into
-  `%ProgramFiles%\Weaselway`. The folder is fixed because whoever can
+  runs as LocalSystem. It is built with the viewer, along with its
+  installer `weaselway-vail.msi`, which `ww-install-vail` runs from the
+  distro. The installer always installs into `%ProgramFiles%\Weaselway`. The folder is fixed because whoever can
   replace the exe runs code as LocalSystem, and only administrators can
   change Program Files. A newer MSI replaces an installed one. It finds the WSL VM through HCS (the Host
   Compute Service API), impersonates `vmwp.exe` only for the registration
