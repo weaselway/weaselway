@@ -540,9 +540,16 @@ weaselway-vail.exe --install
 ```
 
 It copies itself to `C:\Program Files\Weaselway` and starts with Windows.
-The viewer uses it from the next connection on, and falls back to shared
-memory whenever it cannot. The stats overlay shows `upload vail` while the
-service is in use. `weaselway-vail.exe --uninstall` removes it.
+To put it somewhere else, add a folder: `weaselway-vail.exe --install
+C:\Weaselway`. The folder must be new or empty, and only administrators
+may be able to change the folders above it, so a folder in your user
+profile does not work. The viewer uses the service from the next
+connection on, and falls back to shared memory whenever it cannot. The
+stats overlay shows `upload vail` while the service is in use.
+
+To update the service, run `--install` again with the newer
+`weaselway-vail.exe`. `weaselway-vail.exe --uninstall` removes the service
+and its folder.
 
 To run a different build of the viewer, set `WEASELWAY_VIEWER`:
 

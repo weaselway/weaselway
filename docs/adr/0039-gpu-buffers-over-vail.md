@@ -25,7 +25,11 @@ then the call succeeds.
 - A small Windows service, `weaselway-vail.exe` (service `WeaselwayVail`),
   runs as LocalSystem. It is built with the viewer and installed by hand
   from an elevated prompt with `weaselway-vail.exe --install`, into
-  `%ProgramFiles%\Weaselway`. It finds the WSL VM through HCS (the Host
+  `%ProgramFiles%\Weaselway` or a folder given after `--install`. The
+  installer makes that folder changeable only by SYSTEM and
+  Administrators, and refuses a folder that others could rename or
+  delete, because whoever can replace the exe runs code as LocalSystem.
+  Running `--install` again replaces an installed exe. It finds the WSL VM through HCS (the Host
   Compute Service API), impersonates `vmwp.exe` only for the registration
   call, and registers again when the VM has restarted.
 - The viewer stays an unprivileged process. It claims each handle from the
