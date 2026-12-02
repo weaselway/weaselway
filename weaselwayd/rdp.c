@@ -520,7 +520,8 @@ copy_between_buffers(struct pool *pool, int src_index, int dst_index, const stru
     size_t stride = (size_t)pool->stride;
     size_t offset = (size_t)rect->y * stride + (size_t)rect->x * 4;
 
-    copy_rows(dst + offset, stride, src + offset, stride, (size_t)rect->width * 4, rect->height);
+    copy_frame_rows(dst + offset, stride, src + offset, stride, (size_t)rect->width * 4,
+                    rect->height);
 }
 
 /*

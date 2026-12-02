@@ -111,7 +111,7 @@ tests/test-formats: tests/test-formats.c formats.c formats.h
 
 # The row copies.
 tests/test-copy: tests/test-copy.c copy.c copy.h
-	$(CC) $(TEST_CFLAGS) -o $@ tests/test-copy.c copy.c
+	$(CC) $(TEST_CFLAGS) -o $@ tests/test-copy.c copy.c $(TEST_LIBS)
 
 # The monitor layout and the Weaselway::Display parser.
 tests/test-layout: tests/test-layout.c layout.c layout.h wwdisplay.c wwdisplay.h

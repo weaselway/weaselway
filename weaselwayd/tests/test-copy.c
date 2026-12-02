@@ -57,6 +57,9 @@ int
 main(void)
 {
     test_copy(copy_rows);
+    test_copy(copy_rows_stream);
+    copy_init();
+    test_copy(copy_frame_rows);
     printf("test-copy: ok\n");
     return 0;
 }

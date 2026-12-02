@@ -729,7 +729,7 @@ readback_copy(struct output *out, uint8_t *pixels, size_t stride)
 
     pixels += (size_t)rect->y * stride + (size_t)rect->x * 4;
     if (out->p->read_bgra) {
-        copy_rows(pixels, stride, src, row_bytes, row_bytes, rect->height);
+        copy_frame_rows(pixels, stride, src, row_bytes, row_bytes, rect->height);
     } else {
         for (int y = 0; y < rect->height; y++)
             swap_red_blue(pixels + (size_t)y * stride, src + (size_t)y * row_bytes,
@@ -816,9 +816,9 @@ read_dumb(struct output *out, uint8_t *pixels, size_t stride, const struct rdp_r
         read.pitch < read.width * 4)
         return false;
 
-    copy_rows(pixels + (size_t)rect->y * stride + offset, stride,
-              out->dumb_data + (size_t)rect->y * read.pitch + offset, read.pitch,
-              (size_t)rect->width * 4, rect->height);
+    copy_frame_rows(pixels + (size_t)rect->y * stride + offset, stride,
+                    out->dumb_data + (size_t)rect->y * read.pitch + offset, read.pitch,
+                    (size_t)rect->width * 4, rect->height);
     return true;
 }
 
@@ -1516,6 +1516,7 @@ main(int argc, char **argv)
     rdp_config.shm_dir = shm_dir;
     rdp_config.verbose = p.verbose = verbose;
     log_init(verbose);
+    copy_init();
 
     /* A client that goes away mid-write must not take weaselwayd with it. */
     signal(SIGPIPE, SIG_IGN);
