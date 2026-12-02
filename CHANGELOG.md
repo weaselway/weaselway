@@ -36,7 +36,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   desktop skip frames. It was drawn on the thread that shows the frames
   and held it up for about 30 ms twice a second. With the service above,
   that cost about two frames a second. The overlay's graphs now update
-  ten times a second instead of twice. This needs a new viewer.
+  ten times a second instead of twice. The GPU now draws the overlay's
+  card and shadow, so each update takes about 4 ms of CPU time instead of
+  32 ms. This needs a new viewer.
 - `ww-start-session` without `--adapter` uses the GPU from
   `weaselway.adapter`, or the default one, even after an earlier session
   was started with `--adapter`. GNOME and Plasma copied the adapter into
