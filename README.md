@@ -531,25 +531,15 @@ about 10 ms of work per frame at 2560x1440 on an Intel HD 630. The service
 runs as LocalSystem, so it needs administrator rights to install, and it
 relies on undocumented parts of Windows
 ([0039](docs/adr/0039-gpu-buffers-over-vail.md)). To install it, download
-`freerdp-<version>.zip` from the
-[viewer's releases](https://github.com/weaselway/freerdp/releases),
-unpack it, and run this from an elevated prompt in that directory:
-
-```bat
-weaselway-vail.exe --install
-```
-
-It copies itself to `C:\Program Files\Weaselway` and starts with Windows.
-To put it somewhere else, add a folder: `weaselway-vail.exe --install
-C:\Weaselway`. The folder must be new or empty, and only administrators
-may be able to change the folders above it, so a folder in your user
-profile does not work. The viewer uses the service from the next
+`weaselway-vail-<version>.msi` from the
+[viewer's releases](https://github.com/weaselway/freerdp/releases) and
+run it. It installs the service to `C:\Program Files\Weaselway`, and the
+service starts with Windows. The viewer uses the service from the next
 connection on, and falls back to shared memory whenever it cannot. The
 stats overlay shows `upload vail` while the service is in use.
 
-To update the service, run `--install` again with the newer
-`weaselway-vail.exe`. `weaselway-vail.exe --uninstall` removes the service
-and its folder.
+To update the service, run a newer MSI. To remove it, uninstall "Weaselway
+VAIL service" under Installed apps in Settings.
 
 To run a different build of the viewer, set `WEASELWAY_VIEWER`:
 
