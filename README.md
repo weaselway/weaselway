@@ -695,8 +695,8 @@ viewer's hotkeys.
   from the desktop.
 - Compositors other than GNOME and Plasma have seen little testing. If one
   does not start on the virtual display, please open an issue.
-- The optional VAIL service has been tested with GNOME on one Intel GPU
-  only. Every interactive user of the Windows machine can read the screen's
+- The optional VAIL service has been tested with GNOME on one laptop only,
+  with the desktop on its Intel GPU and on its NVIDIA GPU. Every interactive user of the Windows machine can read the screen's
   GPU buffers through it.
 
 [Known issues](ARCHITECTURE.md#known-issues) in ARCHITECTURE.md has the

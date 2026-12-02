@@ -43,7 +43,15 @@ then the call succeeds.
   its own texture on the GPU, as it does with gfxredir buffers. It acks a
   present once that copy has finished, and weaselwayd paces the compositor
   on those acks as it does on gfxredir's.
-- There is no shared fence. dxgdrm waits for the compositor's render fences
+- The compositor can render on another GPU than the one that drives the
+  display, for example a laptop's NVIDIA GPU with
+  `weaselway.adapter = "nvidia"`. Its buffers do not open on the
+  presenter's device (`E_INVALIDARG`). The presenter then tries a Direct3D
+  12 device on each other adapter. On the adapter that opens the buffer, a
+  copy queue copies the changed rectangle into a buffer in a heap shared
+  across adapters (it lives in system memory). The presenter's queue waits
+  on a fence shared across adapters and copies from there into its texture.
+- There is no fence between the guest and the viewer. dxgdrm waits for the compositor's render fences
   before it reports a commit, so a buffer is complete when weaselwayd
   shares and presents it. The readback path relies on the same order.
 - gfxredir stays the default and the fallback. The viewer announces VAIL
@@ -59,6 +67,11 @@ then the call succeeds.
   spent 0 ms per frame on the readback instead of 10 ms, and the
   viewer's frame latency went from 4.9 ms to 3.7 ms on average. Both paths
   ran at 56-58 fps in the viewer.
+- With the compositor on the same laptop's GeForce 940MX, the frames take
+  the copy across adapters. weaselwayd spent 0 ms per frame on the readback
+  instead of 6.6 ms. The viewer ran at 58 fps both ways, with an average
+  latency of 4.0 ms against 3.7 ms with gfxredir, and `egl-load` ran at
+  58 fps instead of 60.
 - The service depends on undocumented Windows internals: the VAIL
   registration, the HCS listing and the impersonation of `vmwp.exe`. A
   Windows update can break any of them; the viewer then falls back to

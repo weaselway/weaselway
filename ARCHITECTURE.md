@@ -811,7 +811,8 @@ when working on the code.
 - dxgdrm's udev rule is not always applied in time. On one boot the render node had mode `0666`, as
   the rule intends. On another it was `root:render`. The group memberships cover both cases.
 - Compositors other than mutter, KWin and Hyprland have seen little testing on the virtual display.
-- The VAIL path has been tested with GNOME on one Intel HD 630 laptop only. There, about every
+- The VAIL path has been tested with GNOME on one laptop only, rendering on its Intel HD 630 and on
+  its GeForce 940MX, which takes the copy across adapters. On the HD 630, about every
   second `OpenSharedHandle` on a valid buffer handle fails with `E_NOINTERFACE`, and the viewer
   retries. The service registers with the first VM that HCS lists with the owner `WSL`, and any
   interactive Windows user can claim the handles it holds.

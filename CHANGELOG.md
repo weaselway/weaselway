@@ -28,8 +28,15 @@ release they led to. Weekly nixpkgs updates are not listed.
   memory. weaselwayd then spends no time reading frames back, about 10 ms
   per frame at 2560x1440 on an Intel HD 630. Install it from an elevated
   prompt with `weaselway-vail.exe --install`; without it, nothing changes.
-  `ww-start-viewer -sdl-vail` turns it off for one run. This needs a new
-  viewer.
+  It also works when the desktop renders on a GPU without the display,
+  such as a laptop's NVIDIA GPU; the viewer then copies each frame through
+  system memory. `ww-start-viewer -sdl-vail` turns it off for one run.
+  This needs a new viewer.
+- The viewer's stats overlay (`/sdl-show-stats`) no longer makes the
+  desktop skip frames. It was drawn on the thread that shows the frames
+  and held it up for about 30 ms twice a second. With the service above,
+  that cost about two frames a second. The overlay's graphs now update
+  ten times a second instead of twice. This needs a new viewer.
 
 ## v1.11.0 - 2026-11-27
 
