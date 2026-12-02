@@ -287,7 +287,17 @@ BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
     ],
     # FreeRDP's FFmpeg backend treats 16-bit PCM as unsigned, which garbles audio
     # both ways. Only where FreeRDP links FFmpeg, see Distro.freerdp_uses_ffmpeg.
-    "freerdp": [Backport((3,), (4,), ("freerdp-dsp-ffmpeg-pcm-s16.patch",))],
+    # From 3.33.1 on, its SDL3 client names events that SDL 3.4.22 lacks and does
+    # not build with it; upstream's fix (not in nix/overlay.nix) is in no release yet.
+    "freerdp": [
+        Backport((3,), (3, 33, 1), ("freerdp-dsp-ffmpeg-pcm-s16.patch",)),
+        Backport(
+            (3, 33, 1),
+            (3, 35),
+            ("freerdp-dsp-ffmpeg-pcm-s16.patch", "freerdp-sdl-3.4.22-events.patch"),
+        ),
+        Backport((3, 35), (4,), ("freerdp-dsp-ffmpeg-pcm-s16.patch",)),
+    ],
 }
 
 COMPOSITOR_PACKAGES: Final[Mapping[Desktop, Sequence[str]]] = {
@@ -308,6 +318,8 @@ def backport_patches(package: str, version: str) -> list[Path]:
     'mutter-viewport-in-fb.patch'
     >>> [p.name for p in backport_patches("aquamarine", "0.16.0")]
     ['aquamarine-0.11-mode-changes.patch']
+    >>> [len(backport_patches("freerdp", v)) for v in ("2:3.33.0-1", "2:3.33.1-2", "2:3.35.0-1")]
+    [1, 2, 1]
     >>> backport_patches("kwin", "6.9.0")  # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
     InstallError: weaselway has no patch for kwin 6.9.0 yet

@@ -213,7 +213,10 @@ distro's packages, with the patches from [nix/](../nix):
 - FreeRDP, on Arch only: `freerdp-dsp-ffmpeg-pcm-s16.patch`. Arch's FreeRDP
   uses FFmpeg for audio, which treats 16-bit PCM as unsigned, and audio and
   the microphone are garbled without the patch. Ubuntu's FreeRDP is built
-  without FFmpeg.
+  without FFmpeg. From FreeRDP 3.33.1 on, `freerdp-sdl-3.4.22-events.patch`
+  lets the package build with SDL 3.4.22, which lacks four events FreeRDP's
+  SDL3 client expects in that version. The patch is upstream's fix, which
+  no FreeRDP release has yet.
 
 On Ubuntu the script downloads the source package with `apt-get source`,
 applies the patches and builds the packages with `dpkg-buildpackage`; the

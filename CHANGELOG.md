@@ -5,6 +5,9 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- The installer works on Arch again. Arch's SDL 3.4.22 broke the build of
+  the patched FreeRDP package, so the installer now applies upstream
+  FreeRDP's fix.
 - Mesa 26.2.8. Images on nixos-unstable stay on Mesa 26.3.1 and get the
   dzn, d3d12 and VA fixes that 26.2.8 brings.
 - Hardware video decoding (VA-API) works in more players and for more
