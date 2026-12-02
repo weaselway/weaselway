@@ -45,6 +45,7 @@
 #include <xf86drm.h>
 #include <drm_fourcc.h>
 
+#include "copy.h"
 #include "dxgdrm_drm.h"
 #include "inhibit.h"
 #include "input.h"
@@ -517,16 +518,6 @@ add_damage(struct output *out, int x1, int y1, int x2, int y2)
     else
         out->pending_rect = rect;
     out->pending = true;
-}
-
-/* @rows rows of @row_bytes, between two buffers whose rows are @dst_stride
- * and @src_stride bytes apart. */
-static void
-copy_rows(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride,
-          size_t row_bytes, int rows)
-{
-    for (int y = 0; y < rows; y++)
-        memcpy(dst + (size_t)y * dst_stride, src + (size_t)y * src_stride, row_bytes);
 }
 
 /* R G B A as B G R A, for a GL that cannot read the latter. In place too. */

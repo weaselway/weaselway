@@ -12,6 +12,7 @@
 #include "rdp.h"
 #include "audio.h"
 #include "clipboard.h"
+#include "copy.h"
 #include "input.h"
 #include "screens-wayland.h"
 #include "wwdisplay.h"
@@ -517,13 +518,9 @@ copy_between_buffers(struct pool *pool, int src_index, int dst_index, const stru
     const uint8_t *src = base + pool->buffers[src_index].offset;
     uint8_t *dst = base + pool->buffers[dst_index].offset;
     size_t stride = (size_t)pool->stride;
-    size_t row_bytes = (size_t)rect->width * 4;
+    size_t offset = (size_t)rect->y * stride + (size_t)rect->x * 4;
 
-    for (int y = rect->y; y < rect->y + rect->height; y++) {
-        size_t row = (size_t)y * stride + (size_t)rect->x * 4;
-
-        memcpy(dst + row, src + row, row_bytes);
-    }
+    copy_rows(dst + offset, stride, src + offset, stride, (size_t)rect->width * 4, rect->height);
 }
 
 /*
