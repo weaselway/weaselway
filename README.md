@@ -553,6 +553,19 @@ To update the service, run `ww-install-vail` again after an update of the
 distro, or run a newer MSI. To remove it, uninstall "Weaselway VAIL
 service" under Installed apps in Settings.
 
+To use the service without installing it, unpack the MSI, stop the
+installed service if there is one, and run the exe as SYSTEM from an
+administrator prompt, for example with Sysinternals PsExec:
+
+```
+msiexec /a weaselway-vail.msi /qn TARGETDIR=C:\path\to\folder
+PsExec64.exe -s C:\path\to\folder\Weaselway\weaselway-vail.exe --run
+```
+
+It serves the viewer until you press Ctrl+C. Keep the exe in a folder
+that only administrators can change, because whoever can replace it runs
+programs as SYSTEM.
+
 To run a different build of the viewer, set `WEASELWAY_VIEWER`:
 
 ```sh

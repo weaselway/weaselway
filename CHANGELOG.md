@@ -33,7 +33,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   `ww-install-vail`, which runs the service's installer
   (`weaselway-vail.msi`) that comes with the viewer; without it, nothing
   changes. `ww-install-vail --copy DIR` copies the installer to a Windows
-  directory. A newer MSI updates the service.
+  directory. A newer MSI updates the service. Run as SYSTEM,
+  `weaselway-vail.exe --run` serves the viewer without being installed.
   It also works when the desktop renders on a GPU without the display,
   such as a laptop's NVIDIA GPU; the viewer then copies each frame through
   system memory. `ww-start-viewer -sdl-vail` turns it off for one run.
