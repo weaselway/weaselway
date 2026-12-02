@@ -117,8 +117,10 @@ fi
 # A compositor leaves its sockets' names in the user manager's environment when
 # it goes. The next one is started by the user manager and would take them to
 # mean that it is to run nested, in a compositor that is no longer there.
+# Likewise the adapter an earlier `--adapter` chose; unsetting it leaves the
+# one from environment.d in place.
 systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY GNOME_SETUP_DISPLAY \
-    XDG_CURRENT_DESKTOP 2>/dev/null || true
+    XDG_CURRENT_DESKTOP MESA_D3D12_DEFAULT_ADAPTER_NAME 2>/dev/null || true
 
 # The unit starts with a clean environment, so resolve the command here, where
 # PATH is the user's.
