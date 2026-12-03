@@ -1168,6 +1168,10 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
             }
             peer_ctx->vail_tokens[pdu.monitor][pdu.index] = pdu.token;
             peer_ctx->vail_have[pdu.monitor] |= 1u << pdu.index;
+            /* A frame now claims them: dxgdrm drops them after 10 s, and an
+             * idle screen would wait longer. */
+            if (peer_ctx->vail_have[pdu.monitor] == 3)
+                out->full_requested = true;
             continue;
         }
         /* Unknown types are for a newer client. */
