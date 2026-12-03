@@ -80,14 +80,15 @@ GPU objects between the host and the VM in both directions.
   `D3DKMTDuplicateHandle` with a VM GUID, the `wslhost.exe` command line,
   and the message dxgkrnl sends the VM. A Windows update can break any of
   them; the viewer then falls back to gfxredir.
-- dxgdrm reads the message off dxgkrnl's channel before dxgkrnl does. A
-  message that arrives after dxgdrm looked but before dxgkrnl empties the
-  channel is lost. `D3DKMTDuplicateHandle` then fails after 5 s, and the
-  viewer falls back to gfxredir.
+- dxgdrm takes the message from dxgkrnl through kernel probes on the
+  VMBus packet functions (dxgdrm ADR 0024). A first version scanned the
+  channel before dxgkrnl and missed messages that arrived while dxgkrnl
+  read it; `D3DKMTDuplicateHandle` then failed after 5 s.
 - The `glFinish` after each copy blocks weaselwayd's main loop until the
   GPU is done with the copy.
 - Tested with GNOME on one laptop with an Intel HD 630 and a GeForce
   940MX: one fullscreen window, two windows (`/sdl-windows:2`), resizing
   (including widths whose rows are not a multiple of 256 bytes),
-  `-sdl-vail`, dxgdrm 1.2 and `wsl --shutdown`. KWin and Hyprland are
-  untested.
+  `-sdl-vail`, dxgdrm 1.2 and `wsl --shutdown`. Also tested with Plasma
+  (KWin 6.8.3): one fullscreen window at 60 fps, two windows, and 74
+  resizes of a window in a row. Hyprland is untested.

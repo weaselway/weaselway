@@ -466,7 +466,7 @@ ones you are most likely to need:
 | `/sdl-show-stats[:<scale>]` | Overlay with frame rate and timings |
 | `/sdl-allow-screensaver:off` | Keep the monitor on while the viewer runs |
 | `/hotkey-mod:<keys>` | Keys to hold for the hotkeys, like `lctrl+lalt` |
-| `-sdl-vail` | Do not use the VAIL service, see below |
+| `-sdl-vail` | Do not share GPU textures with the VM, see below |
 
 The desktop takes the size of the window, also when you resize it later.
 The sections below and [Keyboard, touchpad and audio](#keyboard-touchpad-and-audio)
@@ -686,9 +686,8 @@ viewer's hotkeys.
   from the desktop.
 - Compositors other than GNOME and Plasma have seen little testing. If one
   does not start on the virtual display, please open an issue.
-- The optional VAIL service has been tested with GNOME on one laptop only,
-  with the desktop on its Intel GPU and on its NVIDIA GPU. Every interactive user of the Windows machine can read the screen's
-  GPU buffers through it.
+- Sharing GPU textures with the VM has been tested on one laptop only: with
+  GNOME on its Intel GPU and on its NVIDIA GPU, and with Plasma.
 
 [Known issues](ARCHITECTURE.md#known-issues) in ARCHITECTURE.md has the
 details.

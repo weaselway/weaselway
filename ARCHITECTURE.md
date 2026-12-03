@@ -814,7 +814,6 @@ when working on the code.
 - dxgdrm's udev rule is not always applied in time. On one boot the render node had mode `0666`, as
   the rule intends. On another it was `root:render`. The group memberships cover both cases.
 - Compositors other than mutter, KWin and Hyprland have seen little testing on the virtual display.
-- The VAIL path has been tested with GNOME on one laptop only, rendering on its Intel HD 630 and on
-  its GeForce 940MX, which takes the copy across adapters. It relies on undocumented dxgkrnl calls
-  and messages. When dxgdrm misses the message for a shared texture, the viewer waits 5 s and falls
-  back to gfxredir ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
+- The VAIL path has been tested on one laptop only: with GNOME rendering on its Intel HD 630 and on
+  its GeForce 940MX, which takes the copy across adapters, and with Plasma (KWin 6.8.3). It relies
+  on undocumented dxgkrnl calls and messages ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
