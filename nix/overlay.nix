@@ -249,16 +249,6 @@ in
           final.bash
           final.coreutils
         ])
-        (final.writeShellApplication {
-          name = "ww-install-vail";
-          runtimeInputs = [ final.coreutils ];
-          text = ''
-            : "''${WEASELWAY_VAIL_MSI:=${final.weaselway-viewer}/bin/weaselway-vail.msi}"
-          ''
-          + builtins.readFile ../bin/ww-install-vail.sh;
-          checkPhase = "";
-          bashOptions = [ ];
-        })
       ];
     };
 }
