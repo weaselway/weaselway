@@ -159,27 +159,31 @@ void rdp_server_end_frame(struct rdp_server *server, const struct rdp_frame *fra
 void rdp_server_cancel_frame(struct rdp_server *server, const struct rdp_frame *frame);
 
 /*
- * Frames over VAIL instead (vail.h), while the client can take them: the
- * compositor's buffer goes to the client, which copies @rect out of it on its
- * GPU and acks.
+ * Frames through textures of the client's instead (the VAIL_* PDUs in
+ * wwdisplay.h), while it can make them. Per output it makes two, shares them
+ * with the VM and draws straight from them; the frame's damage is copied into
+ * the one it does not show, and that one presented.
  *
- * session   non-zero while the client takes VAIL frames, and another number
- *           for every client: a buffer shared for an earlier one has to be
- *           shared again.
- * buffer    tells the client about a buffer shared as @handle; @handle 0
- *           retires it.
- * present   in state RDP_READY only, like begin_frame. Until the client acks,
- *           the state is RDP_BUSY, and the compositor must not get the
- *           buffer back: rdp_server_vail_inflight().
- * fail      VAIL did not work out; gfxredir for the rest of this client, from
- *           a whole screen.
+ * session        non-zero while the client can take frames this way, and
+ *                another number for every client: textures made for an
+ *                earlier one are gone.
+ * target         asks for the output's two textures, as generation
+ *                @generation; they replace every earlier one.
+ * take_buffers   the tokens of both textures (DXGDRM_CLAIM_HOST_RESOURCE),
+ *                once both have come for the last generation asked for.
+ * present        in state RDP_READY only, like begin_frame. Until the client
+ *                acks, the state is RDP_BUSY: the texture it showed before
+ *                must not be drawn to yet.
+ * fail           it did not work out; gfxredir for the rest of this client,
+ *                from a whole screen.
  */
 uint64_t rdp_server_vail_session(struct rdp_server *server);
-void rdp_server_vail_buffer(struct rdp_server *server, int output, uint64_t buffer_id,
-                            uint64_t handle, int width, int height, uint32_t format);
+void rdp_server_vail_target(struct rdp_server *server, int output, uint32_t generation, int width,
+                            int height, uint32_t format, uint32_t luid_low, int32_t luid_high);
+bool rdp_server_vail_take_buffers(struct rdp_server *server, int output, uint32_t generation,
+                                  uint64_t tokens[2]);
 bool rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_id,
                              const struct rdp_rect *rect);
-bool rdp_server_vail_inflight(struct rdp_server *server, int output);
 void rdp_server_vail_fail(struct rdp_server *server, const char *reason);
 
 #endif

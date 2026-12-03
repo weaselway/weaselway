@@ -161,10 +161,15 @@ struct peer_context {
     uint32_t inhibit_sent;
     /* VAIL: the client's session number while it takes VAIL frames, 0
      * otherwise; it failed once, and gets gfxredir from then on; per output
-     * the present it has not acked, 0 for none. */
+     * the present it has not acked, 0 for none, the generation of textures
+     * last asked for, and the tokens of those that have come (bit i of
+     * @vail_have for @vail_tokens[i]). */
     uint64_t vail_session;
     bool vail_failed;
     uint64_t vail_inflight[RDP_MAX_OUTPUTS];
+    uint32_t vail_generation[RDP_MAX_OUTPUTS];
+    uint64_t vail_tokens[RDP_MAX_OUTPUTS][2];
+    unsigned vail_have[RDP_MAX_OUTPUTS];
 
     /* rdpsnd and audin; see audio.h. */
     struct audio_out *audio_out;
@@ -1151,6 +1156,18 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
             } else if (pdu.present_id >= peer_ctx->vail_inflight[pdu.monitor]) {
                 peer_ctx->vail_inflight[pdu.monitor] = 0;
             }
+            continue;
+        }
+        if (pdu.type == WWDISPLAY_PDU_VAIL_BUFFER) {
+            if (!peer_ctx->vail_session || pdu.index > 1 ||
+                pdu.generation != peer_ctx->vail_generation[pdu.monitor])
+                continue;
+            if (!pdu.token) {
+                rdp_server_vail_fail(server, "the client could not make a texture");
+                continue;
+            }
+            peer_ctx->vail_tokens[pdu.monitor][pdu.index] = pdu.token;
+            peer_ctx->vail_have[pdu.monitor] |= 1u << pdu.index;
             continue;
         }
         /* Unknown types are for a newer client. */
@@ -2527,22 +2544,41 @@ rdp_server_vail_session(struct rdp_server *server)
 }
 
 void
-rdp_server_vail_buffer(struct rdp_server *server, int output, uint64_t buffer_id,
-                       uint64_t handle, int width, int height, uint32_t format)
+rdp_server_vail_target(struct rdp_server *server, int output, uint32_t generation, int width,
+                       int height, uint32_t format, uint32_t luid_low, int32_t luid_high)
 {
-    uint8_t pdu[32];
+    struct peer_context *peer_ctx = server->peer;
+    uint8_t pdu[28];
 
     if (!rdp_server_vail_session(server))
         return;
-    g_debug("VAIL buffer %llu: output %d, handle 0x%llx, %dx%d", (unsigned long long)buffer_id,
-            output, (unsigned long long)handle, width, height);
-    put_le64(pdu + 4, buffer_id);
-    put_le64(pdu + 12, handle);
-    put_le32(pdu + 20, (uint32_t)width);
-    put_le32(pdu + 24, (uint32_t)height);
-    put_le32(pdu + 28, format);
-    if (!wwdisplay_write(server->peer, pdu, sizeof(pdu), WWDISPLAY_PDU_VAIL_BUFFER, output))
-        rdp_server_vail_fail(server, "cannot send VAIL_BUFFER");
+    g_debug("VAIL target %u: output %d, %dx%d %.4s on adapter %08x:%08x", generation, output,
+            width, height, (const char *)&format, (uint32_t)luid_high, luid_low);
+    peer_ctx->vail_generation[output] = generation;
+    peer_ctx->vail_have[output] = 0;
+    put_le32(pdu + 4, generation);
+    put_le32(pdu + 8, (uint32_t)width);
+    put_le32(pdu + 12, (uint32_t)height);
+    put_le32(pdu + 16, format);
+    put_le32(pdu + 20, luid_low);
+    put_le32(pdu + 24, (uint32_t)luid_high);
+    if (!wwdisplay_write(peer_ctx, pdu, sizeof(pdu), WWDISPLAY_PDU_VAIL_TARGET, output))
+        rdp_server_vail_fail(server, "cannot send VAIL_TARGET");
+}
+
+bool
+rdp_server_vail_take_buffers(struct rdp_server *server, int output, uint32_t generation,
+                             uint64_t tokens[2])
+{
+    struct peer_context *peer_ctx = server->peer;
+
+    if (!rdp_server_vail_session(server) || peer_ctx->vail_generation[output] != generation ||
+        peer_ctx->vail_have[output] != 3)
+        return false;
+    tokens[0] = peer_ctx->vail_tokens[output][0];
+    tokens[1] = peer_ctx->vail_tokens[output][1];
+    peer_ctx->vail_have[output] = 0;
+    return true;
 }
 
 bool
@@ -2575,12 +2611,6 @@ rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_i
     return true;
 }
 
-bool
-rdp_server_vail_inflight(struct rdp_server *server, int output)
-{
-    return server->peer && server->peer->vail_inflight[output];
-}
-
 void
 rdp_server_vail_fail(struct rdp_server *server, const char *reason)
 {
@@ -2592,6 +2622,7 @@ rdp_server_vail_fail(struct rdp_server *server, const char *reason)
     peer_ctx->vail_session = 0;
     peer_ctx->vail_failed = true;
     memset(peer_ctx->vail_inflight, 0, sizeof(peer_ctx->vail_inflight));
+    memset(peer_ctx->vail_have, 0, sizeof(peer_ctx->vail_have));
     request_full(server);
 }
 

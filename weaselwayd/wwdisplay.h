@@ -9,24 +9,32 @@
  *   PRESENT_TIMING  UINT32 frame count, INT32 slack in microseconds: how long
  *                   before the monitor's vblank the last frames were ready
  *   VAIL_CAPS       monitor 0, UINT32 WWDISPLAY_VAIL_* flags: the client can
- *                   take the compositor's buffers through VAIL (see vail.h)
- *   VAIL_ACK        UINT64 present id, UINT32 status: the client has copied
- *                   that VAIL_PRESENT, and every one before it, out of its
- *                   buffer. A status other than 0: it could not, and wants
- *                   gfxredir from now on.
+ *                   make textures of its own for the frames and share them
+ *                   with the VM (D3DKMTDuplicateHandle, see dxgdrm's
+ *                   DXGDRM_CLAIM_HOST_RESOURCE)
+ *   VAIL_ACK        UINT64 present id, UINT32 status: the client shows that
+ *                   VAIL_PRESENT's texture now and reads the monitor's other
+ *                   one no more, so it may be drawn to. A status other than
+ *                   0: it could not, and wants gfxredir from now on.
+ *   VAIL_BUFFER     UINT32 generation, UINT32 index, UINT64 token: texture
+ *                   @index (0 or 1) of that VAIL_TARGET, shared with the VM as
+ *                   @token. Token 0: it could not be made or shared.
  *
  * The PDUs the server sends:
  *
  *   INHIBIT         monitor 0, UINT32 WWDISPLAY_INHIBIT_* flags: what the
  *                   session asks Windows to hold off, sent on every change
- *   VAIL_BUFFER     UINT64 buffer id, UINT64 handle, UINT32 width, UINT32
- *                   height, UINT32 DRM fourcc: a buffer of the monitor's,
- *                   shared with the client's VAIL broker as @handle. Handle 0
- *                   retires the buffer.
+ *   VAIL_TARGET     UINT32 generation, UINT32 width, UINT32 height, UINT32 DRM
+ *                   fourcc, UINT32 LUID low part, INT32 LUID high part: make
+ *                   two textures of that size and format on that adapter for
+ *                   the monitor, and send them back with VAIL_BUFFER. They
+ *                   replace those of every earlier generation.
  *   VAIL_PRESENT    UINT64 present id, UINT64 buffer id, INT32 x, y, width,
- *                   height: show that part of the buffer. The ids come from
- *                   the sequence gfxredir's presents use, so the client can
- *                   tell which of the two is newer.
+ *                   height: show the texture (buffer id = generation << 8 |
+ *                   index), whose part x, y, width, height changed. The ids
+ *                   come from the sequence gfxredir's presents use, so the
+ *                   client can tell which of the two is newer. There is one
+ *                   in flight at a time per monitor.
  */
 
 #ifndef WEASELWAY_WWDISPLAY_H
@@ -41,9 +49,10 @@
 #define WWDISPLAY_PDU_PRESENT_TIMING 2
 #define WWDISPLAY_PDU_INHIBIT 3
 #define WWDISPLAY_PDU_VAIL_CAPS 4
-#define WWDISPLAY_PDU_VAIL_BUFFER 5
+#define WWDISPLAY_PDU_VAIL_TARGET 5
 #define WWDISPLAY_PDU_VAIL_PRESENT 6
 #define WWDISPLAY_PDU_VAIL_ACK 7
+#define WWDISPLAY_PDU_VAIL_BUFFER 8
 #define WWDISPLAY_INHIBIT_SYSTEM 1  /* sleep */
 #define WWDISPLAY_INHIBIT_DISPLAY 2 /* turning the display off */
 #define WWDISPLAY_VAIL_ACTIVE 1
@@ -60,6 +69,10 @@ struct wwdisplay_pdu {
     /* VAIL_ACK */
     uint64_t present_id;
     uint32_t status;
+    /* VAIL_BUFFER */
+    uint32_t generation;
+    uint32_t index;
+    uint64_t token;
 };
 
 /* False for a PDU that is too short, or a known type of the wrong length. An

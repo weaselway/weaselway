@@ -101,6 +101,8 @@ test_wwdisplay(void)
     const uint8_t unknown[] = { 9, 0, 0, 0, 1, 2, 3 };
     const uint8_t caps[] = { 4, 0, 0, 0, 1, 0, 0, 0 };
     const uint8_t ack[] = { 7, 0, 3, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0 };
+    const uint8_t buffer[] = { 8, 0, 1, 0, 3, 0, 0, 0, 1, 0, 0, 0, 0xef, 0xbe, 0xad, 0xde,
+                               0x78, 0x56, 0x34, 0x12 };
     struct wwdisplay_pdu pdu;
 
     assert(wwdisplay_parse(caps, sizeof(caps), &pdu));
@@ -110,6 +112,10 @@ test_wwdisplay(void)
     assert(pdu.present_id == 0x10000002aull && pdu.status == 5);
     assert(!wwdisplay_parse(ack, 12, &pdu));
     assert(!wwdisplay_parse(caps, 4, &pdu));
+    assert(wwdisplay_parse(buffer, sizeof(buffer), &pdu));
+    assert(pdu.type == WWDISPLAY_PDU_VAIL_BUFFER && pdu.monitor == 1);
+    assert(pdu.generation == 3 && pdu.index == 1 && pdu.token == 0x12345678deadbeefull);
+    assert(!wwdisplay_parse(buffer, 16, &pdu));
 
     assert(wwdisplay_parse(refresh, sizeof(refresh), &pdu));
     assert(pdu.type == WWDISPLAY_PDU_REFRESH_RATE && pdu.monitor == 2);

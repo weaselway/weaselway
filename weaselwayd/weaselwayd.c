@@ -14,6 +14,11 @@
  * context has ES 3.1, a compute shader stores the pixels into that buffer
  * instead, which is several times faster than d3d12's CopyTextureRegion.
  *
+ * A viewer that can share textures with the VM gets no readback. Per output
+ * it makes two textures on its GPU and shares them with the VM
+ * (D3DKMTDuplicateHandle; dxgdrm's DXGDRM_CLAIM_HOST_RESOURCE takes them), and
+ * each frame's damage is copied into the one it does not show (present_vail).
+ *
  * One thread running a GLib main loop: the DRM node (readable when there is a
  * commit to fetch), the RDP server's source, the fences of the readbacks that
  * are outstanding, and the session's clipboard on D-Bus (selection.c).
@@ -54,7 +59,6 @@
 #include "rdp.h"
 #include "screens-wayland.h"
 #include "selection.h"
-#include "vail.h"
 
 #define MAX_IMPORTS 8
 
@@ -69,16 +73,33 @@ struct import {
     GLuint fbo;
 };
 
-/* One scanout buffer opened for VAIL, and shared as @handle with the client
- * of VAIL session @session; 0 while it is not. */
-struct shared {
-    uint64_t buffer_id;
-    uint64_t last_used;
-    struct vail_resource res;
+/* The format of the client's textures. The blit into them converts. */
+#define RING_FORMAT DRM_FORMAT_ARGB8888
+
+/* One of the client's two textures for an output, imported. */
+struct ring_texture {
+    EGLImage image;
+    GLuint texture;
+    GLuint fbo;
+    /* The part of the screen it does not have yet: all of it at first. */
+    struct rdp_rect stale;
+};
+
+/* The client's textures for an output (rdp_server_vail_target), made for VAIL
+ * session @session, @generation, at this size and on this adapter. 0
+ * @session for none. */
+struct ring {
     uint64_t session;
-    uint64_t handle;
+    uint32_t generation;
     int width, height;
-    uint32_t format;
+    uint32_t luid_low;
+    int32_t luid_high;
+    /* Both textures have come and are imported. */
+    bool ready;
+    struct ring_texture textures[2];
+    /* The one the client shows, and the one presented and not acked yet; -1
+     * for none. */
+    int shown, presented;
 };
 
 /* A readback that has been issued and whose pixels have not landed yet. At
@@ -125,12 +146,14 @@ struct output {
     /* The output's scanout and cursor buffers. A compositor flips between a
      * handful. */
     struct import imports[MAX_IMPORTS];
-    /* The same buffers for VAIL, and whether the client's screen came from
-     * VAIL last, which gfxredir's buffers know nothing of. */
-    struct shared shared[MAX_IMPORTS];
+    /* The Windows adapter the scanout buffer lives on; 0 for a dxgdrm before
+     * 1.3, which does not say. */
+    uint32_t luid_low;
+    int32_t luid_high;
+    /* The client's textures, and whether the client's screen came from them
+     * last, which gfxredir's buffers know nothing of. */
+    struct ring ring;
     bool vail_shown;
-    /* The buffer of the last VAIL present. */
-    uint64_t vail_buffer;
 
     /* While no compositor owns the display the client gets placeholder.c's
      * screen, as large as the window it asked for, and while the compositor
@@ -195,8 +218,8 @@ struct weaselwayd {
     struct selection *selection;
     struct wayland_screens *screens;
     struct inhibit *inhibit;
-    /* NULL without /dev/dxg; every frame is read back then. */
-    struct vail *vail;
+    /* The last generation of textures asked of the client. */
+    uint32_t ring_generations;
 
     struct output outputs[DXGDRM_MAX_OUTPUTS];
     /* A compositor owns the display; one flag for all outputs. */
@@ -521,91 +544,167 @@ get_import(struct output *out, uint64_t buffer_id, int fd, uint32_t width, uint3
     return import;
 }
 
-/* The client is told when a buffer it has goes. */
 static void
-destroy_shared(struct output *out, struct shared *sh)
+destroy_ring(struct output *out)
 {
-    struct weaselwayd *p = out->p;
+    struct ring *ring = &out->ring;
 
-    if (!sh->buffer_id)
-        return;
-    if (sh->session && sh->session == rdp_server_vail_session(p->rdp))
-        rdp_server_vail_buffer(p->rdp, out->index, sh->buffer_id, 0, 0, 0, 0);
-    vail_close(p->vail, &sh->res);
-    memset(sh, 0, sizeof(*sh));
-}
+    for (int i = 0; i < 2; i++) {
+        struct ring_texture *t = &ring->textures[i];
 
-static void
-destroy_all_shared(struct output *out)
-{
-    for (int i = 0; i < MAX_IMPORTS; i++)
-        destroy_shared(out, &out->shared[i]);
-}
-
-static struct shared *
-find_shared(struct output *out, uint64_t buffer_id)
-{
-    for (int i = 0; i < MAX_IMPORTS; i++) {
-        if (out->shared[i].buffer_id == buffer_id)
-            return &out->shared[i];
+        glDeleteFramebuffers(1, &t->fbo);
+        glDeleteTextures(1, &t->texture);
+        if (t->image != EGL_NO_IMAGE)
+            eglDestroyImage(out->p->display, t->image);
     }
-    return NULL;
+    memset(ring, 0, sizeof(*ring));
 }
 
-/* Open a scanout buffer for VAIL while its descriptor is at hand, in place of
- * the one that has not been used for the longest. Sharing it with a client
- * comes later, and needs only what is opened here. */
-static void
-open_shared(struct output *out, uint64_t buffer_id, int fd, int width, int height,
-            uint32_t format)
-{
-    struct shared *sh = find_shared(out, buffer_id);
-
-    if (!sh) {
-        sh = &out->shared[0];
-        for (int i = 1; i < MAX_IMPORTS; i++) {
-            if (out->shared[i].last_used < sh->last_used)
-                sh = &out->shared[i];
-        }
-        destroy_shared(out, sh);
-        if (!vail_open(out->p->vail, fd, &sh->res))
-            return;
-        sh->buffer_id = buffer_id;
-        sh->width = width;
-        sh->height = height;
-        sh->format = format;
-    }
-    sh->last_used = ++out->p->use_counter;
-}
-
-/* Show @rect of the buffer on screen through VAIL. False to read it back
- * instead: the client takes no VAIL frames, or the buffer cannot be shared. */
+/* Claim one of the client's textures and make it something to blit to. */
 static bool
-present_vail(struct output *out, struct rdp_rect rect)
+import_ring_texture(struct output *out, struct ring_texture *t, uint64_t token)
 {
     struct weaselwayd *p = out->p;
-    uint64_t session = rdp_server_vail_session(p->rdp);
-    struct shared *sh = find_shared(out, out->buffer_id);
+    struct ring *ring = &out->ring;
+    struct drm_dxgdrm_claim_host_resource claim = { .token = token };
 
-    if (!session || !sh)
+    if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_CLAIM_HOST_RESOURCE, &claim)) {
+        g_warning("output %d: cannot claim the client's texture: %s", out->index,
+                  g_strerror(errno));
         return false;
-
-    if (sh->session != session) {
-        sh->handle = vail_share(p->vail, &sh->res);
-        if (!sh->handle) {
-            rdp_server_vail_fail(p->rdp, "cannot share a buffer with the host");
-            return false;
-        }
-        sh->session = session;
-        rdp_server_vail_buffer(p->rdp, out->index, sh->buffer_id, sh->handle, sh->width,
-                               sh->height, sh->format);
     }
 
-    if (!rdp_server_vail_present(p->rdp, out->index, sh->buffer_id, &rect))
+    EGLAttrib attribs[] = {
+        EGL_WIDTH, ring->width,
+        EGL_HEIGHT, ring->height,
+        EGL_LINUX_DRM_FOURCC_EXT, RING_FORMAT,
+        EGL_DMA_BUF_PLANE0_FD_EXT, claim.fd,
+        EGL_DMA_BUF_PLANE0_OFFSET_EXT, 0,
+        EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLAttrib)ring->width * 4,
+        EGL_NONE,
+    };
+    t->image = eglCreateImage(p->display, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, attribs);
+    close(claim.fd);
+    if (t->image == EGL_NO_IMAGE) {
+        g_warning("output %d: importing the client's texture failed (0x%x)", out->index,
+                  eglGetError());
         return false;
+    }
+
+    glGenTextures(1, &t->texture);
+    glBindTexture(GL_TEXTURE_2D, t->texture);
+    image_target_texture_2d(GL_TEXTURE_2D, t->image);
+    glGenFramebuffers(1, &t->fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, t->fbo);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->texture,
+                           0);
+    if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        g_warning("output %d: the client's texture is not a framebuffer", out->index);
+        return false;
+    }
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    t->stale = (struct rdp_rect){ 0, 0, ring->width, ring->height };
+    return true;
+}
+
+/* Textures for the screen as it is now, from the client of @session; until
+ * they are there, false. */
+static bool
+get_ring(struct output *out, uint64_t session)
+{
+    struct weaselwayd *p = out->p;
+    struct ring *ring = &out->ring;
+    uint64_t tokens[2];
+
+    if (ring->session != session || ring->width != out->width ||
+        ring->height != out->height || ring->luid_low != out->luid_low ||
+        ring->luid_high != out->luid_high) {
+        destroy_ring(out);
+        *ring = (struct ring){
+            .session = session,
+            .generation = ++p->ring_generations,
+            .width = out->width,
+            .height = out->height,
+            .luid_low = out->luid_low,
+            .luid_high = out->luid_high,
+            .shown = -1,
+            .presented = -1,
+        };
+        rdp_server_vail_target(p->rdp, out->index, ring->generation, ring->width, ring->height,
+                               RING_FORMAT, ring->luid_low, ring->luid_high);
+        return false;
+    }
+    if (ring->ready)
+        return true;
+
+    if (!rdp_server_vail_take_buffers(p->rdp, out->index, ring->generation, tokens))
+        return false;
+    if (!import_ring_texture(out, &ring->textures[0], tokens[0]) ||
+        !import_ring_texture(out, &ring->textures[1], tokens[1])) {
+        destroy_ring(out);
+        rdp_server_vail_fail(p->rdp, "cannot take the client's textures");
+        return false;
+    }
+    ring->ready = true;
+    g_message("output %d: frames go to the client's textures (%dx%d)", out->index, ring->width,
+              ring->height);
+    return true;
+}
+
+/* Show the damage on screen through the client's textures: copy it, and what
+ * else that texture lacks, into the one the client does not show, and present
+ * that. False to read it back instead: the client takes no VAIL frames, or its
+ * textures are not there yet. */
+static bool
+present_vail(struct output *out)
+{
+    struct weaselwayd *p = out->p;
+    struct ring *ring = &out->ring;
+    uint64_t session = rdp_server_vail_session(p->rdp);
+    struct import *import = find_import(out, out->buffer_id);
+    struct ring_texture *t, *other;
+    struct rdp_rect rect;
+    int w;
+
+    if (!session || (!out->luid_low && !out->luid_high)) {
+        if (ring->session)
+            destroy_ring(out);
+        return false;
+    }
+    if (!import || !get_ring(out, session))
+        return false;
+
+    /* Not in flight any more, or the state would not be RDP_READY. */
+    if (ring->presented >= 0)
+        ring->shown = ring->presented;
+    w = ring->shown == 0 ? 1 : 0;
+    t = &ring->textures[w];
+    other = &ring->textures[!w];
+
+    rect = out->pending_rect;
+    if (t->stale.width > 0)
+        rdp_rect_union(&rect, &t->stale);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, import->fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, t->fbo);
+    glBlitFramebuffer(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height, rect.x, rect.y,
+                      rect.x + rect.width, rect.y + rect.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    /* shortcut: waits for the copy on the main loop, about a millisecond for
+     * a whole 1440p screen; wait on a fence fd like the readback if it shows. */
+    glFinish();
+
+    t->stale = (struct rdp_rect){ 0 };
+    if (other->stale.width > 0)
+        rdp_rect_union(&other->stale, &out->pending_rect);
+    else
+        other->stale = out->pending_rect;
+
+    if (!rdp_server_vail_present(p->rdp, out->index, (uint64_t)ring->generation << 8 | w,
+                                 &rect))
+        return false;
+    ring->presented = w;
     out->pending = false;
     out->vail_shown = true;
-    out->vail_buffer = sh->buffer_id;
     p->frames++;
     out->frames++;
     out->stat_frames++;
@@ -1162,6 +1261,8 @@ fetch_frame(struct output *out, GError **error)
     out->buffer_id = frame.buffer_id;
     out->dumb = !(frame.flags & DXGDRM_FRAME_SHARED);
     out->pitch = frame.pitch;
+    out->luid_low = frame.luid_low;
+    out->luid_high = frame.luid_high;
     if (!out->dumb) {
         g_clear_pointer(&out->dumb_data, g_free);
         out->dumb_size = 0;
@@ -1169,13 +1270,8 @@ fetch_frame(struct output *out, GError **error)
 
     /* The compositor has new buffers for the new size. Imports of the old
      * ones would keep those alive until they had all been pushed out. */
-    if (resized) {
+    if (resized)
         destroy_imports(out);
-        destroy_all_shared(out);
-    }
-    if (!out->dumb && p->vail)
-        open_shared(out, frame.buffer_id, frame.fd, (int)frame.width, (int)frame.height,
-                    frame.format);
 
     /* Imported while the fd is at hand; the readback finds it by its id. */
     if (!out->dumb && !get_import(out, frame.buffer_id, frame.fd, frame.width, frame.height,
@@ -1239,11 +1335,6 @@ ack_frame(struct output *out)
     };
 
     if (!out->have_frame || out->acked_seq == out->primary_seq)
-        return;
-    /* The flip hands the compositor back the buffer that was on screen
-     * before, which must wait while the client's GPU still copies out of it.
-     * The one on screen now it may read on. */
-    if (rdp_server_vail_inflight(p->rdp, out->index) && out->vail_buffer != out->buffer_id)
         return;
     if (out->pending &&
         (out->readback.active || rdp_server_state(p->rdp, out->index) == RDP_BUSY))
@@ -1418,7 +1509,7 @@ try_present(struct output *out)
         return;
     }
 
-    if (!out->dumb && present_vail(out, out->pending_rect))
+    if (!out->dumb && present_vail(out))
         return;
     /* gfxredir's buffers missed what went over VAIL. */
     if (out->vail_shown) {
@@ -1680,7 +1771,6 @@ main(int argc, char **argv)
         return EXIT_FAILURE;
     }
     p.inhibit = inhibit_new(on_inhibit_changed, &p);
-    p.vail = vail_new();
 
     /* The first call for an output is what makes the node poll readable for
      * it from then on. It returns a frame if a compositor is already up. */
@@ -1708,15 +1798,13 @@ main(int argc, char **argv)
             readback_disarm(&p.outputs[i]);
     }
     inhibit_free(p.inhibit);
-    for (int i = 0; i < DXGDRM_MAX_OUTPUTS && p.vail; i++)
-        destroy_all_shared(&p.outputs[i]);
-    vail_free(p.vail);
     rdp_server_free(p.rdp);
     selection_free(p.selection);
     wayland_screens_free(p.screens);
     input_free(p.input);
     for (int i = 0; i < DXGDRM_MAX_OUTPUTS; i++) {
         destroy_imports(&p.outputs[i]);
+        destroy_ring(&p.outputs[i]);
         g_free(p.outputs[i].dumb_data);
         g_free(p.outputs[i].cursor_pixels);
     }
