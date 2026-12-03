@@ -47,14 +47,17 @@ gfxredir buffer (the frame format of WSLg's RDP extension) in the shared memory 
 client maps. The client opens that memory as a Direct3D 12 heap and copies the damaged rectangles
 on the GPU into the texture it draws. Layouts it cannot open that way go through a CPU copy.
 
-With the optional Windows service `weaselway-vail.exe` installed, the client takes the compositor's
-buffers themselves instead ([0039](docs/adr/0039-gpu-buffers-over-vail.md)). weaselwayd shares each
-scanout buffer with the host once per connection (`LX_DXSHAREOBJECTWITHHOST` on `/dev/dxg`), and
-dxgkrnl puts a handle to it into the service, which has registered itself as the VM's VAIL process.
-The client claims the handle from the service, opens the buffer with Direct3D 12, and copies the
-damaged rectangles from it on the GPU. weaselwayd then reads nothing back; per frame, it sends
-only the buffer id and the damage on the `Weaselway::Display` channel. Without the service, for
-dumb buffers and after any failure, frames go through gfxredir as above.
+Over VAIL, the client makes the textures the compositor's frames end up in
+([0039](docs/adr/0039-gpu-buffers-over-vail.md)). For each output, weaselwayd tells the client the
+size and the host adapter its GPU work runs on. The client makes two textures there and shares each
+with the VM through `D3DKMTDuplicateHandle`, which returns a token. weaselwayd trades the tokens
+with dxgdrm for file descriptors of the shared textures and imports them into its GL context. For each frame it
+copies the damaged region from the scanout buffer into the texture the client does not show, waits
+for the GPU, and names that texture and the damage on the `Weaselway::Display` channel. The client
+draws from that texture from then on and acknowledges once it no longer reads the other one.
+weaselwayd then reads nothing back. When the compositor renders on another adapter than the one
+with the display, the client copies each frame across adapters through system memory. For dumb
+buffers, with dxgdrm older than 1.3, and after any failure, frames go through gfxredir as above.
 
 weaselwayd acknowledges a frame to dxgdrm before it issues the readback, unless the output's
 previous readback is still running or the client holds every buffer of its pool. dxgdrm withholds the compositor's
@@ -213,8 +216,8 @@ problems that show up there but are unrelated to RDP:
     Direct3D 12 heap on the shared memory (`-sdl-zero-copy` turns that off);
   - the `wwdisplay` channel, which reports each monitor's refresh rate and vblank timing, and
     receives the session's sleep and idle inhibitors;
-  - `weaselway-vail.exe` and the VAIL frame path, which shows the compositor's GPU buffers without
-    a readback (`-sdl-vail` turns that off);
+  - the VAIL frame path, which shares textures with the VM for the compositor's frames, so
+    weaselwayd reads nothing back (`-sdl-vail` turns that off);
   - gfxredir with several pools, each window drawn from its own, and `/sdl-windows:<n>`, which
     shows the desktop as n monitors in n windows;
   - touchpad gestures, Alt+F4 sent to the session, and the signed 16-bit PCM fix.
@@ -812,7 +815,6 @@ when working on the code.
   the rule intends. On another it was `root:render`. The group memberships cover both cases.
 - Compositors other than mutter, KWin and Hyprland have seen little testing on the virtual display.
 - The VAIL path has been tested with GNOME on one laptop only, rendering on its Intel HD 630 and on
-  its GeForce 940MX, which takes the copy across adapters. On the HD 630, about every
-  second `OpenSharedHandle` on a valid buffer handle fails with `E_NOINTERFACE`, and the viewer
-  retries. The service registers with the first VM that HCS lists with the owner `WSL`, and any
-  interactive Windows user can claim the handles it holds.
+  its GeForce 940MX, which takes the copy across adapters. It relies on undocumented dxgkrnl calls
+  and messages. When dxgdrm misses the message for a shared texture, the viewer waits 5 s and falls
+  back to gfxredir ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).

@@ -26,27 +26,23 @@ release they led to. Weekly nixpkgs updates are not listed.
   takes `lctrl`, `rctrl`, `lshift`, `rshift`, `lalt`, `ralt`, `lwin` and
   `rwin`, joined by `+`. The images and the installer now use viewer
   v1.5.1, which adds the option.
-- An optional Windows service, `weaselway-vail.exe`, lets the viewer take
-  the desktop's frames from the GPU without copying them through shared
-  memory. weaselwayd then spends no time reading frames back, about 10 ms
-  per frame at 2560x1440 on an Intel HD 630. Install it with
-  `ww-install-vail`, which runs the service's installer
-  (`weaselway-vail.msi`) that comes with the viewer; without it, nothing
-  changes. `ww-install-vail --copy DIR` copies the installer to a Windows
-  directory. A newer MSI updates the service. Run as SYSTEM,
-  `weaselway-vail.exe --run` serves the viewer without being installed.
-  It also works when the desktop renders on a GPU without the display,
-  such as a laptop's NVIDIA GPU; the viewer then copies each frame through
-  system memory. `ww-start-viewer -sdl-vail` turns it off for one run.
-  This needs a new viewer.
+- The viewer shares two GPU textures per window with the WSL VM, and the
+  desktop draws its frames straight into them instead of copying them
+  through shared memory. weaselwayd then spends no time reading frames
+  back, about 10 ms per frame at 2560x1440 on an Intel HD 630. It needs no
+  service and no administrator rights. It also works when the desktop
+  renders on a GPU without the display, such as a laptop's NVIDIA GPU; the
+  viewer then copies each frame through system memory.
+  `ww-start-viewer -sdl-vail` turns it off for one run. This needs a new
+  viewer and dxgdrm 1.3.
 - When the first frame arrives, the viewer shows for four seconds how
   frames reach it: "GPU sharing: zero copy over VAIL" in green, or in
   yellow GPU sharing copied from another GPU or "Shared memory". It shows
   the message again when that changes. This needs a new viewer.
 - The viewer's stats overlay (`/sdl-show-stats`) no longer makes the
   desktop skip frames. It was drawn on the thread that shows the frames
-  and held it up for about 30 ms twice a second. With the service above,
-  that cost about two frames a second. The overlay's graphs now update
+  and held it up for about 30 ms twice a second. With the texture sharing
+  above, that cost about two frames a second. The overlay's graphs now update
   ten times a second instead of twice. The GPU now draws the overlay's
   card and shadow, so each update takes about 4 ms of CPU time instead of
   32 ms. This needs a new viewer.

@@ -525,46 +525,15 @@ Settings → Mouse & Touchpad in GNOME. With Mouse Acceleration off there, the
 desktop only scales the motion by the pointer speed.
 
 The desktop's frames normally reach the viewer through shared memory: each
-frame is copied from the GPU to memory and back. An optional Windows service
-lets the viewer take the frames straight from the GPU instead, which saved
-about 10 ms of work per frame at 2560x1440 on an Intel HD 630. The service
-runs as LocalSystem, so it needs administrator rights to install, and it
-relies on undocumented parts of Windows
-([0039](docs/adr/0039-gpu-buffers-over-vail.md)). Its installer,
-`weaselway-vail.msi`, comes with the viewer. To run it, enter this in the
-distro:
-
-```sh
-ww-install-vail
-```
-
-It installs the service to `C:\Program Files\Weaselway`, and the service
-starts with Windows. The viewer uses the service from the next connection
-on, and falls back to shared memory whenever it cannot. The stats overlay
-shows `upload vail` while the service is in use.
-
-`ww-install-vail --copy /mnt/c/Users/<you>/Downloads` copies the MSI to
-that Windows directory instead, for example to install it on another
-machine. Each release of the viewer also has it as
-`weaselway-vail-<version>.msi` on the
-[viewer's releases](https://github.com/weaselway/freerdp/releases) page.
-
-To update the service, run `ww-install-vail` again after an update of the
-distro, or run a newer MSI. To remove it, uninstall "Weaselway VAIL
-service" under Installed apps in Settings.
-
-To use the service without installing it, unpack the MSI, stop the
-installed service if there is one, and run the exe as SYSTEM from an
-administrator prompt, for example with Sysinternals PsExec:
-
-```
-msiexec /a weaselway-vail.msi /qn TARGETDIR=C:\path\to\folder
-PsExec64.exe -s C:\path\to\folder\Weaselway\weaselway-vail.exe --run
-```
-
-It serves the viewer until you press Ctrl+C. Keep the exe in a folder
-that only administrators can change, because whoever can replace it runs
-programs as SYSTEM.
+frame is copied from the GPU to memory and back. The viewer instead shares
+two GPU textures per window with the WSL VM, and the desktop draws its frames
+straight into them. That saved about 10 ms of work per frame at 2560x1440 on
+an Intel HD 630. It needs no installation and no administrator rights, but
+it relies on undocumented parts of Windows
+([0039](docs/adr/0039-gpu-buffers-over-vail.md)). The viewer falls back to
+shared memory whenever it cannot share a texture, and `-sdl-vail` turns the
+sharing off. The stats overlay shows `upload vail` while the viewer draws
+from shared textures.
 
 To run a different build of the viewer, set `WEASELWAY_VIEWER`:
 
