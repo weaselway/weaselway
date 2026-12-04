@@ -13,13 +13,13 @@ SELECTION := selection.c selection-mutter.c selection-wayland.c wayland-watch.c 
              ext-data-control-v1-protocol.c
 # The compositor's monitor layout, for mapping the pointer.
 SCREENS := screens-wayland.c xdg-output-unstable-v1-protocol.c
-SOURCES := weaselwayd.c rdp.c input.c audio.c clipboard.c formats.c placeholder.c log.c \
+SOURCES := weaselwayd.c vail.c readback.c rdp.c input.c audio.c clipboard.c formats.c placeholder.c log.c \
            layout.c wwdisplay.c inhibit.c copy.c \
            $(SELECTION) $(SCREENS)
 # The gfxredir server channel, which distributions build FreeRDP without; see
 # gfxredir/README.md. Upstream code, so it is spared our warnings.
 GFXREDIR := gfxredir/gfxredir_server.c gfxredir/gfxredir_common.c
-HEADERS := rdp.h input.h audio.h clipboard.h selection.h selection-backends.h formats.h \
+HEADERS := weaselwayd.h rdp.h input.h audio.h clipboard.h selection.h selection-backends.h formats.h \
            layout.h wwdisplay.h inhibit.h copy.h \
            placeholder.h log.h wayland-watch.h screens-wayland.h \
            ext-data-control-v1-client-protocol.h xdg-output-unstable-v1-client-protocol.h \
@@ -124,7 +124,7 @@ tests/selection-tool: tests/selection-tool.c $(SELECTION) selection.h selection-
 	$(CC) $(TEST_CFLAGS) -o $@ tests/selection-tool.c $(SELECTION) $(TEST_LIBS)
 
 # The RDP server and the clipboard without dxgdrm; see tests/clipboard-rdp.sh.
-tests/rdp-harness: tests/rdp-harness.c $(filter-out weaselwayd.o,$(OBJECTS))
+tests/rdp-harness: tests/rdp-harness.c $(filter-out weaselwayd.o vail.o readback.o,$(OBJECTS))
 	$(CC) $(CFLAGS) $(LDFLAGS) -I. -o $@ $^ $(LDLIBS)
 
 # A fullscreen EGL window redrawing every pixel every frame, as a load for

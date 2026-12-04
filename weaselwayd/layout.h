@@ -15,7 +15,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* dxgdrm's DXGDRM_MAX_OUTPUTS; weaselwayd.c checks that they match. */
+/* dxgdrm's DXGDRM_MAX_OUTPUTS; weaselwayd.h checks that they match. */
 #define LAYOUT_MAX_MONITORS 4
 
 struct monitor {
