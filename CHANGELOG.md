@@ -12,6 +12,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   when it can, instead of in a kernel worker that could start too late. In a
   fullscreen load test with Plasma, together with the change above, frames
   that slipped by one refresh went from 4-23 to 2-6 per 40 s.
+- The installer uses dxgdrm v1.5.0, which brings the two dxgdrm changes
+  above and the textures the viewer shares over VAIL.
 - Fewer skipped frames under load. The compositor's next frame no longer
   waits for weaselwayd to wake up when weaselwayd is ready for it. In a
   fullscreen load test with Plasma, page flips that waited past the vblank
