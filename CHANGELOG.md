@@ -3,7 +3,7 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
-## Unreleased
+## v1.11.1 - 2026-12-04
 
 - KWin runs its compositing and commit threads at realtime priority, as on
   a normal Plasma install. Before, its commits could wait behind other
