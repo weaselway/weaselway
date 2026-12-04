@@ -284,6 +284,9 @@ in
         # Lets weaselwayd lower its nice value to -11, like PipeWire gets via rtkit.
         # A unit limit, not rtkit, because rtkit raises single threads only.
         systemd.services."user@".serviceConfig.LimitNICE = "-11";
+        # Lets KWin make its main and commit threads SCHED_RR at priority 1,
+        # which its setcap wrapper would allow; that wrapper is disabled below.
+        systemd.services."user@".serviceConfig.LimitRTPRIO = 1;
 
         # Hyper-V passes the host's battery in over ACPI (BAT1, AC1). The desktops
         # read it through UPower, which they only enable with powerManagement,

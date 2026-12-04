@@ -873,8 +873,12 @@ def install_configuration(options: Options) -> None:
         "/etc/systemd/system/modprobe@drm.service.d/weaselway.conf",
         f"[Service]\nExecStart=\nExecStart=-modprobe -abq -d {PREFIX}/dxgdrm drm\n",
     )
-    # Lets weaselwayd lower its nice value to -11.
-    write_root("/etc/systemd/system/user@.service.d/weaselway.conf", "[Service]\nLimitNICE=-11\n")
+    # Lets weaselwayd lower its nice value to -11, and KWin make its main and
+    # commit threads SCHED_RR at priority 1.
+    write_root(
+        "/etc/systemd/system/user@.service.d/weaselway.conf",
+        "[Service]\nLimitNICE=-11\nLimitRTPRIO=1\n",
+    )
     # Windows suspends the machine, not the distro, and acts on a critical
     # battery, which UPower reads from Hyper-V's virtual battery.
     write_root(

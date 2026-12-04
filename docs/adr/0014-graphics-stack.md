@@ -31,7 +31,10 @@ search path on which they would be found.
 - `LD_LIBRARY_PATH=/run/opengl-driver/lib` is set for shells and in
   `/etc/environment.d/05-weaselway-nixos.conf` for the user manager.
 - KWin's setcap wrapper is disabled when Plasma is enabled, because NixOS's
-  wrappers drop `LD_LIBRARY_PATH`.
+  wrappers drop `LD_LIBRARY_PATH`. `LimitRTPRIO=1` on `user@.service` and on
+  the session's unit lets KWin make its threads `SCHED_RR` without it, as the
+  wrapper's `CAP_SYS_NICE` did. Any process of the user may then use realtime
+  priority 1.
 - `libedit.so.2`, a link to nixpkgs' `libedit.so.0`, is added for Intel's
   driver, whose `libLLVM-9.so` needs the Debian soname. `libz.so.1` is added
   for the same driver, for processes that do not load zlib themselves, such

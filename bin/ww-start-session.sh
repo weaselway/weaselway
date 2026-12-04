@@ -155,6 +155,9 @@ PROPERTIES=(
     --property=Environment=LIBVA_DRIVER_NAME=d3d12
     --property=Environment=GSK_RENDERER=gl
     --property=Environment=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+    # As on user@.service: bare KWin runs in this unit, and makes its main and
+    # commit threads SCHED_RR at priority 1 if the limit allows it.
+    --property=LimitRTPRIO=1
 )
 
 if [ -n "${DESKTOP}" ]; then

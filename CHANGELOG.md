@@ -5,6 +5,9 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- KWin runs its compositing and commit threads at realtime priority, as on
+  a normal Plasma install. Before, its commits could wait behind other
+  processes, such as the file indexer, and miss the vblank.
 - Fewer skipped frames under load. The compositor's next frame no longer
   waits for weaselwayd to wake up when weaselwayd is ready for it. In a
   fullscreen load test with Plasma, page flips that waited past the vblank

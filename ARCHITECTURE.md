@@ -339,7 +339,10 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
 - `weaselway.adapter` sets `MESA_D3D12_DEFAULT_ADAPTER_NAME`, which d3d12 and dzn both read, to a
   substring of the GPU's name. Unset, both take the first integrated adapter, else the first.
 - KWin's setcap wrapper is disabled when Plasma is enabled. NixOS's wrappers drop
-  `LD_LIBRARY_PATH`, and KWin then cannot create its gbm device.
+  `LD_LIBRARY_PATH`, and KWin then cannot create its gbm device. The wrapper's `CAP_SYS_NICE`
+  let KWin run its main and commit threads as `SCHED_RR`; `LimitRTPRIO=1` on `user@.service`
+  and on the session's unit allows the same. Without it the commit thread waits behind other
+  processes and misses vblanks.
 - `wslDriverCompat` adds `libedit.so.2`, a link to nixpkgs' `libedit.so.0`, to
   `/run/opengl-driver/lib`. Intel's WSL driver ships a `libLLVM-9.so` that requires the Debian
   soname. Without it the Intel user-mode driver fails to load and d3d12 cannot create a device.
