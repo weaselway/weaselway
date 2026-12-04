@@ -74,7 +74,8 @@ ww-start-viewer
 - WSLg enabled, which is the default. weaselwayd needs a shared memory
   region that WSL creates only for WSLg, so
   `guiApplications=false` in `%USERPROFILE%\.wslconfig` does not work.
-- About 1.4 GiB of disk space for the image.
+- Disk space for the image: the downloads are 1.3 GiB (GNOME) and 1.7 GiB
+  (Plasma), and the imported distro takes more.
 - For USB devices and Bluetooth only:
   [usbipd-win](https://github.com/dorssel/usbipd-win).
 
@@ -194,6 +195,23 @@ installed on the Windows side. Closing its window does not end the session.
 To reconnect, run `ww-start-viewer` again.
 
 ![The GNOME desktop in its Windows window, showing Chromium's GPU status page and NetQuake](docs/screenshot.png)
+
+### How the frames reach the viewer
+
+The viewer shares two GPU textures per window with the WSL VM, and weaselwayd
+draws the desktop's frames straight into them. Without these textures, each
+frame goes through shared memory: it is copied from the GPU to memory and
+back. Sharing saved about 10 ms of work per frame at 2560x1440 on an Intel
+HD 630. It needs no installation and no administrator rights, but it relies
+on undocumented parts of Windows
+([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
+
+When the viewer starts, a note in its window names the path the frames take.
+Green means they stay on the GPU. Yellow means they go through system memory:
+through shared memory, or across GPUs when the desktop renders on another GPU
+than the one the viewer draws on. The viewer falls back to shared memory
+whenever it cannot share a texture, and `ww-start-viewer -sdl-vail` turns the
+sharing off.
 
 ### Desktop shortcut
 
@@ -468,7 +486,7 @@ ones you are most likely to need:
 | `/sdl-show-stats[:<scale>]` | Overlay with frame rate and timings |
 | `/sdl-allow-screensaver:off` | Keep the monitor on while the viewer runs |
 | `/hotkey-mod:<keys>` | Keys to hold for the hotkeys, like `lctrl+lalt` |
-| `-sdl-vail` | Do not share GPU textures with the VM, see below |
+| `-sdl-vail` | Do not share GPU textures with the VM, see [How the frames reach the viewer](#how-the-frames-reach-the-viewer) |
 
 The desktop takes the size of the window, also when you resize it later.
 The sections below and [Keyboard, touchpad and audio](#keyboard-touchpad-and-audio)
@@ -525,17 +543,6 @@ With `/mouse:relative`, Windows applies no pointer speed or acceleration
 own instead, so you set both in its mouse settings, for example
 Settings → Mouse & Touchpad in GNOME. With Mouse Acceleration off there, the
 desktop only scales the motion by the pointer speed.
-
-The viewer shares two GPU textures per window with the WSL VM, and weaselwayd
-draws the desktop's frames straight into them. Without these textures, each
-frame goes through shared memory: it is copied from the GPU to memory and
-back. Sharing saved about 10 ms of work per frame at 2560x1440 on an Intel
-HD 630. It needs no installation and no administrator rights, but
-it relies on undocumented parts of Windows
-([0039](docs/adr/0039-gpu-buffers-over-vail.md)). The viewer falls back to
-shared memory whenever it cannot share a texture, and `-sdl-vail` turns the
-sharing off. The stats overlay shows `upload vail` while the viewer draws
-from shared textures.
 
 To run a different build of the viewer, set `WEASELWAY_VIEWER`:
 
@@ -658,7 +665,10 @@ ww-start-viewer /sdl-show-stats:2   # frame timings and graphs, text at 2x
 ww-start-viewer /sdl-show-damage    # outline the regions updated in each frame
 ```
 
-The value after `/sdl-show-stats` is the text scale and is optional.
+The value after `/sdl-show-stats` is the text scale and is optional. The
+overlay shows `upload vail` while the viewer draws from shared GPU textures.
+When the shared textures fail, weaselwayd logs the reason
+("VAIL: <reason>; gfxredir from now on") to `journalctl --user -u weaselwayd`.
 Right Shift+Right Ctrl+A and Right Shift+Right Ctrl+P turn the two overlays
 on and off while the viewer runs. Right Shift+Right Ctrl+H lists all of the
 viewer's hotkeys.
@@ -686,7 +696,7 @@ viewer's hotkeys.
   started over SSH, from Remote Desktop or by a scheduled task,
   `ww-start-viewer` says so. Then run `wsl --shutdown` and start the distro
   from the desktop.
-- Compositors other than GNOME and Plasma have seen little testing. If one
+- Compositors other than GNOME, Plasma and Hyprland have seen little testing. If one
   does not start on the virtual display, please open an issue.
 - Sharing GPU textures with the VM has been tested on one laptop only: with
   GNOME on its Intel GPU and on its NVIDIA GPU, and with Plasma.
