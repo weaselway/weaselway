@@ -1,10 +1,12 @@
 /*
  * weaselwayd's RDP side: a FreeRDP 3 server on a vsock that hands the
- * Windows client the screens through gfxredir shared memory, and puts the
- * client's mouse and keyboard on the uinput devices.
+ * Windows client the screens, and puts the client's mouse and keyboard on the
+ * uinput devices. Frames go into textures of the client's (VAIL, below) while
+ * it can take them, and through gfxredir shared memory otherwise.
  *
  * Every monitor of the client's is an output: output i shows monitor i of the
- * client's layout, in a gfxredir window and pool of its own.
+ * client's layout, in a gfxredir window of its own, with a pool or two
+ * textures for its frames.
  *
  * Ported from mutter's src/backends/rdp/meta-rdp-server.c. The server is a
  * source of the main context it was created under, and everything here runs
