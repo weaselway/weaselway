@@ -220,6 +220,8 @@ struct weaselwayd {
     struct inhibit *inhibit;
     /* The last generation of textures asked of the client. */
     uint32_t ring_generations;
+    /* A 1x1 framebuffer that free_ring() draws to. */
+    GLuint spare_fb, spare_rb;
 
     struct output outputs[DXGDRM_MAX_OUTPUTS];
     /* A compositor owns the display; one flag for all outputs. */
@@ -558,6 +560,41 @@ destroy_ring(struct output *out)
             eglDestroyImage(out->p->display, t->image);
     }
     memset(ring, 0, sizeof(*ring));
+}
+
+/*
+ * Frees the client's textures now, not on the next frame, which may never
+ * come. Mesa keeps two references after the GL objects are gone: its
+ * framebuffer state holds the last texture blitted to until a draw sets
+ * another framebuffer, and d3d12 holds the command lists' resources until a
+ * sync wait on the context (glFinish() waits without the context).
+ */
+static void
+free_ring(struct output *out)
+{
+    struct weaselwayd *p = out->p;
+    GLsync sync;
+
+    if (out->ring.ready)
+        g_message("output %d: the client left, its textures are freed", out->index);
+    destroy_ring(out);
+
+    if (!p->spare_fb) {
+        glGenRenderbuffers(1, &p->spare_rb);
+        glBindRenderbuffer(GL_RENDERBUFFER, p->spare_rb);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 1, 1);
+        glGenFramebuffers(1, &p->spare_fb);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, p->spare_fb);
+        glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                  p->spare_rb);
+    }
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, p->spare_fb);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+
+    sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    glClientWaitSync(sync, GL_SYNC_FLUSH_COMMANDS_BIT, UINT64_MAX);
+    glDeleteSync(sync);
 }
 
 /* Claim one of the client's textures and make it something to blit to. */
@@ -1574,6 +1611,9 @@ pump(struct weaselwayd *p)
     for (int i = 0; i < DXGDRM_MAX_OUTPUTS; i++) {
         struct output *out = &p->outputs[i];
 
+        /* Its client is gone; try_present() stops before present_vail(). */
+        if (out->ring.session && out->ring.session != rdp_server_vail_session(p->rdp))
+            free_ring(out);
         apply_present_timing(out);
         readback_poll(out);
         /* Before the readback is issued, which takes a millisecond: the flip

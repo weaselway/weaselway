@@ -46,6 +46,7 @@ GPU objects between the host and the VM in both directions.
   shown, from the scanout buffer into the texture the viewer does not
   show. It waits for the GPU with `glFinish` and sends `VAIL_PRESENT` with
   the texture and the damage. Only one present per output is in flight.
+  When the viewer disconnects, weaselwayd frees its textures.
 - The viewer's Direct3D 11 presenter draws from the texture it was last
   given. It sends `VAIL_ACK` once the GPU has finished the draws that
   sampled the other texture, and only then may weaselwayd draw into that
