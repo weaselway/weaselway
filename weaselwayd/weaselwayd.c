@@ -704,12 +704,9 @@ present_vail(struct output *out)
     gint64 start;
     int w;
 
-    if (!session || (!out->luid_low && !out->luid_high)) {
-        if (ring->session)
-            destroy_ring(out);
-        return false;
-    }
-    if (!import || !get_ring(out, session))
+    /* A ring of an earlier session is gone already: pump() frees it. One
+     * for an adapter the frame no longer names is replaced by get_ring(). */
+    if (!session || (!out->luid_low && !out->luid_high) || !import || !get_ring(out, session))
         return false;
 
     /* Not in flight any more, or the state would not be RDP_READY. */
