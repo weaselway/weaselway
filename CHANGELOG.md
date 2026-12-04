@@ -3,6 +3,15 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- Mesa carries 14 fixes from upstream Mesa for the d3d12 (OpenGL) and dzn
+  (Vulkan) drivers and their shader compiler. They fix wrong shader output
+  for 64-bit arrays and tessellation shaders that use atomics, a race on
+  buffer state between threads, and crashes when memory runs out. dzn also
+  turns on bindless descriptors (shaders index resources from one large
+  table) for the Vulkan 1.2 descriptor indexing features.
+
 ## v1.11.1 - 2026-12-04
 
 - KWin runs its compositing and commit threads at realtime priority, as on

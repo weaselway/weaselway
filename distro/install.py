@@ -36,7 +36,7 @@ from typing import Final, NoReturn
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
 DXGDRM_VERSION: Final = "v1.5.2"
 VIEWER_VERSION: Final = "v1.6.1"
-MESA_REV: Final = "1c4080841555125adf887f6f640cbcc4499e195b"  # branch mesa-26.2.8-wsl
+MESA_REV: Final = "e0e64c80fdd4284b616e65912d323ec667a618ee"  # branch mesa-26.2.8-wsl
 
 # The runtime branches the Flatpak GL extension is built for; apps on other
 # branches get the runtime's own Mesa.
