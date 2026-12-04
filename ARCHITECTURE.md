@@ -120,12 +120,12 @@ The NixOS image takes everything from the flake.
 
 | Component | Source | Where it runs |
 |---|---|---|
-| mesa with the d3d12 changes | `weaselway/mesa`, branch `mesa-26.2.8-wsl` | user distro (`/run/opengl-driver`) |
+| Mesa with the d3d12 changes | `weaselway/mesa`, the branch for nixpkgs' Mesa (see [Repositories](#repositories)) | user distro (`/run/opengl-driver`) |
 | dxgdrm kernel module | `weaselway/dxgdrm` flake | user distro kernel, loaded from the store |
 | weaselwayd | [weaselwayd/](weaselwayd) in this repo | user distro, as a unit of the user manager |
 | mutter | nixpkgs, plus three patches (`nix/mutter-*.patch`) | user distro (gnome-shell links it) |
-| KWin (optional) | nixpkgs, plus a damage patch per release | user distro |
-| aquamarine, Hyprland (optional) | nixpkgs, plus one patch each | user distro |
+| KWin (optional) | nixpkgs, plus a damage patch picked by version | user distro |
+| aquamarine, Hyprland (optional) | nixpkgs, plus one patch each, picked by version | user distro |
 | Windows viewer `sdl-freerdp.exe` | `weaselway/freerdp` flake, `packages.sdl-freerdp` | Windows, started from the store through interop |
 
 [distro/install.py](distro/install.py) sets up the same session on Ubuntu, Arch Linux and CachyOS,
@@ -136,8 +136,10 @@ see [Other distros](#other-distros).
 WSL creates the `wslg` shared-memory device only when GUI applications are enabled, which is the
 default (`guiApplications` in `.wslconfig`). The device is virtiofs (a file system shared between
 the VM and Windows) with DAX (direct mapping of the host's memory), and nothing in the guest can
-create it. The frames are handed over through it. Without the share, weaselwayd logs "the
-shared-memory share is not mounted" and exits.
+create it. The gfxredir frames go through it
+([0004](docs/adr/0004-gfxredir-shared-memory-no-codec.md)). weaselwayd needs the share at
+startup, also when the frames later go through shared GPU textures. Without it, weaselwayd logs
+"the shared-memory share is not mounted" and exits.
 
 WSL's system distro keeps running its own Weston and PulseAudio next to the session. Weston
 allocates on the same share and takes its RDP connection on a socket that WSL hands it, so neither
@@ -170,7 +172,9 @@ problems that show up there but are unrelated to RDP:
   viewer's window is resized. A failed device open closed fd 0, which hung GNOME when WSL's vgem
   came back through udev. With several monitors, every view but the last had a viewport past its
   framebuffer, which Intel Gen9's D3D12 driver draws squeezed, leaving trails. The fixes are the
-  three commits on `main` of `weaselway/mutter`.
+  three commits on `main` of `weaselway/mutter`, exported as `nix/mutter-stage-relayout.patch`,
+  `nix/mutter-kms-fd0.patch` and `nix/mutter-viewport-in-fb.patch`. The last one needs mutter
+  50.4 or newer.
 - KWin: it told the kernel that the whole buffer changed, so every frame was read back in full. The
   patch sets `FB_DAMAGE_CLIPS`. It is on `master` of `weaselway/kde-kwin`, with backports on
   `weaselway-6.6.6` and `weaselway-6.7.5`. The overlay picks the patch for KWin 6.6, 6.7 or 6.8
@@ -178,18 +182,24 @@ problems that show up there but are unrelated to RDP:
 - aquamarine and Hyprland: Hyprland kept the size it started with, because aquamarine ignored new
   modes of a connector that stays connected, and Hyprland tested a larger mode with the last frame's
   smaller buffer, which dxgdrm rejects. The fixes are commits on `main` of `weaselway/aquamarine`
-  and `weaselway/Hyprland` ([0030](docs/adr/0030-hyprland-follows-the-window-size.md)). No image
-  includes Hyprland. The patches apply when a configuration enables it.
+  and `weaselway/Hyprland` ([0030](docs/adr/0030-hyprland-follows-the-window-size.md)). The
+  overlay picks the aquamarine patch for 0.10, or for 0.11 and later, and the Hyprland patch for
+  0.55, 0.56, or 0.57 and later. No image includes Hyprland. The patches apply
+  when a configuration enables it.
+
+[distro/install.py](distro/install.py) applies the same patch files, picked by version through
+`BACKPORTS` (see [Other distros](#other-distros)).
 
 ## Repositories
 
 - **weaselway** (this repository): the flake, the NixOS modules, the overlay, the image
   configuration, weaselwayd, the shell scripts and the install script for other distros.
-- **mesa**: the image builds the branch `mesa-26.2.8-wsl` with nixpkgs' Mesa package definition.
-  `mesa-26.3.1-wsl` and `main` carry the same commits on top of the 26.3.1 tag and upstream main.
-  The image builds `mesa-26.3.1-wsl` while nixpkgs' Mesa is 26.3 (nixos-unstable now), and `main`
-  once it is 27 or newer, because nixpkgs' package only builds the Mesa major it targets. The
-  commits change d3d12 and dzn (Mesa's Vulkan driver on D3D12):
+- **mesa**: three branches carry the same commits: `mesa-26.2.8-wsl`, `mesa-26.3.1-wsl` (on the
+  26.3.1 tag) and `main` (on upstream main). The overlay builds the branch that matches nixpkgs'
+  Mesa with nixpkgs' package definition, because that definition only builds the Mesa release it
+  targets. As of 2026-12-04, the stable nixpkgs has Mesa 26.1.8 and gets `mesa-26.2.8-wsl`,
+  nixos-unstable has 26.3.1 and gets `mesa-26.3.1-wsl`, and Mesa 27 or newer will get `main`.
+  The commits change d3d12 and dzn (Mesa's Vulkan driver on D3D12):
   - scanout buffers on the dxgdrm KMS node, with a GEM handle (the kernel's buffer handle) and a
     linear modifier, and dma-bufs between d3d12 processes through their shared handles;
   - fences exported as sync_files and DRM syncobjs through dxgdrm, and dzn presenting through
@@ -212,18 +222,20 @@ problems that show up there but are unrelated to RDP:
   `packages.sdl-freerdp`, which runs `build-freerdp.sh` with the SDL3, SDL3_ttf and OpenSSL archives
   fetched by Nix beforehand. Versions and hashes are read from the script. The commits change the
   SDL3 client:
-  - a Direct3D 11 presenter on a render thread, which copies gfxredir buffers on the GPU through a
-    Direct3D 12 heap on the shared memory (`-sdl-zero-copy` turns that off);
-  - the `wwdisplay` channel, which reports each monitor's refresh rate and vblank timing, and
-    receives the session's sleep and idle inhibitors;
-  - the VAIL frame path, which shares textures with the VM for the compositor's frames, so
-    weaselwayd reads nothing back (`-sdl-vail` turns that off);
+  - a Direct3D 11 presenter on a render thread;
+  - the shared GPU textures for the frames ([0039](docs/adr/0039-gpu-buffers-over-vail.md),
+    `-sdl-vail` turns them off), and a note at startup that names the path the frames take;
+  - gfxredir buffers copied on the GPU through a Direct3D 12 heap on the shared memory
+    (`-sdl-zero-copy` turns that off);
+  - the `wwdisplay` channel (`Weaselway::Display`), which reports each monitor's refresh rate and
+    vblank timing, trades the shared textures, and receives the session's sleep and idle
+    inhibitors;
   - gfxredir with several pools, each window drawn from its own, and `/sdl-windows:<n>`, which
     shows the desktop as n monitors in n windows;
   - touchpad gestures, Alt+F4 sent to the session, and the signed 16-bit PCM fix.
-- **mutter**: `main` is upstream main plus the relayout fix, kept in a form that can be submitted
-  upstream. The image does not build the fork. It applies the same commit to nixpkgs' mutter as a
-  patch. The `*-wslg` branches contain the retired RDP backend, from which weaselwayd's RDP and audio
+- **mutter**: `main` is upstream main plus the three fixes, kept in a form that can be submitted
+  upstream. The image does not build the fork. It applies the same commits to nixpkgs' mutter as
+  patches. The `*-wslg` branches contain the retired RDP backend, from which weaselwayd's RDP and audio
   code was ported.
 - **kde-kwin**, **aquamarine** and **Hyprland**: see [Compositor patches](#compositor-patches). The
   image applies the backports as patches.
@@ -255,7 +267,7 @@ affect ([0015](docs/adr/0015-forks-fetched-with-git.md)).
   own `libLLVM-14`, and with a shared `libLLVM` loaded first, the Intel driver used that library's
   symbols and crashed. `weaselway-mesa` does not replace `pkgs.mesa`. The module passes it to
   `hardware.graphics.package`, so no other package is rebuilt.
-- `mutter`: nixpkgs' mutter with the relayout patch. It replaces `pkgs.mutter`, so gnome-shell links
+- `mutter`: nixpkgs' mutter with the three patches. It replaces `pkgs.mutter`, so gnome-shell links
   it.
 - `kdePackages.kwin`: nixpkgs' KWin with the damage patch for its release. It is only built when
   Plasma is enabled.
@@ -544,6 +556,8 @@ repository's version, patches the tree after Arch's own `prepare()` (`makepkg --
 `--noextract`) and appends `.1` to `pkgrel`. A stamp file per package in the build directory
 records the version and the patches, so a rerun only rebuilds when either changed. Arch's FreeRDP
 links FFmpeg and gets `freerdp-dsp-ffmpeg-pcm-s16.patch` the same way; Ubuntu's does not link it.
+FreeRDP 3.33.1 to 3.34 also gets `freerdp-sdl-3.4.22-events.patch`: their SDL3 client names
+events that Arch's SDL 3.4.22 lacks and does not build. The overlay does not need it.
 
 With `--bluetooth` the script installs the Bluetooth modules from `nix/bluetooth-modules.nix`,
 which `release-image.yml` attaches to every release as `wsl-bluetooth-<kernel>.tar.gz`, and loads
@@ -654,7 +668,7 @@ yet, but it exists.
   tests the install and the preparation at boot, not a session on the viewer.
 - The release workflow builds the two images in separate jobs and creates the release in a third,
   so a release is never published with only one of them.
-- The images of v1.7.1 are 1.3 GiB (GNOME) and 1.7 GiB (Plasma). GitHub limits release assets to
+- The images of v1.11.1 are 1.27 GiB (GNOME) and 1.69 GiB (Plasma). GitHub limits release assets to
   2 GiB, so check the closure size after changes: the kernel tree, the kernel toolchain or Orca's
   voices each add hundreds of MB when they end up in the closure again.
 - The workflows push every path they build, except separate `-debug` outputs, to
@@ -703,13 +717,20 @@ journalctl --user -u weaselwayd -b              # weaselwayd: …, rdp: …, aud
 
 ### weaselwayd
 
-`weaselwayd --verbose` logs one line per frame (the buffer, the share of the screen that changed,
-and the duration of the readback) and every step of a copy and paste. `G_MESSAGES_DEBUG=clipboard`
-(or `rdp`, `audio`, `weaselwayd`) enables the same output for one part. The startup log and the
-statistics line name the readback path in use (`compute` or `glReadPixels`).
+`weaselwayd --verbose` logs one line per frame that is read back (the buffer, the share of the
+screen that changed, and the duration of the readback) and every step of a copy and paste.
+`G_MESSAGES_DEBUG=clipboard` (or `rdp`, `audio`, `weaselwayd`) enables the same output for one
+part.
+
+The statistics line every 5 seconds names the frame path of each output: `VAIL` for the shared
+textures, `compute` or `glReadPixels` for a readback, or `dumb`. "frames go to the client's
+textures" marks the start of the shared textures for an output, and "VAIL: <reason>; gfxredir
+from now on" a failure. The viewer logs the path it draws from as `frames: …` and shows it in a
+note at startup: green when the frames stay on one GPU, yellow when they go through system
+memory.
 
 At startup weaselwayd times memcpy against non-temporal stores (stores that bypass the CPU cache)
-for the copy into the pool and logs which one frames use. `G_MESSAGES_DEBUG=copy` (or `--verbose`)
+for the copy into the gfxredir pool and logs which one frames use. `G_MESSAGES_DEBUG=copy` (or `--verbose`)
 adds the copy bandwidth every 5 seconds, by rect width and by kind of copy, for example
 `copy: 1024-2047 px wide with non-temporal stores: 290 rect(s), 870.0 MiB, 210 us each, 14.98 GB/s`.
 
@@ -728,8 +749,8 @@ clipboard"), and through which backend.
   weaselwayd shows the protocol traffic.
 
 `ww-start-viewer /sdl-show-stats:2` and `/sdl-show-damage` show the client's view of the same data.
-The statistics overlay also shows the busy and wait time of each upload, for the GPU and the CPU
-copy.
+The statistics overlay also shows the busy and wait time of each upload and its path (`vail`,
+`zero copy` for gfxredir through a Direct3D 12 heap, or `cpu copy`).
 
 ### The session
 
@@ -817,6 +838,7 @@ when working on the code.
 - dxgdrm's udev rule is not always applied in time. On one boot the render node had mode `0666`, as
   the rule intends. On another it was `root:render`. The group memberships cover both cases.
 - Compositors other than mutter, KWin and Hyprland have seen little testing on the virtual display.
-- The VAIL path has been tested on one laptop only: with GNOME rendering on its Intel HD 630 and on
-  its GeForce 940MX, which takes the copy across adapters, and with Plasma (KWin 6.8.3). It relies
-  on undocumented dxgkrnl calls and messages ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
+- The shared GPU textures have been tested on one laptop only: with GNOME rendering on its Intel
+  HD 630 and on its GeForce 940MX, which takes the copy across adapters, and with Plasma (KWin
+  6.8.3). Hyprland is untested with them. They rely on undocumented dxgkrnl calls and messages
+  ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
