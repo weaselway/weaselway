@@ -681,8 +681,10 @@ rdp_server_cancel_frame(struct rdp_server *server, const struct rdp_frame *frame
     if (!pool)
         return;
 
-    /* The buffer was brought up to date and then not written, which leaves it
-     * exactly as up to date as the last written one. */
+    /* The buffer was brought up to date except for the frame's rect, where
+     * begin_frame skips the copy, and then not written. Every caller owes
+     * that rect again, or the whole screen, and the frame that sends it marks
+     * it stale here. */
     pool->writing = -1;
 }
 
