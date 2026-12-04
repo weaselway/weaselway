@@ -18,86 +18,133 @@ flowchart TD
     audio["PipeWire<br/>(audio)"]
     viewer["sdl-freerdp.exe<br/>(Windows)"]
 
-    comp -- "gbm + EGL (mesa d3d12)" --> dxgdrm
+    comp -- "gbm + EGL (Mesa d3d12)" --> dxgdrm
     dxgdrm -- "commit: buffer, damage,<br/>cursor, mode" --> wwd
-    wwd -- "GPU readback into shared memory,<br/>RDP on a vsock" --> viewer
-    viewer -- "keyboard, mouse, touchpad,<br/>refresh rate, vblank timing" --> wwd
+    wwd -- "frames in shared GPU textures,<br/>or in shared memory" --> viewer
+    viewer -- "RDP on a vsock: input,<br/>layout, refresh rate, vblank timing" --> wwd
     wwd -- "creates uinput devices" --> input
     input -- "libinput" --> comp
     wwd <--> audio
 ```
 
 The compositor runs on its regular KMS (kernel mode setting, the Linux interface for driving
-displays) backend and has no knowledge of Windows. dxgdrm is a kernel module that presents a virtual
-display with four outputs. Each is a CRTC (the display controller that scans a buffer out), a
-primary plane with `FB_DAMAGE_CLIPS` (the changed rectangles of each frame), a cursor plane with a
-hotspot, and a connector. Output 0 is connected from the start; weaselwayd connects the others when
-the viewer has more than one monitor.
+displays) backend and has no knowledge of Windows. Mesa's d3d12 driver renders its frames on the
+GPU that Windows exposes to WSL. weaselwayd takes each finished frame from dxgdrm and hands it to
+the viewer, a Windows build of FreeRDP. The two talk RDP over a vsock (a socket between the VM
+and Windows), which carries input, audio, the clipboard and the viewer's monitor layout.
+
+### The virtual display
+
+dxgdrm is a kernel module that presents a virtual display with four outputs. Each is a CRTC (the
+display controller that scans a buffer out), a primary plane with `FB_DAMAGE_CLIPS` (the changed
+rectangles of each frame), a cursor plane with a hotspot, and a connector. Output 0 is connected
+from the start; weaselwayd connects the others when the viewer has more than one monitor.
 
 Each output is a monitor of the viewer's layout and is kept apart from end to end: its own mode,
-vblank and flip pacing in dxgdrm, its own readback and gfxredir pool (shared-memory file) in
+vblank and flip pacing in dxgdrm, its own frame state, shared textures and gfxredir pool in
 weaselwayd, and its own window in the viewer. Output `i` is monitor `i` of the layout, gfxredir
 window `i` and pool `i + 1` ([0037](docs/adr/0037-one-gfxredir-window-per-output.md)).
 
-The scanout buffers are D3D12 textures. weaselwayd waits for a commit on the dxgdrm node and imports
-the buffer into its own GL context (mesa d3d12). It reads the damaged region back into a pixel
-buffer, with a compute shader where the context has OpenGL ES 3.1 and with `glReadPixels` otherwise
-([0007](docs/adr/0007-damage-readback-paced-by-the-client.md)). It then copies the pixels into a
-gfxredir buffer (the frame format of WSLg's RDP extension) in the shared memory that the Windows
-client maps. The client opens that memory as a Direct3D 12 heap and copies the damaged rectangles
-on the GPU into the texture it draws. Layouts it cannot open that way go through a CPU copy.
+The scanout buffers are D3D12 textures. weaselwayd waits for a commit on the dxgdrm node and
+imports the buffer into its own GL context, which also runs on Mesa's d3d12 driver.
 
-Over VAIL, the client makes the textures the compositor's frames end up in
-([0039](docs/adr/0039-gpu-buffers-over-vail.md)). For each output, weaselwayd tells the client the
-size and the host adapter its GPU work runs on. The client makes two textures there and shares each
-with the VM through `D3DKMTDuplicateHandle`, which returns a token. weaselwayd trades the tokens
-with dxgdrm for file descriptors of the shared textures and imports them into its GL context. For each frame it
-copies the damaged region from the scanout buffer into the texture the client does not show, waits
-for the GPU, and names that texture and the damage on the `Weaselway::Display` channel. The client
-draws from that texture from then on and acknowledges once it no longer reads the other one.
-weaselwayd then reads nothing back. When the compositor renders on another adapter than the one
-with the display, the client copies each frame across adapters through system memory. For dumb
-buffers, with dxgdrm older than 1.3, and after any failure, frames go through gfxredir as above.
+While no compositor owns the display, the viewer gets a screen with "No compositor running". While
+the compositor has the display off, it gets "Screen is off"
+([0026](docs/adr/0026-placeholder-without-a-compositor.md)).
 
-weaselwayd acknowledges a frame to dxgdrm before it issues the readback, unless the output's
-previous readback is still running or the client holds every buffer of its pool. dxgdrm withholds the compositor's
-page-flip event until then, and completes it on its next virtual vblank. A slow client therefore
-slows the compositor down, and frames do not queue up.
+A KMS compositor needs a logind session on `seat0` that owns the devices. `ww-start-session`
+creates one by running the compositor in a transient system unit with a PAM (the Linux login
+framework) session, as a display manager would.
 
-The client's keyboard, mouse and touchpad become uinput devices (input devices created from user
-space), which libinput handles like any others. The viewer sends sizes, positions and mouse events
-in physical pixels, whatever scale Windows uses. A pointer position is a point in the client's
-desktop. weaselwayd finds the output it is on and moves the uinput pointer, whose absolute axes
-span all outputs, to the same spot on that output. Windows stops the cursor at the edge of the
-screen, so pushing on past the edge (GNOME's hot corner) reaches the session as RDP relative mouse
-events: the viewer reads them from Raw Input, and weaselwayd writes them to a second, relative
-uinput pointer. With `/mouse:relative` the viewer sends all motion that way. weaselwayd then
-reports where the pointer went, from the cursor plane of the output it is on, and the viewer
-holds the Windows cursor at that spot. With `/sdl-touchpad-raw` the viewer sends every touchpad
-contact, not only gestures of three or more fingers, and libinput moves the pointer with them;
-weaselwayd reports the position the same way while fingers move it.
+### Frames in shared GPU textures
 
-The compositor maps those axes onto its logical layout (where it placed the outputs, in units that
-already include each output's scale). weaselwayd reads that layout as a Wayland client with
-`xdg-output`, which mutter, KWin and the wlroots compositors offer. The output named `Virtual-N` is
-dxgdrm output N-1. Until the compositor has reported every output, weaselwayd places them at the
-viewer's positions with the size of their mode.
+By default the frames stay on the GPU ([0039](docs/adr/0039-gpu-buffers-over-vail.md)). The
+viewer makes the textures that the frames end up in, and shares them with the VM over VAIL, the
+part of dxgkrnl (the Windows GPU driver behind WSL's `/dev/dxg`) that passes GPU objects between
+Windows and the VM.
 
-The size of each screen follows its viewer window: weaselwayd sets the output's mode on dxgdrm,
-and the compositor sees a hotplug event. The viewer has its own channel, `Weaselway::Display`, on
-which it reports two things about the monitor each window is on:
+For each output, weaselwayd tells the viewer the size and the host adapter its GPU work runs on,
+in a `VAIL_TARGET` message on the viewer's own channel, `Weaselway::Display`. The viewer makes two
+Direct3D 12 textures on that adapter and shares each with the VM through `D3DKMTDuplicateHandle`,
+which returns a token. weaselwayd trades the tokens with dxgdrm for file descriptors of the
+textures and imports them into its GL context.
+
+For each frame, weaselwayd copies the damaged region from the scanout buffer into the texture the
+viewer does not show, waits for the GPU, and names that texture and the damage in a
+`VAIL_PRESENT`. The viewer draws from that texture from then on, and acknowledges once it no
+longer reads the other one. weaselwayd reads nothing back.
+
+When the frames are rendered on another adapter than the one the viewer draws on, for example a
+laptop's NVIDIA GPU, the viewer makes the textures on the rendering adapter. It then copies each
+frame to its own adapter through a buffer in system memory.
+
+### Frames in shared memory
+
+The frames go through shared memory in the gfxredir format (the frame format of WSLg's RDP
+extension) whenever the GPU textures are not available: with the viewer's `-sdl-vail`, with
+dxgdrm older than 1.3, for dumb buffers (buffers the compositor draws with the CPU), for the
+placeholder screens, and after any failure of the shared textures, for the rest of the
+connection.
+
+weaselwayd then reads the damaged region back into a pixel buffer, with a compute shader where the
+context has OpenGL ES 3.1 and with `glReadPixels` otherwise
+([0007](docs/adr/0007-damage-readback-paced-by-the-client.md)). It copies the pixels into a
+gfxredir buffer in the shared memory that the viewer maps. The viewer opens that memory as a
+Direct3D 12 heap and copies the damaged rectangles on the GPU into the texture it draws. Layouts
+it cannot open that way go through a CPU copy.
+
+### Frame pacing
+
+weaselwayd acknowledges each frame to dxgdrm, and dxgdrm withholds the compositor's page-flip event
+until then and completes it on its next virtual vblank. weaselwayd holds the acknowledgement back
+while it owes damage that it cannot pass on yet: the output's previous readback or present is
+still in flight, or the viewer holds every buffer of the pool. A slow viewer therefore slows the
+compositor down, and frames do not queue up.
+
+The acknowledgement goes out before the readback is issued, and with nothing owed, weaselwayd
+acknowledges the next frame in advance. The compositor commits only about a millisecond before
+the vblank, and waking weaselwayd up can take longer than that.
+
+The viewer reports two things about the monitor each window is on, on `Weaselway::Display`:
 
 - its refresh rate, which weaselwayd uses as the mode's rate
   ([0029](docs/adr/0029-refresh-rate-from-the-viewer.md));
 - how long before that monitor's vblank each frame was ready. weaselwayd shifts dxgdrm's vblank to
   keep this at about 3 ms ([0031](docs/adr/0031-vblank-phase-from-the-viewer.md)).
 
-While no compositor owns the display, the client gets a screen with "No compositor running". While
-the compositor has the display off, it gets "Screen is off"
-([0026](docs/adr/0026-placeholder-without-a-compositor.md)).
+The size of each screen follows its viewer window: weaselwayd sets the output's mode on dxgdrm,
+and the compositor sees a hotplug event.
 
-The clipboard needs the compositor's cooperation, and there is no protocol for it that every
-compositor implements. weaselwayd runs two backends and uses the one that finds its compositor:
+### Input
+
+The viewer's keyboard, mouse and touchpad become uinput devices (input devices created from user
+space), which libinput handles like any others
+([0008](docs/adr/0008-input-through-uinput.md)). The viewer sends sizes, positions and mouse
+events in physical pixels, whatever scale Windows uses.
+
+A pointer position is a point in the viewer's desktop. weaselwayd finds the output it is on and
+moves the uinput pointer, whose absolute axes span all outputs, to the same spot on that output.
+The compositor maps those axes onto its logical layout (where it placed the outputs, in units
+that already include each output's scale). weaselwayd reads that layout as a Wayland client with
+`xdg-output`, which mutter, KWin and the wlroots compositors offer. The output named `Virtual-N`
+is dxgdrm output N-1. Until the compositor has reported every output, weaselwayd places them at
+the viewer's positions with the size of their mode.
+
+Windows stops the cursor at the edge of the screen, so pushing on past the edge (GNOME's hot
+corner) reaches the session as RDP relative mouse events. The viewer reads them from Raw Input,
+and weaselwayd writes them to a second, relative uinput pointer. With `/mouse:relative` the viewer
+sends all motion that way. weaselwayd then reports where the pointer went, from the cursor plane
+of the output it is on, and the viewer holds the Windows cursor at that spot.
+
+With `/sdl-touchpad-raw` the viewer sends every touchpad contact, not only gestures of three or
+more fingers, and libinput moves the pointer with them. weaselwayd reports the position the same
+way while fingers move it.
+
+### Clipboard
+
+The clipboard needs the compositor's cooperation, and no protocol for it exists that every
+compositor implements. weaselwayd runs two backends and uses the one that finds its compositor
+([0009](docs/adr/0009-clipboard-backends.md)):
 
 - With mutter, it uses the D-Bus interface that gnome-remote-desktop uses
   (`org.gnome.Mutter.RemoteDesktop`). It creates a session object with the clipboard enabled and
@@ -109,10 +156,6 @@ compositor implements. weaselwayd runs two backends and uses the one that finds 
   mutter.
 
 Text, HTML and images are converted between Windows clipboard formats and MIME types.
-
-A KMS compositor needs a logind session on `seat0` that owns the devices. `ww-start-session` creates
-one by running the compositor in a transient system unit with a PAM (the Linux login framework)
-session, as a display manager would.
 
 ## Components
 
