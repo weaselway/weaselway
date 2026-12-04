@@ -133,6 +133,27 @@ test_wwdisplay(void)
     assert(!wwdisplay_parse(timing, 8, &pdu));
 }
 
+static void
+test_wwdisplay_write(void)
+{
+    const uint8_t inhibit[] = { 3, 0, 0, 0, 3, 0, 0, 0 };
+    const uint8_t target[] = { 5, 0, 1, 0, 7, 0, 0, 0, 0x00, 0x0a, 0, 0, 0xa0, 0x05, 0, 0,
+                               'A', 'R', '2', '4', 0x78, 0x56, 0x34, 0x12, 0xff, 0xff, 0xff, 0xff };
+    const uint8_t present[] = { 6, 0, 2, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 0x01, 0x07, 0, 0,
+                                0, 0, 0, 0, 64, 0, 0, 0, 0, 1, 0, 0, 0x80, 0, 0, 0,
+                                0x40, 0, 0, 0 };
+    uint8_t buf[WWDISPLAY_MAX_PDU];
+
+    assert(wwdisplay_inhibit(buf, 3) == sizeof(inhibit));
+    assert(!memcmp(buf, inhibit, sizeof(inhibit)));
+    assert(wwdisplay_vail_target(buf, 1, 7, 2560, 1440, 0x34325241, 0x12345678, -1) ==
+           sizeof(target));
+    assert(!memcmp(buf, target, sizeof(target)));
+    assert(wwdisplay_vail_present(buf, 2, 0x10000002aull, 7 << 8 | 1, 64, 256, 128, 64) ==
+           sizeof(present));
+    assert(!memcmp(buf, present, sizeof(present)));
+}
+
 int
 main(void)
 {
@@ -140,6 +161,7 @@ main(void)
     test_monitor_at();
     test_map_point();
     test_wwdisplay();
+    test_wwdisplay_write();
     printf("test-layout: ok\n");
     return 0;
 }

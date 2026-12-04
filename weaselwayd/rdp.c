@@ -1070,7 +1070,8 @@ static void
 wwdisplay_send_inhibit(struct peer_context *peer_ctx)
 {
     uint32_t flags = peer_ctx->server->inhibit;
-    uint8_t pdu[8] = { WWDISPLAY_PDU_INHIBIT, 0, 0, 0, flags, flags >> 8, flags >> 16, flags >> 24 };
+    uint8_t pdu[WWDISPLAY_MAX_PDU];
+    size_t length = wwdisplay_inhibit(pdu, flags);
     BOOL *ready = NULL;
     DWORD bytes = 0;
     bool open;
@@ -1084,7 +1085,7 @@ wwdisplay_send_inhibit(struct peer_context *peer_ctx)
     if (!open)
         return;
 
-    if (!WTSVirtualChannelWrite(peer_ctx->wwdisplay, (PCHAR)pdu, sizeof(pdu), NULL)) {
+    if (!WTSVirtualChannelWrite(peer_ctx->wwdisplay, (PCHAR)pdu, (ULONG)length, NULL)) {
         g_warning("Weaselway::Display: cannot send the inhibit flags");
         return;
     }
@@ -2511,30 +2512,9 @@ rdp_server_take_present_timing(struct rdp_server *server, int output, uint32_t *
     return pending;
 }
 
-static void
-put_le32(uint8_t *p, uint32_t v)
-{
-    p[0] = v;
-    p[1] = v >> 8;
-    p[2] = v >> 16;
-    p[3] = v >> 24;
-}
-
-static void
-put_le64(uint8_t *p, uint64_t v)
-{
-    put_le32(p, (uint32_t)v);
-    put_le32(p + 4, (uint32_t)(v >> 32));
-}
-
 static bool
-wwdisplay_write(struct peer_context *peer_ctx, uint8_t *pdu, size_t length, unsigned type,
-                int output)
+wwdisplay_write(struct peer_context *peer_ctx, const uint8_t *pdu, size_t length)
 {
-    pdu[0] = type;
-    pdu[1] = type >> 8;
-    pdu[2] = output;
-    pdu[3] = output >> 8;
     if (!WTSVirtualChannelWrite(peer_ctx->wwdisplay, (PCHAR)pdu, (ULONG)length, NULL))
         return false;
     flush_channels(peer_ctx);
@@ -2554,7 +2534,8 @@ rdp_server_vail_target(struct rdp_server *server, int output, uint32_t generatio
                        int height, uint32_t format, uint32_t luid_low, int32_t luid_high)
 {
     struct peer_context *peer_ctx = server->peer;
-    uint8_t pdu[28];
+    uint8_t pdu[WWDISPLAY_MAX_PDU];
+    size_t length;
 
     if (!rdp_server_vail_session(server))
         return;
@@ -2562,13 +2543,9 @@ rdp_server_vail_target(struct rdp_server *server, int output, uint32_t generatio
             width, height, (const char *)&format, (uint32_t)luid_high, luid_low);
     peer_ctx->vail_generation[output] = generation;
     peer_ctx->vail_have[output] = 0;
-    put_le32(pdu + 4, generation);
-    put_le32(pdu + 8, (uint32_t)width);
-    put_le32(pdu + 12, (uint32_t)height);
-    put_le32(pdu + 16, format);
-    put_le32(pdu + 20, luid_low);
-    put_le32(pdu + 24, (uint32_t)luid_high);
-    if (!wwdisplay_write(peer_ctx, pdu, sizeof(pdu), WWDISPLAY_PDU_VAIL_TARGET, output))
+    length = wwdisplay_vail_target(pdu, (unsigned)output, generation, (uint32_t)width,
+                                   (uint32_t)height, format, luid_low, luid_high);
+    if (!wwdisplay_write(peer_ctx, pdu, length))
         rdp_server_vail_fail(server, "cannot send VAIL_TARGET");
 }
 
@@ -2593,19 +2570,16 @@ rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_i
 {
     struct peer_context *peer_ctx = server->peer;
     uint64_t present_id;
-    uint8_t pdu[36];
+    uint8_t pdu[WWDISPLAY_MAX_PDU];
+    size_t length;
 
     if (!rdp_server_vail_session(server) || rdp_server_state(server, output) != RDP_READY)
         return false;
 
     present_id = ++peer_ctx->last_present_id;
-    put_le64(pdu + 4, present_id);
-    put_le64(pdu + 12, buffer_id);
-    put_le32(pdu + 20, (uint32_t)rect->x);
-    put_le32(pdu + 24, (uint32_t)rect->y);
-    put_le32(pdu + 28, (uint32_t)rect->width);
-    put_le32(pdu + 32, (uint32_t)rect->height);
-    if (!wwdisplay_write(peer_ctx, pdu, sizeof(pdu), WWDISPLAY_PDU_VAIL_PRESENT, output)) {
+    length = wwdisplay_vail_present(pdu, (unsigned)output, present_id, buffer_id, rect->x,
+                                    rect->y, rect->width, rect->height);
+    if (!wwdisplay_write(peer_ctx, pdu, length)) {
         rdp_server_vail_fail(server, "cannot send VAIL_PRESENT");
         return false;
     }

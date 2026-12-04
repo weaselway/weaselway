@@ -8,6 +8,31 @@ le32(const uint8_t *p)
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
+static void
+put_le32(uint8_t *p, uint32_t v)
+{
+    p[0] = v;
+    p[1] = v >> 8;
+    p[2] = v >> 16;
+    p[3] = v >> 24;
+}
+
+static void
+put_le64(uint8_t *p, uint64_t v)
+{
+    put_le32(p, (uint32_t)v);
+    put_le32(p + 4, (uint32_t)(v >> 32));
+}
+
+static void
+put_header(uint8_t *p, unsigned type, unsigned monitor)
+{
+    p[0] = type;
+    p[1] = type >> 8;
+    p[2] = monitor;
+    p[3] = monitor >> 8;
+}
+
 bool
 wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *pdu)
 {
@@ -52,4 +77,41 @@ wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *pdu)
     default:
         return true;
     }
+}
+
+size_t
+wwdisplay_inhibit(uint8_t buf[WWDISPLAY_MAX_PDU], uint32_t flags)
+{
+    put_header(buf, WWDISPLAY_PDU_INHIBIT, 0);
+    put_le32(buf + 4, flags);
+    return 8;
+}
+
+size_t
+wwdisplay_vail_target(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint32_t generation,
+                      uint32_t width, uint32_t height, uint32_t format, uint32_t luid_low,
+                      int32_t luid_high)
+{
+    put_header(buf, WWDISPLAY_PDU_VAIL_TARGET, monitor);
+    put_le32(buf + 4, generation);
+    put_le32(buf + 8, width);
+    put_le32(buf + 12, height);
+    put_le32(buf + 16, format);
+    put_le32(buf + 20, luid_low);
+    put_le32(buf + 24, (uint32_t)luid_high);
+    return 28;
+}
+
+size_t
+wwdisplay_vail_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint64_t present_id,
+                       uint64_t buffer_id, int32_t x, int32_t y, int32_t width, int32_t height)
+{
+    put_header(buf, WWDISPLAY_PDU_VAIL_PRESENT, monitor);
+    put_le64(buf + 4, present_id);
+    put_le64(buf + 12, buffer_id);
+    put_le32(buf + 20, (uint32_t)x);
+    put_le32(buf + 24, (uint32_t)y);
+    put_le32(buf + 28, (uint32_t)width);
+    put_le32(buf + 32, (uint32_t)height);
+    return 36;
 }

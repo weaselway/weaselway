@@ -80,4 +80,13 @@ struct wwdisplay_pdu {
  * client, and skipped. */
 bool wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *pdu);
 
+/* The PDUs the server sends, written to @buf: their length. */
+size_t wwdisplay_inhibit(uint8_t buf[WWDISPLAY_MAX_PDU], uint32_t flags);
+size_t wwdisplay_vail_target(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint32_t generation,
+                             uint32_t width, uint32_t height, uint32_t format, uint32_t luid_low,
+                             int32_t luid_high);
+size_t wwdisplay_vail_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor,
+                              uint64_t present_id, uint64_t buffer_id, int32_t x, int32_t y,
+                              int32_t width, int32_t height);
+
 #endif
