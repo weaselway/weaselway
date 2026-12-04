@@ -49,10 +49,11 @@ release they led to. Weekly nixpkgs updates are not listed.
   takes `lctrl`, `rctrl`, `lshift`, `rshift`, `lalt`, `ralt`, `lwin` and
   `rwin`, joined by `+`. The images and the installer now use viewer
   v1.5.1, which adds the option.
-- The viewer shares two GPU textures per window with the WSL VM, and the
-  desktop draws its frames straight into them instead of copying them
-  through shared memory. weaselwayd then spends no time reading frames
-  back, about 10 ms per frame at 2560x1440 on an Intel HD 630. It needs no
+- Frames stay on the GPU. The viewer shares two GPU textures per window
+  with the WSL VM, and weaselwayd draws each finished frame into one of
+  them on the GPU. Before, weaselwayd read every frame back into shared
+  memory, which took about 10 ms per frame at 2560x1440 on an Intel HD
+  630. It needs no
   service and no administrator rights. It also works when the desktop
   renders on a GPU without the display, such as a laptop's NVIDIA GPU; the
   viewer then copies each frame through system memory.
