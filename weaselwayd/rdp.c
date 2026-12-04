@@ -1109,7 +1109,7 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
         struct server_output *out;
         ULONG got = 0;
 
-        if (length > sizeof(pdu)) {
+        if (length > sizeof(data)) {
             g_warning("Weaselway::Display: dropping a %lu byte PDU", (unsigned long)length);
             while (length > 0 &&
                    WTSVirtualChannelRead(peer_ctx->wwdisplay, 0, (PCHAR)data, sizeof(data), &got) &&
