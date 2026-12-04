@@ -41,6 +41,12 @@ falls behind would otherwise collect a queue of frames.
   completes it on the next vblank (see dxgdrm 0019). The acknowledgement goes
   out before the readback is issued: mutter commits only about 1.3 ms before
   the vblank, and issuing takes about a millisecond.
+- When nothing is owed (no damage left to read back, no readback running,
+  and the client not holding every buffer), weaselwayd acknowledges the next
+  frame in advance. That frame's flip returns the buffer on screen now, which
+  is read back already. Its flip then completes on the next vblank without
+  waiting for weaselwayd: waking weaselwayd up took 1.3-3.9 ms at times, longer
+  than the 1.4 ms KWin leaves, and cost KWin about one frame in 200 under load.
 - A client that minimises its window (Suppress Output) counts as no client:
   nothing is read back, and frames are acknowledged at once (`e652e8a`). When
   it shows the window again it gets the whole screen.

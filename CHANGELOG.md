@@ -5,6 +5,10 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- Fewer skipped frames under load. The compositor's next frame no longer
+  waits for weaselwayd to wake up when weaselwayd is ready for it. In a
+  fullscreen load test with Plasma, page flips that waited past the vblank
+  for weaselwayd went from 12 to 0-2 per 40 s.
 - The installer works on Arch again. Arch's SDL 3.4.22 broke the build of
   the patched FreeRDP package, so the installer now applies upstream
   FreeRDP's fix.

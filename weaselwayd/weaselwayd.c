@@ -1324,25 +1324,34 @@ fetch_frames(struct weaselwayd *p, GError **error)
  * yet -- the previous readback has not landed, or the client holds every
  * buffer -- so a compositor faster than that waits. Not withheld for a client
  * that is still connecting: there is nothing to keep pace with.
+ *
+ * With nothing owed, the next frame is acked ahead: its flip returns the
+ * buffer on screen now, which is copied already. The compositor commits only
+ * about a millisecond before the vblank, and waking this loop up can take
+ * longer than that.
  */
 static void
 ack_frame(struct output *out)
 {
     struct weaselwayd *p = out->p;
+    enum rdp_state state = rdp_server_state(p->rdp, out->index);
     struct drm_dxgdrm_ack_frame ack = {
         .primary_seq = out->primary_seq,
         .output = (uint32_t)out->index,
     };
 
-    if (!out->have_frame || out->acked_seq == out->primary_seq)
+    if (!out->have_frame)
         return;
-    if (out->pending &&
-        (out->readback.active || rdp_server_state(p->rdp, out->index) == RDP_BUSY))
+    if (out->pending && (out->readback.active || state == RDP_BUSY))
+        return;
+    if (!out->pending && !out->readback.active && state != RDP_BUSY)
+        ack.primary_seq++;
+    if (out->acked_seq >= ack.primary_seq)
         return;
 
     if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_ACK_FRAME, &ack))
         g_warning("output %d: DXGDRM_ACK_FRAME failed: %s", out->index, g_strerror(errno));
-    out->acked_seq = out->primary_seq;
+    out->acked_seq = ack.primary_seq;
 }
 
 /* The client's windows have sizes and places, and their monitors refresh
