@@ -15,10 +15,12 @@ https://github.com/user-attachments/assets/4867b0d8-d69e-49d9-93f8-eb8ae73222fd
 The compositor runs unmodified. The `dxgdrm` kernel module gives it a virtual
 display that it drives like a monitor through KMS (the kernel interface for
 display output). Mesa's `d3d12` driver (which runs OpenGL and Vulkan on
-Direct3D 12) renders on the GPU that Windows exposes to WSL. The `weaselwayd`
-daemon reads each finished frame and passes it through shared memory to the
-viewer, a Windows build of FreeRDP (an open-source Remote Desktop client).
-Keyboard, mouse, touchpad and audio use the same connection.
+Direct3D 12) renders on the GPU that Windows exposes to WSL. The viewer is a
+Windows build of FreeRDP (an open-source Remote Desktop client). It shares GPU
+textures with the WSL VM, and the `weaselwayd` daemon draws each finished
+frame into one of them, so the frame stays on the GPU. If the viewer cannot
+share a texture, weaselwayd sends the frames through shared memory instead.
+Keyboard, mouse, touchpad and audio go over the Remote Desktop connection.
 
 Any Wayland compositor that can drive a display through KMS runs this way.
 Besides GNOME and Plasma, sway, Weston, Hyprland and others start through a
@@ -69,8 +71,8 @@ ww-start-viewer
   for these kernel releases, and another release cannot load it. Check yours
   with `uname -r` inside any WSL distro. [Updating](#updating) explains what
   to do when WSL updates its kernel.
-- WSLg enabled, which is the default. weaselwayd passes the frames through a
-  shared memory region that WSL creates only for WSLg, so
+- WSLg enabled, which is the default. weaselwayd needs a shared memory
+  region that WSL creates only for WSLg, so
   `guiApplications=false` in `%USERPROFILE%\.wslconfig` does not work.
 - About 1.4 GiB of disk space for the image.
 - For USB devices and Bluetooth only:
@@ -524,11 +526,11 @@ own instead, so you set both in its mouse settings, for example
 Settings → Mouse & Touchpad in GNOME. With Mouse Acceleration off there, the
 desktop only scales the motion by the pointer speed.
 
-The desktop's frames normally reach the viewer through shared memory: each
-frame is copied from the GPU to memory and back. The viewer instead shares
-two GPU textures per window with the WSL VM, and the desktop draws its frames
-straight into them. That saved about 10 ms of work per frame at 2560x1440 on
-an Intel HD 630. It needs no installation and no administrator rights, but
+The viewer shares two GPU textures per window with the WSL VM, and weaselwayd
+draws the desktop's frames straight into them. Without these textures, each
+frame goes through shared memory: it is copied from the GPU to memory and
+back. Sharing saved about 10 ms of work per frame at 2560x1440 on an Intel
+HD 630. It needs no installation and no administrator rights, but
 it relies on undocumented parts of Windows
 ([0039](docs/adr/0039-gpu-buffers-over-vail.md)). The viewer falls back to
 shared memory whenever it cannot share a texture, and `-sdl-vail` turns the
