@@ -8,7 +8,8 @@ inferred from code".
 
 New decisions get the next number. A changed decision is edited in its record,
 so each record states what holds now; git has the history. A decision that is
-replaced outright gets the status "Superseded by NNNN". Records of the kernel module
+replaced outright gets the status "Superseded by NNNN", and one that a later
+decision limits gets "Accepted, narrowed by NNNN". Records of the kernel module
 are in dxgdrm's `docs/adr`, and are referred to as "dxgdrm NNNN".
 
 | No. | Decision | Status |
@@ -16,7 +17,7 @@ are in dxgdrm's `docs/adr`, and are referred to as "dxgdrm NNNN".
 | [0001](0001-mutter-rdp-backend.md) | mutter's RDP backend serves the desktop | Superseded by 0005 |
 | [0002](0002-nixos-wsl-image.md) | Distribute as a NixOS-WSL image | Accepted |
 | [0003](0003-rdp-transport-derived-in-the-distro.md) | The RDP transport is derived in the user distro | Accepted |
-| [0004](0004-gfxredir-shared-memory-no-codec.md) | Frames go through the wslg shared memory, with no codec fallback | Accepted |
+| [0004](0004-gfxredir-shared-memory-no-codec.md) | Frames without shared textures go through the wslg shared memory, with no codec fallback | Accepted, narrowed by 0039 |
 | [0005](0005-virtual-kms-display-and-presenter.md) | The compositor runs unmodified on a virtual KMS display | Accepted |
 | [0006](0006-weaselwayd-c-on-glib.md) | weaselwayd is written in C, on one GLib main loop | Accepted |
 | [0007](0007-damage-readback-paced-by-the-client.md) | Read back only the damage, asynchronously, and pace the compositor to it | Accepted |
@@ -62,6 +63,8 @@ Found while writing these records, details in the linked files:
   ([0024](0024-unauthenticated-rdp-on-vsock.md)).
 - Every installation starts with the password `nixos` and passwordless `sudo`
   ([0021](0021-image-defaults-user-password-sshd.md)).
+- Every process of the user may use realtime priority 1 and nice -11
+  ([0014](0014-graphics-stack.md), [0034](0034-cpu-priority-for-weaselwayd.md)).
 - WebKit's web content runs without its sandbox
   ([0023](0023-session-environment.md)).
 - The audio ports on 127.0.0.1 are open to every local process, for recording
