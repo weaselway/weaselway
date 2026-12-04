@@ -14,6 +14,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   that slipped by one refresh went from 4-23 to 2-6 per 40 s.
 - The installer uses dxgdrm v1.5.2, which brings the two dxgdrm changes
   above and the textures the viewer shares over VAIL.
+- The installer uses viewer v1.6.1, which brings the viewer changes
+  below.
 - weaselwayd frees the viewer's VAIL textures as soon as the viewer
   disconnects. Before, it kept two screen-sized textures per output in GPU
   memory until the next viewer connected.
