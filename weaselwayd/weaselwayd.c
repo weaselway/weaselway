@@ -102,11 +102,18 @@ struct ring {
     int shown, presented;
 };
 
-/* A readback that has been issued and whose pixels have not landed yet. At
- * most one at a time per output: damage that arrives meanwhile is kept and
- * read with the next one. */
+/* A readback that has been issued and whose pixels have not landed yet, or a
+ * copy into the client's texture whose present waits for it to land. At most
+ * one at a time per output: damage that arrives meanwhile is kept and read
+ * with the next one. */
 struct readback {
     bool active;
+    /* A copy of @rect into texture @vail_index of the ring of @vail_generation,
+     * for @damage on the screen. */
+    bool vail;
+    int vail_index;
+    uint32_t vail_generation;
+    struct rdp_rect damage;
     /* The fence behind the copy: an EGL one that has a descriptor to wait on
      * (@fence_fd, watched by @fence_watch), or failing that a GL one that can
      * only be asked. */
@@ -688,20 +695,24 @@ get_ring(struct output *out, uint64_t session)
     return true;
 }
 
+static void readback_arm(struct output *out);
+static void add_damage(struct output *out, int x1, int y1, int x2, int y2);
+
 /* Show the damage on screen through the client's textures: copy it, and what
- * else that texture lacks, into the one the client does not show, and present
- * that. False to read it back instead: the client takes no VAIL frames, or its
- * textures are not there yet. */
+ * else that texture lacks, into the one the client does not show. It is
+ * presented once the copy has landed (vail_landed()). False to read it back
+ * instead: the client takes no VAIL frames, or its textures are not there
+ * yet. */
 static bool
 present_vail(struct output *out)
 {
     struct weaselwayd *p = out->p;
     struct ring *ring = &out->ring;
+    struct readback *rb = &out->readback;
     uint64_t session = rdp_server_vail_session(p->rdp);
     struct import *import = find_import(out, out->buffer_id);
-    struct ring_texture *t, *other;
+    struct ring_texture *t;
     struct rdp_rect rect;
-    gint64 start;
     int w;
 
     /* A ring of an earlier session is gone already: pump() frees it. One
@@ -714,39 +725,66 @@ present_vail(struct output *out)
         ring->shown = ring->presented;
     w = ring->shown == 0 ? 1 : 0;
     t = &ring->textures[w];
-    other = &ring->textures[!w];
 
     rect = out->pending_rect;
     if (t->stale.width > 0)
         rdp_rect_union(&rect, &t->stale);
-    start = g_get_monotonic_time();
+    rb->started = g_get_monotonic_time();
     glBindFramebuffer(GL_READ_FRAMEBUFFER, import->fbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, t->fbo);
     glBlitFramebuffer(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height, rect.x, rect.y,
                       rect.x + rect.width, rect.y + rect.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    /* shortcut: waits for the copy on the main loop, about a millisecond for
-     * a whole 1440p screen; wait on a fence fd like the readback if it shows. */
-    glFinish();
 
+    rb->vail = true;
+    rb->vail_index = w;
+    rb->vail_generation = ring->generation;
+    rb->rect = rect;
+    rb->damage = out->pending_rect;
+    readback_arm(out);
+    rb->issued = g_get_monotonic_time();
+    rb->active = true;
+    out->pending = false;
+    return true;
+}
+
+/* The copy present_vail() issued has landed, or @signalled false, has not
+ * within a second: present the texture, or keep its damage owed. */
+static void
+vail_landed(struct output *out, bool signalled)
+{
+    struct weaselwayd *p = out->p;
+    struct ring *ring = &out->ring;
+    struct readback *rb = &out->readback;
+    struct ring_texture *t, *other;
+    const struct rdp_rect *d = &rb->damage;
+
+    if (!signalled)
+        g_warning("output %d: the copy into the client's texture did not finish within a second",
+                  out->index);
+    /* Or the client left meanwhile, or its state is no longer RDP_READY. */
+    if (!signalled || !ring->ready || ring->generation != rb->vail_generation ||
+        !rdp_server_vail_present(p->rdp, out->index,
+                                 (uint64_t)ring->generation << 8 | rb->vail_index, &rb->rect)) {
+        add_damage(out, d->x, d->y, d->x + d->width, d->y + d->height);
+        return;
+    }
+
+    t = &ring->textures[rb->vail_index];
+    other = &ring->textures[!rb->vail_index];
     t->stale = (struct rdp_rect){ 0 };
     if (other->stale.width > 0)
-        rdp_rect_union(&other->stale, &out->pending_rect);
+        rdp_rect_union(&other->stale, d);
     else
-        other->stale = out->pending_rect;
+        other->stale = *d;
 
-    if (!rdp_server_vail_present(p->rdp, out->index, (uint64_t)ring->generation << 8 | w,
-                                 &rect))
-        return false;
-    ring->presented = w;
-    out->pending = false;
+    ring->presented = rb->vail_index;
     out->vail_shown = true;
     p->frames++;
     out->frames++;
     out->stat_frames++;
-    out->stat_ms += ms_since(start, g_get_monotonic_time());
-    out->stat_pixels += (double)rect.width * rect.height;
-    return true;
+    out->stat_ms += ms_since(rb->started, g_get_monotonic_time());
+    out->stat_pixels += (double)rb->rect.width * rb->rect.height;
 }
 
 static void
@@ -1012,6 +1050,10 @@ readback_poll(struct output *out)
 
     readback_disarm(out);
 
+    if (rb->vail) {
+        vail_landed(out, signalled);
+        return;
+    }
     if (!signalled) {
         g_warning("output %d: the readback did not finish within a second", out->index);
         frame_failed(out);
@@ -1580,6 +1622,7 @@ try_present(struct output *out)
         return;
 
     out->pending = false;
+    rb->vail = false;
     rb->rect = rect;
     rb->buffer_id = out->buffer_id;
     rb->width = out->width;

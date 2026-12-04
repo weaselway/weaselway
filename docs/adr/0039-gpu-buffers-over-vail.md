@@ -44,8 +44,9 @@ GPU objects between the host and the VM in both directions.
   that nobody claims within 10 s. For each frame it copies the
   damaged region, plus whatever the texture missed since it was last
   shown, from the scanout buffer into the texture the viewer does not
-  show. It waits for the GPU with `glFinish` and sends `VAIL_PRESENT` with
-  the texture and the damage. Only one present per output is in flight.
+  show. When the copy's fence signals, which the main loop watches as it
+  does for a readback (0007), it sends `VAIL_PRESENT` with the texture and
+  the damage. Only one present per output is in flight.
   When the viewer disconnects, weaselwayd frees its textures.
 - The viewer's Direct3D 11 presenter draws from the texture it was last
   given. It sends `VAIL_ACK` once the GPU has finished the draws that
@@ -88,8 +89,10 @@ GPU objects between the host and the VM in both directions.
   VMBus packet functions (dxgdrm ADR 0024). A first version scanned the
   channel before dxgkrnl and missed messages that arrived while dxgkrnl
   read it; `D3DKMTDuplicateHandle` then failed after 5 s.
-- The `glFinish` after each copy blocks weaselwayd's main loop until the
-  GPU is done with the copy.
+- The main loop keeps running while the GPU copies. With a 1280x768
+  client that redraws at 60 fps on the Intel HD 630, the copy takes about
+  1.5 ms from issue to fence. An earlier version waited for it with
+  `glFinish`, which blocked input, audio and the clipboard for that time.
 - Tested with GNOME on one laptop with an Intel HD 630 and a GeForce
   940MX: one fullscreen window, two windows (`/sdl-windows:2`), resizing
   (including widths whose rows are not a multiple of 256 bytes),
