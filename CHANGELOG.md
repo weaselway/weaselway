@@ -12,11 +12,13 @@ release they led to. Weekly nixpkgs updates are not listed.
   when it can, instead of in a kernel worker that could start too late. In a
   fullscreen load test with Plasma, together with the change above, frames
   that slipped by one refresh went from 4-23 to 2-6 per 40 s.
-- The installer uses dxgdrm v1.5.1, which brings the two dxgdrm changes
+- The installer uses dxgdrm v1.5.2, which brings the two dxgdrm changes
   above and the textures the viewer shares over VAIL.
 - weaselwayd frees the viewer's VAIL textures as soon as the viewer
   disconnects. Before, it kept two screen-sized textures per output in GPU
   memory until the next viewer connected.
+- dxgdrm frees a texture that the viewer shared but nobody took 10 s after
+  the share. Before, it stayed in GPU memory until the next share.
 - dxgdrm v1.5.0 crashed while loading on CPUs with IBT (Indirect Branch
   Tracking, a CPU check on indirect calls that the WSL kernel turns on).
   v1.5.1 loads there.

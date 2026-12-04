@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Final, NoReturn
 
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
-DXGDRM_VERSION: Final = "v1.5.1"
+DXGDRM_VERSION: Final = "v1.5.2"
 VIEWER_VERSION: Final = "v1.5.1"
 MESA_REV: Final = "1c4080841555125adf887f6f640cbcc4499e195b"  # branch mesa-26.2.8-wsl
 
