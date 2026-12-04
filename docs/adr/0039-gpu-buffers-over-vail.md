@@ -65,7 +65,12 @@ GPU objects between the host and the VM in both directions.
   than 1.3), for dumb buffers, the placeholder screens (0026) and after
   every failure (a texture that cannot be made, shared, claimed or shown),
   frames go through gfxredir. After a failure, weaselwayd uses gfxredir for
-  the rest of the connection.
+  the rest of the connection. While the textures for a `VAIL_TARGET` are on
+  their way, frames wait for them for up to 2 s instead, and go through
+  gfxredir only after that. The textures arrived 16 to 26 ms after
+  `VAIL_TARGET` on the test laptop. A viewer that takes VAIL frames gets a
+  gfxredir pool (three screen-sized buffers in shared memory) only for a
+  placeholder screen.
 
 ## Consequences
 

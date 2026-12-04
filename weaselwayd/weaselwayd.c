@@ -96,6 +96,10 @@ struct ring {
     int32_t luid_high;
     /* Both textures have come and are imported. */
     bool ready;
+    /* When VAIL_TARGET went out, and whether frames have stopped waiting for
+     * the textures (VAIL_WAIT_US). */
+    gint64 target_sent;
+    bool wait_expired;
     struct ring_texture textures[2];
     /* The one the client shows, and the one presented and not acked yet; -1
      * for none. */
@@ -161,6 +165,8 @@ struct output {
      * last, which gfxredir's buffers know nothing of. */
     struct ring ring;
     bool vail_shown;
+    /* Wakes the loop when frames stop waiting for the ring's textures. */
+    guint vail_wait_timer;
 
     /* While no compositor owns the display the client gets placeholder.c's
      * screen, as large as the window it asked for, and while the compositor
@@ -673,6 +679,7 @@ get_ring(struct output *out, uint64_t session)
             .luid_high = out->luid_high,
             .shown = -1,
             .presented = -1,
+            .target_sent = g_get_monotonic_time(),
         };
         rdp_server_vail_target(p->rdp, out->index, ring->generation, ring->width, ring->height,
                                RING_FORMAT, ring->luid_low, ring->luid_high);
@@ -697,12 +704,42 @@ get_ring(struct output *out, uint64_t session)
 
 static void readback_arm(struct output *out);
 static void add_damage(struct output *out, int x1, int y1, int x2, int y2);
+static gboolean on_vail_wait(gpointer data);
+
+/* How long frames wait for the client's textures before they go through
+ * gfxredir: a client that takes VAIL frames then never needs a gfxredir
+ * pool. It sends its textures within milliseconds, or a token of 0. */
+#define VAIL_WAIT_US (2 * G_TIME_SPAN_SECOND)
+
+/* The ring's textures are on their way: true while the damage should wait
+ * for them. */
+static bool
+vail_wait(struct output *out)
+{
+    struct ring *ring = &out->ring;
+    gint64 waited = g_get_monotonic_time() - ring->target_sent;
+
+    if (ring->wait_expired)
+        return false;
+    if (waited >= VAIL_WAIT_US) {
+        g_message("output %d: the client's textures have not come within %d s, frames go "
+                  "through gfxredir until they do",
+                  out->index, (int)(VAIL_WAIT_US / G_TIME_SPAN_SECOND));
+        ring->wait_expired = true;
+        return false;
+    }
+    if (!out->vail_wait_timer)
+        out->vail_wait_timer =
+            g_timeout_add((guint)((VAIL_WAIT_US - waited) / 1000) + 1, on_vail_wait, out);
+    return true;
+}
 
 /* Show the damage on screen through the client's textures: copy it, and what
  * else that texture lacks, into the one the client does not show. It is
- * presented once the copy has landed (vail_landed()). False to read it back
- * instead: the client takes no VAIL frames, or its textures are not there
- * yet. */
+ * presented once the copy has landed (vail_landed()). True as well while the
+ * textures are on their way and the damage waits for them (vail_wait()).
+ * False to read it back instead: the client takes no VAIL frames, or its
+ * textures did not come. */
 static bool
 present_vail(struct output *out)
 {
@@ -717,8 +754,10 @@ present_vail(struct output *out)
 
     /* A ring of an earlier session is gone already: pump() frees it. One
      * for an adapter the frame no longer names is replaced by get_ring(). */
-    if (!session || (!out->luid_low && !out->luid_high) || !import || !get_ring(out, session))
+    if (!session || (!out->luid_low && !out->luid_high) || !import)
         return false;
+    if (!get_ring(out, session))
+        return rdp_server_vail_session(p->rdp) == session && vail_wait(out);
 
     /* Not in flight any more, or the state would not be RDP_READY. */
     if (ring->presented >= 0)
@@ -1706,6 +1745,16 @@ on_readback_tick(gpointer data)
 
     pump(out->p);
     return G_SOURCE_CONTINUE;
+}
+
+static gboolean
+on_vail_wait(gpointer data)
+{
+    struct output *out = data;
+
+    out->vail_wait_timer = 0;
+    pump(out->p);
+    return G_SOURCE_REMOVE;
 }
 
 /* The fence has signalled. Once: the pump may already have started the next
