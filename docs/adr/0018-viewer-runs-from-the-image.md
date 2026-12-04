@@ -4,8 +4,8 @@ Status: Accepted
 
 ## Context
 
-The viewer is a FreeRDP build for Windows with gfxredir, touchpad gestures and
-the microphone. In the Ubuntu setup, `install.ps1` downloaded it to Windows,
+The viewer is a FreeRDP build for Windows with gfxredir, shared GPU textures
+for the frames (0039), touchpad gestures and the microphone. In the Ubuntu setup, `install.ps1` downloaded it to Windows,
 which had to be kept in step with the session.
 
 ## Decision
@@ -23,6 +23,7 @@ which had to be kept in step with the session.
 ## Consequences
 
 - Nothing is installed on Windows, and the viewer always matches weaselwayd.
+  The shared textures need no installation either (0039).
   Uninstalling is `wsl --unregister`, plus deleting the desktop shortcut if
   one was made.
 - Interop must work. systemd remounts `binfmt_misc` at boot and loses WSL's

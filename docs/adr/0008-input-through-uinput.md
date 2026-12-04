@@ -50,7 +50,10 @@ unmodified compositor.
 - Input works the same in every compositor, including gestures.
 - The session sees an ordinary keyboard. The layout is set in the desktop, not
   in the viewer.
-- Touchscreens are not forwarded. There is no touchscreen device.
+- There is no touchscreen device. The viewer sends a touchscreen's contacts
+  over RDPEI like a touchpad's, so a finger moves the pointer from where it
+  is instead of touching the spot under it. This was tested only with
+  contacts injected through `InjectTouchInput`.
 - With `/sdl-touchpad-raw` the pointer moves as on a Linux laptop, not as
   set up in Windows. Its speed depends on how far the real pad is from
   150 x 100 mm. While fingers are down a mouse cannot move the cursor.

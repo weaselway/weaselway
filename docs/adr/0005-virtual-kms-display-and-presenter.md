@@ -16,8 +16,9 @@ node for Mesa's d3d12 driver.
   connector. The compositor drives it on its regular KMS backend, like a set
   of monitors (see dxgdrm 0011 and 0023).
 - weaselwayd is the userspace half of that display. It waits for each commit
-  on the dxgdrm node, reads the frame back, and serves it to the Windows
-  client over RDP, each output in a window of its own (see 0037). The
+  on the dxgdrm node and hands the frame to the Windows client, each output
+  in a window of its own (see 0037): in textures the client shares with the
+  VM (see 0039), or read back into shared memory (see 0004 and 0007). The
   client's input comes back as uinput devices (see 0008).
 - The RDP server, audio and clipboard code were ported from mutter's backend
   into weaselwayd.
@@ -27,8 +28,8 @@ node for Mesa's d3d12 driver.
 ## Consequences
 
 - GNOME, Plasma and any other compositor with a KMS backend run without
-  changes. The two compositor patches the image carries fix problems unrelated
-  to RDP (see 0013).
+  changes. The compositor patches the image carries fix problems unrelated
+  to RDP (see 0013 and 0030).
 - The clipboard is the only feature that needs the compositor's cooperation
   (see 0009).
 - A KMS compositor needs a logind session on `seat0` that owns the devices

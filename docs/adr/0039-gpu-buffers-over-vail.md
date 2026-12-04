@@ -4,10 +4,10 @@ Status: Accepted
 
 ## Context
 
-Frames go through gfxredir's shared memory (0004). weaselwayd reads each
-frame back from the GPU, with `glReadPixels` where the context has no
-OpenGL ES 3.1, and the viewer copies the pixels onto the GPU again. At
-2560x1440 on an Intel HD 630 the readback alone takes about 10 ms a frame.
+Before this decision, every frame went through gfxredir's shared memory
+(0004). weaselwayd read each frame back from the GPU, with `glReadPixels` where the context has no
+OpenGL ES 3.1, and the viewer copied the pixels onto the GPU again. At
+2560x1440 on an Intel HD 630 the readback alone took about 10 ms a frame.
 
 dxgkrnl (the Windows GPU kernel driver behind WSL's `/dev/dxg`) can share
 GPU objects between the host and the VM in both directions.
@@ -75,6 +75,9 @@ GPU objects between the host and the VM in both directions.
   reaches the screen in the next refresh at 60 fps, and the viewer spends
   0.07 ms a frame on it. Rendering on the GeForce 940MX, the copy across
   adapters takes the viewer 0.44 ms a frame, also at 60 fps.
+- The viewer logs the path its frames take (`frames: …`) and names it in a
+  note at startup, green for shared textures on one GPU and yellow for a
+  path through system memory.
 - Nothing needs installing or elevation. The `weaselway-vail.exe` service,
   its MSI and `ww-install-vail` are gone.
 - The path depends on undocumented Windows internals:

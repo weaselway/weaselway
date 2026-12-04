@@ -4,8 +4,9 @@ Status: Accepted
 
 ## Context
 
-weaselwayd's readback and the compositor share the GPU with every other GL
-and Vulkan application. Under load from another process, a readback waited
+weaselwayd's GPU work (the readback, or since 0039 the copy into the
+viewer's texture) and the compositor share the GPU with every other GL and
+Vulkan application. Under load from another process, a readback waited
 behind that process's work, and frames arrived late.
 
 On WSL, D3D12 creates a kernel context in dxgkrnl (the WSL GPU kernel

@@ -24,7 +24,8 @@ window per application.
   position (the suggested X and Y) and physical size.
 - Each output has its own frame and readback state in weaselwayd and its own
   gfxredir pool, a shared-memory file with three buffers of that output's
-  size. Ids: gfxredir window `i`, pool `i + 1`, buffer `(i << 8) | (slot + 1)`
+  size. With shared textures (0039), each output also gets its own two
+  textures, and the messages for them carry the output's index. Ids: gfxredir window `i`, pool `i + 1`, buffer `(i << 8) | (slot + 1)`
   (`8d36c2c`).
 - A resize recreates only the pool of the output whose size changed, with its
   next frame. The pools of the other outputs and their presents in flight

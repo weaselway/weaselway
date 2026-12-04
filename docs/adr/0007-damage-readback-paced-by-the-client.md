@@ -9,6 +9,10 @@ read back into system memory before it can be copied into the shared memory.
 A compositor renders as fast as its frame clock allows, and a client that
 falls behind would otherwise collect a queue of frames.
 
+Since 0039, frames that go through the client's shared textures are not
+read back. The readback applies to the frames that go through shared memory
+(0004). The pacing below applies to both.
+
 ## Decision
 
 - weaselwayd imports the frame's shared handle into its own GL context (Mesa's
@@ -35,15 +39,16 @@ falls behind would otherwise collect a queue of frames.
   the extension, or with `WEASELWAY_NO_FENCE_FD=1`, a GL fence is polled every
   millisecond. A readback that takes longer than a second counts as lost.
 - weaselwayd acknowledges a frame to dxgdrm (`DXGDRM_ACK_FRAME`) unless its
-  damage cannot be read back yet, because the output's previous readback is
-  outstanding or the client holds every buffer of the output's pool. dxgdrm withholds the
+  damage cannot be passed on yet, because the output's previous readback or
+  shared-texture present is outstanding, or the client holds every buffer
+  of the output's pool. dxgdrm withholds the
   compositor's page flip until then, for at most `flip_timeout_ms`, and
   completes it on the next vblank (see dxgdrm 0019). The acknowledgement goes
   out before the readback is issued: mutter commits only about 1.3 ms before
   the vblank, and issuing takes about a millisecond.
-- When nothing is owed (no damage left to read back, no readback running,
-  and the client not holding every buffer), weaselwayd acknowledges the next
-  frame in advance. That frame's flip returns the buffer on screen now, which
+- When nothing is owed (no damage left to pass on, no readback or present
+  running, and the client not holding every buffer), weaselwayd acknowledges
+  the next frame in advance. That frame's flip returns the buffer on screen now, which
   is read back already. Its flip then completes on the next vblank without
   waiting for weaselwayd: waking weaselwayd up took 1.3-3.9 ms at times, longer
   than the 1.4 ms KWin leaves, and cost KWin about one frame in 200 under load.

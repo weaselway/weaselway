@@ -18,7 +18,10 @@ backend, which is C against FreeRDP 3.
 - It runs on one thread with a `GMainLoop` (`6e47b6c`). The DRM node is a unix
   fd source, the RDP server a `GSource` that watches FreeRDP's descriptors,
   the readback's fence a descriptor (see 0007), and the clipboard's D-Bus and
-  Wayland connections are sources too.
+  Wayland connections are sources too. All GL work runs on this thread.
+- FreeRDP calls the gfxredir, Display Control and touch (RDPEI) callbacks on
+  the channels' own reader threads. They only record what arrived, under a
+  lock, and wake the main loop.
 - GIO provides D-Bus and sockets, `GOptionContext` the options, `GError` the
   startup errors, and `g_message()` the logging, with one log domain per part
   (`weaselwayd`, `rdp`, `input`, `audio`, `clipboard`).

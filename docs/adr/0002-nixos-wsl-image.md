@@ -33,5 +33,7 @@ belonged together.
   editing `/etc/nixos/configuration.nix` (see 0016).
 - Packages that differ from nixpkgs have to be built by someone. CI pushes
   them to a binary cache (see 0017).
-- Other distributions are not supported. The module could be reused on a
-  NixOS-WSL system of one's own.
+- The module also works on a NixOS-WSL system of one's own. Other
+  distributions came back later through `distro/install.py` (see 0036),
+  which pins Mesa, dxgdrm and the viewer itself and takes everything else
+  from the distro.

@@ -23,5 +23,6 @@ for each into `ww-start-session` would not scale.
 ## Consequences
 
 - sway, Weston, Hyprland and others run without changes to weaselway.
-- Compositors other than mutter and KWin have seen little testing.
+- Compositors other than mutter, KWin and Hyprland have seen little testing.
+  The README describes niri and COSMIC as custom sessions.
 - The clipboard needs `ext-data-control-v1` from the compositor (see 0009).

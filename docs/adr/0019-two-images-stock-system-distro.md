@@ -35,7 +35,8 @@ GitHub limits a release asset to 2 GiB.
 
 ## Consequences
 
-- Each image is about 1.4 to 1.95 GB. The kernel tree, the kernel toolchain or
+- The images of v1.11.1 are 1.27 GiB (GNOME) and 1.69 GiB (Plasma). The
+  kernel tree, the kernel toolchain or
   the voices would each push an image over the limit if they found their way
   back into the closure.
 - The module enables no desktop; each image's `configuration.nix` does
