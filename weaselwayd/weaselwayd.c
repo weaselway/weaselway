@@ -1007,8 +1007,10 @@ readback_poll(struct output *out)
     if (!rb->active)
         return;
 
+    /* From @started, which is before readback_arm() set its timer: from
+     * @issued the timer's tick could come a hair early and miss it. */
     signalled = readback_signalled(out);
-    if (!signalled && g_get_monotonic_time() - rb->issued < G_TIME_SPAN_SECOND)
+    if (!signalled && g_get_monotonic_time() - rb->started < G_TIME_SPAN_SECOND)
         return;
 
     readback_disarm(out);
