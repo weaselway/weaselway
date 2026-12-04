@@ -701,6 +701,7 @@ present_vail(struct output *out)
     struct import *import = find_import(out, out->buffer_id);
     struct ring_texture *t, *other;
     struct rdp_rect rect;
+    gint64 start;
     int w;
 
     if (!session || (!out->luid_low && !out->luid_high)) {
@@ -721,6 +722,7 @@ present_vail(struct output *out)
     rect = out->pending_rect;
     if (t->stale.width > 0)
         rdp_rect_union(&rect, &t->stale);
+    start = g_get_monotonic_time();
     glBindFramebuffer(GL_READ_FRAMEBUFFER, import->fbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, t->fbo);
     glBlitFramebuffer(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height, rect.x, rect.y,
@@ -745,6 +747,7 @@ present_vail(struct output *out)
     p->frames++;
     out->frames++;
     out->stat_frames++;
+    out->stat_ms += ms_since(start, g_get_monotonic_time());
     out->stat_pixels += (double)rect.width * rect.height;
     return true;
 }
