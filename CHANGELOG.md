@@ -3,7 +3,7 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
-## Unreleased
+## v1.12.0 - 2026-12-05
 
 - Mesa carries 14 fixes from upstream Mesa for the d3d12 (OpenGL) and dzn
   (Vulkan) drivers and their shader compiler. They fix wrong shader output
