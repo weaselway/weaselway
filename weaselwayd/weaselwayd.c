@@ -60,7 +60,7 @@ EGLint (*dup_native_fence_fd)(EGLDisplay display, EGLSync sync);
 
 /* The dxgdrm render node. Matched on the driver name, as Mesa does. */
 static int
-open_dxgdrm(GError **error)
+open_dxgdrm(bool *vblank_period, GError **error)
 {
     for (int i = 128; i < 128 + 16; i++) {
         g_autofree char *path = g_strdup_printf("/dev/dri/renderD%d", i);
@@ -73,6 +73,9 @@ open_dxgdrm(GError **error)
 
         version = drmGetVersion(fd);
         match = version && !strcmp(version->name, "dxgdrm");
+#ifdef DXGDRM_SHIFT_VBLANK_PERIOD
+        *vblank_period = match && (version->version_major > 1 || version->version_minor >= 4);
+#endif
         drmFreeVersion(version);
         if (match) {
             g_message("using %s", path);
@@ -651,44 +654,53 @@ apply_layout_request(struct weaselwayd *p)
             mode.width_mm = m->width_mm;
             mode.height_mm = m->height_mm;
         }
-        if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_SET_MODE, &mode))
+        if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_SET_MODE, &mode)) {
             g_warning("output %d: cannot set a %ux%u+%u+%u mode at %u mHz: %s", i, mode.width,
                       mode.height, mode.x, mode.y, mode.refresh_mhz, g_strerror(errno));
+            continue;
+        }
+        p->outputs[i].refresh_mhz = mode.refresh_mhz;
     }
 }
 
-/*
- * Line the compositor's frames up with the client's monitor. dxgdrm's vblank
- * runs at the monitor's rate in a random phase to it, and drifts. The client
- * says how long before its vblank the frames were ready, the late tail of
- * it; moving dxgdrm's vblank later by a millisecond makes that a millisecond
- * less. Half the error per step, so the frames that are already on their way
- * do not make it overshoot.
- */
-#define PRESENT_TARGET_SLACK_US 3000
-#define PRESENT_DEADBAND_US 500
-#define PRESENT_MAX_SHIFT_US 2000
-
+/* Line the compositor's frames up with the client's monitor; see pacing.h. */
 static void
 apply_present_timing(struct output *out)
 {
     struct drm_dxgdrm_shift_vblank shift = { .output = (uint32_t)out->index };
-    uint32_t frames;
-    int32_t slack_us, error_us;
+    uint32_t frames, period_ns;
+    int32_t slack_us;
+    int64_t shift_ns;
 
+    if (rdp_server_take_vblank_period(out->p->rdp, out->index, &period_ns)) {
+        g_debug("output %d: the client's vblank period is %u ns", out->index, period_ns);
+        pacing_report_period(&out->pacing, period_ns);
+    }
     if (!rdp_server_take_present_timing(out->p->rdp, out->index, &frames, &slack_us))
         return;
-
-    error_us = slack_us - PRESENT_TARGET_SLACK_US;
-    if (ABS(error_us) < PRESENT_DEADBAND_US)
+    if (!pacing_step(&out->pacing, out->refresh_mhz, slack_us, out->p->vblank_period, &shift_ns,
+                     &period_ns))
         return;
-    shift.shift_ns =
-        (int64_t)CLAMP(error_us / 2, -PRESENT_MAX_SHIFT_US, PRESENT_MAX_SHIFT_US) * 1000;
+
     g_debug("output %d: frames ready %d us before the client's vblank (%u frames), shifting "
-            "ours by %" G_GINT64_FORMAT " us",
-            out->index, slack_us, frames, (gint64)shift.shift_ns / 1000);
-    if (drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_SHIFT_VBLANK, &shift))
-        g_debug("cannot shift the vblank: %s", g_strerror(errno));
+            "ours by %" G_GINT64_FORMAT " us, period %u ns",
+            out->index, slack_us, frames, (gint64)shift_ns / 1000, period_ns);
+    shift.shift_ns = shift_ns;
+#ifdef DXGDRM_SHIFT_VBLANK_PERIOD
+    shift.period_ns = period_ns;
+#endif
+    if (!drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_SHIFT_VBLANK, &shift))
+        return;
+    g_debug("cannot shift the vblank: %s", g_strerror(errno));
+#ifdef DXGDRM_SHIFT_VBLANK_PERIOD
+    /* dxgdrm's mode has another rate than we know of. */
+    if (period_ns) {
+        shift.period_ns = 0;
+        out->pacing.period_ns = 0;
+        if (drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_SHIFT_VBLANK, &shift))
+            g_debug("cannot shift the vblank: %s", g_strerror(errno));
+    }
+#endif
 }
 
 /* The size of the client's screen: the compositor's, or without a frame the
@@ -1006,7 +1018,7 @@ main(int argc, char **argv)
     if (setpriority(PRIO_PROCESS, 0, -11) < 0)
         g_message("running at the normal priority: %s", g_strerror(errno));
 
-    p.drm_fd = open_dxgdrm(&error);
+    p.drm_fd = open_dxgdrm(&p.vblank_period, &error);
     if (p.drm_fd < 0 || !init_egl(&p, &error)) {
         g_warning("%s", error->message);
         return EXIT_FAILURE;

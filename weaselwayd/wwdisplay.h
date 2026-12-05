@@ -19,6 +19,9 @@
  *   VAIL_BUFFER     UINT32 generation, UINT32 index, UINT64 token: texture
  *                   @index (0 or 1) of that VAIL_TARGET, shared with the VM as
  *                   @token. Token 0: it could not be made or shared.
+ *   VBLANK_PERIOD   UINT32 nanoseconds from one vblank of the monitor to the
+ *                   next, as the client measured it; 0 when it has no
+ *                   measurement it trusts. Sent when that changes.
  *
  * The PDUs the server sends:
  *
@@ -53,6 +56,7 @@
 #define WWDISPLAY_PDU_VAIL_PRESENT 6
 #define WWDISPLAY_PDU_VAIL_ACK 7
 #define WWDISPLAY_PDU_VAIL_BUFFER 8
+#define WWDISPLAY_PDU_VBLANK_PERIOD 9
 #define WWDISPLAY_INHIBIT_SYSTEM 1  /* sleep */
 #define WWDISPLAY_INHIBIT_DISPLAY 2 /* turning the display off */
 #define WWDISPLAY_VAIL_ACTIVE 1
@@ -73,6 +77,8 @@ struct wwdisplay_pdu {
     uint32_t generation;
     uint32_t index;
     uint64_t token;
+    /* VBLANK_PERIOD */
+    uint32_t period_ns;
 };
 
 /* False for a PDU that is too short, or a known type of the wrong length. An

@@ -221,6 +221,9 @@ struct server_output {
     bool present_timing_pending;
     uint32_t present_timing_frames;
     int32_t present_timing_slack_us;
+    /* The last VBLANK_PERIOD, until it is taken. */
+    bool vblank_period_pending;
+    uint32_t vblank_period_ns;
     /* Bumped whenever the pool goes away, which ends any frame begun on it. */
     uint64_t generation;
 };

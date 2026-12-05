@@ -14,13 +14,13 @@ SELECTION := selection.c selection-mutter.c selection-wayland.c wayland-watch.c 
 # The compositor's monitor layout, for mapping the pointer.
 SCREENS := screens-wayland.c xdg-output-unstable-v1-protocol.c
 SOURCES := weaselwayd.c vail.c readback.c rdp.c rdp-gfxredir.c rdp-input.c input.c audio.c clipboard.c formats.c placeholder.c log.c \
-           layout.c wwdisplay.c inhibit.c copy.c \
+           layout.c wwdisplay.c inhibit.c copy.c pacing.c \
            $(SELECTION) $(SCREENS)
 # The gfxredir server channel, which distributions build FreeRDP without; see
 # gfxredir/README.md. Upstream code, so it is spared our warnings.
 GFXREDIR := gfxredir/gfxredir_server.c gfxredir/gfxredir_common.c
 HEADERS := weaselwayd.h rdp.h rdp-private.h input.h audio.h clipboard.h selection.h selection-backends.h formats.h \
-           layout.h wwdisplay.h inhibit.h copy.h \
+           layout.h wwdisplay.h inhibit.h copy.h pacing.h \
            placeholder.h log.h wayland-watch.h screens-wayland.h \
            ext-data-control-v1-client-protocol.h xdg-output-unstable-v1-client-protocol.h \
            $(wildcard gfxredir/*.h)
@@ -113,6 +113,10 @@ tests/test-formats: tests/test-formats.c formats.c formats.h
 tests/test-copy: tests/test-copy.c copy.c copy.h
 	$(CC) $(TEST_CFLAGS) -o $@ tests/test-copy.c copy.c $(TEST_LIBS)
 
+# Lining the vblank up with the client's monitor.
+tests/test-pacing: tests/test-pacing.c pacing.c pacing.h
+	$(CC) $(TEST_CFLAGS) -o $@ tests/test-pacing.c pacing.c
+
 # The monitor layout and the Weaselway::Display PDUs.
 tests/test-layout: tests/test-layout.c layout.c layout.h wwdisplay.c wwdisplay.h
 	$(CC) $(TEST_CFLAGS) -o $@ tests/test-layout.c layout.c wwdisplay.c
@@ -141,16 +145,17 @@ tests/egl-load: tests/egl-load.c tests/xdg-shell-protocol.c tests/xdg-shell-clie
 	$(CC) $(TEST_CFLAGS) -Itests -o $@ tests/egl-load.c tests/xdg-shell-protocol.c \
 		$(shell pkg-config --cflags --libs wayland-client wayland-egl egl glesv2)
 
-check: tests/test-formats tests/test-layout tests/test-copy
+check: tests/test-formats tests/test-layout tests/test-copy tests/test-pacing
 	tests/test-formats
 	tests/test-layout
 	tests/test-copy
+	tests/test-pacing
 
 install: weaselwayd
 	install -D -m 0755 weaselwayd $(DESTDIR)$(PREFIX)/bin/weaselwayd
 
 clean:
-	rm -f weaselwayd weaselwayd-asan $(OBJECTS) $(ASAN_OBJECTS) tests/test-formats tests/test-layout tests/test-copy tests/selection-tool \
+	rm -f weaselwayd weaselwayd-asan $(OBJECTS) $(ASAN_OBJECTS) tests/test-formats tests/test-layout tests/test-copy tests/test-pacing tests/selection-tool \
 		tests/rdp-harness tests/egl-load tests/xdg-shell-client-protocol.h tests/xdg-shell-protocol.c \
 		ext-data-control-v1-client-protocol.h ext-data-control-v1-protocol.c \
 		xdg-output-unstable-v1-client-protocol.h xdg-output-unstable-v1-protocol.c

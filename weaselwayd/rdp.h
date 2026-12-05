@@ -106,6 +106,10 @@ bool rdp_server_take_layout_request(struct rdp_server *server,
 bool rdp_server_take_present_timing(struct rdp_server *server, int output, uint32_t *frames,
                                     int32_t *slack_us);
 
+/* True, once, when the client has measured @output's monitor's vblank period
+ * anew: @period_ns, or 0 when it has no measurement it trusts. */
+bool rdp_server_take_vblank_period(struct rdp_server *server, int output, uint32_t *period_ns);
+
 /* The size the connected client wants @output's screen to have; false while
  * there is no client yet, or it has no such monitor. For a screen the
  * compositor does not give a size to. */

@@ -287,6 +287,11 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
             out->present_timing_pending = true;
             continue;
         }
+        if (pdu.type == WWDISPLAY_PDU_VBLANK_PERIOD) {
+            out->vblank_period_ns = pdu.period_ns;
+            out->vblank_period_pending = true;
+            continue;
+        }
         if (pdu.type == WWDISPLAY_PDU_VAIL_CAPS) {
             if (!(pdu.vail_flags & WWDISPLAY_VAIL_ACTIVE) || peer_ctx->vail_failed) {
                 if (peer_ctx->vail_session)
@@ -435,8 +440,14 @@ peer_destroy(struct peer_context *peer_ctx)
 
     g_message("client disconnected");
 
-    if (server->peer == peer_ctx)
+    if (server->peer == peer_ctx) {
         server->peer = NULL;
+        /* The next client may not measure it. */
+        for (int i = 0; i < RDP_MAX_OUTPUTS; i++) {
+            server->outputs[i].vblank_period_ns = 0;
+            server->outputs[i].vblank_period_pending = true;
+        }
+    }
     if (server->config.input)
         input_release_all(server->config.input);
 
@@ -1220,6 +1231,17 @@ rdp_server_take_present_timing(struct rdp_server *server, int output, uint32_t *
     out->present_timing_pending = false;
     *frames = out->present_timing_frames;
     *slack_us = out->present_timing_slack_us;
+    return pending;
+}
+
+bool
+rdp_server_take_vblank_period(struct rdp_server *server, int output, uint32_t *period_ns)
+{
+    struct server_output *out = &server->outputs[output];
+    bool pending = out->vblank_period_pending;
+
+    out->vblank_period_pending = false;
+    *period_ns = out->vblank_period_ns;
     return pending;
 }
 

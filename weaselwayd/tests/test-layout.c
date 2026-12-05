@@ -98,7 +98,8 @@ test_wwdisplay(void)
 {
     const uint8_t refresh[] = { 1, 0, 2, 0, 0xa0, 0xea, 0x02, 0x00 }; /* 191 Hz, monitor 2 */
     const uint8_t timing[] = { 2, 0, 1, 0, 60, 0, 0, 0, 0x18, 0xfc, 0xff, 0xff };
-    const uint8_t unknown[] = { 9, 0, 0, 0, 1, 2, 3 };
+    const uint8_t unknown[] = { 99, 0, 0, 0, 1, 2, 3 };
+    const uint8_t period[] = { 9, 0, 1, 0, 0x15, 0x28, 0x7f, 0 };
     const uint8_t caps[] = { 4, 0, 0, 0, 1, 0, 0, 0 };
     const uint8_t ack[] = { 7, 0, 3, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0 };
     const uint8_t buffer[] = { 8, 0, 1, 0, 3, 0, 0, 0, 1, 0, 0, 0, 0xef, 0xbe, 0xad, 0xde,
@@ -126,7 +127,12 @@ test_wwdisplay(void)
     assert(pdu.frames == 60 && pdu.slack_us == -1000);
 
     assert(wwdisplay_parse(unknown, sizeof(unknown), &pdu));
-    assert(pdu.type == 9);
+    assert(pdu.type == 99);
+
+    assert(wwdisplay_parse(period, sizeof(period), &pdu));
+    assert(pdu.type == WWDISPLAY_PDU_VBLANK_PERIOD && pdu.monitor == 1);
+    assert(pdu.period_ns == 8333333);
+    assert(!wwdisplay_parse(period, 7, &pdu));
 
     assert(!wwdisplay_parse(refresh, 3, &pdu));
     assert(!wwdisplay_parse(refresh, 7, &pdu));

@@ -56,6 +56,11 @@ wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *pdu)
         pdu->frames = le32(data + 4);
         pdu->slack_us = (int32_t)le32(data + 8);
         return true;
+    case WWDISPLAY_PDU_VBLANK_PERIOD:
+        if (length != 8)
+            return false;
+        pdu->period_ns = le32(data + 4);
+        return true;
     case WWDISPLAY_PDU_VAIL_CAPS:
         if (length != 8)
             return false;

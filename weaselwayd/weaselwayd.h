@@ -19,6 +19,7 @@
 #include <drm_fourcc.h>
 
 #include "dxgdrm_drm.h"
+#include "pacing.h"
 #include "rdp.h"
 
 #define MAX_IMPORTS 8
@@ -129,6 +130,11 @@ struct output {
     /* Wakes the loop when frames stop waiting for the ring's textures. */
     guint vail_wait_timer;
 
+    /* The rate of the mode dxgdrm was last given, 0 for its default, and the
+     * client's measurements of its monitor's vblank. */
+    uint32_t refresh_mhz;
+    struct pacing pacing;
+
     /* While no compositor owns the display the client gets placeholder.c's
      * screen, as large as the window it asked for, and while the compositor
      * has the output off its "Screen is off". @placeholder_owed: it has to be
@@ -169,6 +175,8 @@ struct weaselwayd {
     int exit_status;
 
     int drm_fd;
+    /* dxgdrm 1.4 or later: DXGDRM_SHIFT_VBLANK takes a period. */
+    bool vblank_period;
     struct gbm_device *gbm;
     EGLDisplay display;
     EGLContext context;
