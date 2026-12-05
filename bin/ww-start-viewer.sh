@@ -99,8 +99,11 @@ COMMAND=(
 )
 
 # DEBUG=1 runs the viewer in the foreground, with its log on the terminal.
+# Through a pipe: on a terminal that wsl.exe opened, WSL hands the viewer the
+# Windows console, which a GUI program does not write to.
 if [ "${DEBUG:-}" = 1 ]; then
-    exec "${COMMAND[@]}"
+    "${COMMAND[@]}" 2>&1 | cat
+    exit
 fi
 
 # Otherwise it runs on in the background, in a session of its own so that

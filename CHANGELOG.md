@@ -11,6 +11,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   buffer state between threads, and crashes when memory runs out. dzn also
   turns on bindless descriptors (shaders index resources from one large
   table) for the Vulkan 1.2 descriptor indexing features.
+- `DEBUG=1 ww-start-viewer` prints the viewer's log in a terminal that
+  `wsl.exe` opened, such as Windows Terminal. Before, the log showed only
+  when the output went to a file or a pipe.
 
 ## v1.11.1 - 2026-12-04
 
