@@ -3,12 +3,14 @@
  * pixel every frame with EGL and GLES2, paced by the compositor. Prints the
  * frame rate and the spread of the frame intervals every two seconds.
  *
- *   egl-load [seconds [taps [every]]]
+ *   egl-load [seconds [taps [every [output]]]]
  *
  * seconds: run that long, 0 or nothing for ever. taps: every pixel averages
  * the plasma at that many points, an unoptimised blur that makes a frame cost
  * more GPU time (default 1). every: only every that many'th frame is the
- * costly one, the others take 1 tap (default 1, every frame). Before it
+ * costly one, the others take 1 tap (default 1, every frame). output: go
+ * fullscreen on the wl_output with that index, in the order the compositor
+ * announces them (default: the compositor picks). Before it
  * starts, it measures what each kind of frame costs with glFinish.
  */
 
@@ -28,6 +30,8 @@ struct app {
     struct wl_compositor *compositor;
     struct xdg_wm_base *wm_base;
     struct wl_egl_window *egl_window;
+    struct wl_output *outputs[8];
+    int n_outputs;
     int width, height;
     bool configured, closed;
 };
@@ -60,6 +64,8 @@ registry_global(void *data, struct wl_registry *registry, uint32_t name, const c
     } else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
         app->wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
         xdg_wm_base_add_listener(app->wm_base, &wm_base_listener, app);
+    } else if (strcmp(interface, wl_output_interface.name) == 0 && app->n_outputs < 8) {
+        app->outputs[app->n_outputs++] = wl_registry_bind(registry, name, &wl_output_interface, 1);
     }
 }
 
@@ -207,6 +213,7 @@ main(int argc, char **argv)
     double seconds = argc > 1 ? atof(argv[1]) : 0.0;
     int taps = argc > 2 ? atoi(argv[2]) : 1;
     int every = argc > 3 ? atoi(argv[3]) : 1;
+    int output = argc > 4 ? atoi(argv[4]) : -1;
     struct app app = { .width = 1280, .height = 720 };
     struct wl_display *display = wl_display_connect(NULL);
 
@@ -229,7 +236,11 @@ main(int argc, char **argv)
     struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
     xdg_toplevel_add_listener(toplevel, &toplevel_listener, &app);
     xdg_toplevel_set_title(toplevel, "egl-load");
-    xdg_toplevel_set_fullscreen(toplevel, NULL);
+    if (output >= app.n_outputs) {
+        fprintf(stderr, "egl-load: no output %d, there are %d\n", output, app.n_outputs);
+        return 1;
+    }
+    xdg_toplevel_set_fullscreen(toplevel, output >= 0 ? app.outputs[output] : NULL);
     wl_surface_commit(surface);
     while (!app.configured && wl_display_dispatch(display) >= 0)
         ;
