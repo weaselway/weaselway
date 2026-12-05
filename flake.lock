@@ -10,11 +10,11 @@
         "wsl-kernel": "wsl-kernel"
       },
       "locked": {
-        "lastModified": 1796376522,
-        "narHash": "sha256-gkKvnuFxjbXYE5BJDQ5ZLvFd5R5tQkodJCWtB+1M5rU=",
+        "lastModified": 1796474379,
+        "narHash": "sha256-sqDYchdFZNNdexiDwOIy9J/MlRcfPXz13VyvYWhVRMQ=",
         "owner": "weaselway",
         "repo": "dxgdrm",
-        "rev": "5e9a8d58b1ea5bb974609b3b21c238df7d2b288a",
+        "rev": "04104593ca073c3692e13c83977596fc51bab6a8",
         "type": "github"
       },
       "original": {
@@ -46,10 +46,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1796357746,
-        "narHash": "sha256-bFdUk8dF+UkeM8aXKaoT6ax8Dj8RhtU7bH5thuGBMac=",
+        "lastModified": 1796474384,
+        "narHash": "sha256-EZfoTmTXMiFucd4j+8cLm/b2ClsUoiLYiSmcWp2Z0eE=",
         "ref": "main",
-        "rev": "9de7d16026431f335d14851e7321b5a9169d8049",
+        "rev": "fa2a01a3c7251b153ad94b3b84e8463ca887c92e",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/weaselway/freerdp"
