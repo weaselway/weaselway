@@ -20,6 +20,16 @@ release they led to. Weekly nixpkgs updates are not listed.
   weaselwayd kept moving its frame timing, which dropped about two frames
   per second. The viewer now takes the vblank timing from the Windows
   desktop compositor (DWM) on such monitors.
+- The guest's vblank runs at the monitor's measured refresh rate. Windows
+  reports a rate that can be off by about 100 ppm (60.048 Hz instead of
+  60.055 Hz on an Intel HD 630), so the guest's frames drifted against the
+  monitor's and weaselwayd had to move them every second or two. The viewer
+  now measures the real period over 10 s and sends it; weaselwayd uses it
+  only when two measurements in a row agree and it is within 1% of the
+  reported rate. weaselwayd also moves the frames in smaller steps (at most
+  1 ms per step, spread over several frames), which drops fewer frames at
+  120 Hz after the load changes. Needs dxgdrm 1.4 and the new viewer;
+  otherwise the timing works as before.
 
 ## v1.11.1 - 2026-12-04
 

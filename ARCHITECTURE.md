@@ -105,12 +105,15 @@ The acknowledgement goes out before the readback is issued, and with nothing owe
 acknowledges the next frame in advance. The compositor commits only about a millisecond before
 the vblank, and waking weaselwayd up can take longer than that.
 
-The viewer reports two things about the monitor each window is on, on `Weaselway::Display`:
+The viewer reports three things about the monitor each window is on, on `Weaselway::Display`:
 
 - its refresh rate, which weaselwayd uses as the mode's rate
   ([0029](docs/adr/0029-refresh-rate-from-the-viewer.md));
+- its real refresh period, measured over 10 s, at which dxgdrm then runs the vblank, since the
+  rate Windows reports can be off by about 100 ppm
+  ([0031](docs/adr/0031-vblank-phase-from-the-viewer.md));
 - how long before that monitor's vblank each frame was ready. weaselwayd shifts dxgdrm's vblank to
-  keep this at about 3 ms ([0031](docs/adr/0031-vblank-phase-from-the-viewer.md)).
+  keep this at about 3 ms (same ADR).
 
 The size of each screen follows its viewer window: weaselwayd sets the output's mode on dxgdrm,
 and the compositor sees a hotplug event.
