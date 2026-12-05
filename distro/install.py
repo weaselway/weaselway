@@ -34,8 +34,8 @@ from pathlib import Path
 from typing import Final, NoReturn
 
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
-DXGDRM_VERSION: Final = "v1.5.2"
-VIEWER_VERSION: Final = "v1.6.1"
+DXGDRM_VERSION: Final = "v1.6.0"
+VIEWER_VERSION: Final = "v1.7.0"
 MESA_REV: Final = "e0e64c80fdd4284b616e65912d323ec667a618ee"  # branch mesa-26.2.8-wsl
 
 # The runtime branches the Flatpak GL extension is built for; apps on other

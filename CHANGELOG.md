@@ -30,6 +30,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   1 ms per step, spread over several frames), which drops fewer frames at
   120 Hz after the load changes. Needs dxgdrm 1.4 and the new viewer;
   otherwise the timing works as before.
+- The installer uses dxgdrm v1.6.0 and viewer v1.7.0, which bring the
+  frame pacing changes above.
 
 ## v1.11.1 - 2026-12-04
 
