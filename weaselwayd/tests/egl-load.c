@@ -10,7 +10,8 @@
  * more GPU time (default 1). every: only every that many'th frame is the
  * costly one, the others take 1 tap (default 1, every frame). output: go
  * fullscreen on the wl_output with that index, in the order the compositor
- * announces them (default: the compositor picks). Before it
+ * announces them (default: the compositor picks). Frame intervals count in
+ * refresh periods of that output (default: the first). Before it
  * starts, it measures what each kind of frame costs with glFinish.
  */
 
@@ -31,6 +32,7 @@ struct app {
     struct xdg_wm_base *wm_base;
     struct wl_egl_window *egl_window;
     struct wl_output *outputs[8];
+    int32_t refresh_mhz[8];
     int n_outputs;
     int width, height;
     bool configured, closed;
@@ -54,6 +56,25 @@ wm_base_ping(void *data, struct xdg_wm_base *wm_base, uint32_t serial)
 static const struct xdg_wm_base_listener wm_base_listener = { .ping = wm_base_ping };
 
 static void
+output_geometry(void *data, struct wl_output *output, int32_t x, int32_t y, int32_t w, int32_t h,
+                int32_t subpixel, const char *make, const char *model, int32_t transform)
+{
+}
+
+static void
+output_mode(void *data, struct wl_output *output, uint32_t flags, int32_t width, int32_t height,
+            int32_t refresh)
+{
+    if (flags & WL_OUTPUT_MODE_CURRENT)
+        *(int32_t *)data = refresh;
+}
+
+static const struct wl_output_listener output_listener = {
+    .geometry = output_geometry,
+    .mode = output_mode,
+};
+
+static void
 registry_global(void *data, struct wl_registry *registry, uint32_t name, const char *interface,
                 uint32_t version)
 {
@@ -65,7 +86,10 @@ registry_global(void *data, struct wl_registry *registry, uint32_t name, const c
         app->wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
         xdg_wm_base_add_listener(app->wm_base, &wm_base_listener, app);
     } else if (strcmp(interface, wl_output_interface.name) == 0 && app->n_outputs < 8) {
-        app->outputs[app->n_outputs++] = wl_registry_bind(registry, name, &wl_output_interface, 1);
+        app->outputs[app->n_outputs] = wl_registry_bind(registry, name, &wl_output_interface, 1);
+        wl_output_add_listener(app->outputs[app->n_outputs], &output_listener,
+                               &app->refresh_mhz[app->n_outputs]);
+        app->n_outputs++;
     }
 }
 
@@ -225,6 +249,8 @@ main(int argc, char **argv)
     struct wl_registry *registry = wl_display_get_registry(display);
     wl_registry_add_listener(registry, &registry_listener, &app);
     wl_display_roundtrip(display);
+    /* The outputs' modes. */
+    wl_display_roundtrip(display);
     if (!app.compositor || !app.wm_base) {
         fprintf(stderr, "egl-load: no wl_compositor or xdg_wm_base\n");
         return 1;
@@ -284,14 +310,18 @@ main(int argc, char **argv)
 
     /* The configure may have changed the size since. */
     wl_display_roundtrip(display);
-    fprintf(stderr, "egl-load: %dx%d, GPU per frame: 1 tap %.2f ms, %d taps %.2f ms, every %d\n",
-            app.width, app.height, gpu_ms(fast, &app), taps, gpu_ms(slow, &app), every);
+    int32_t mhz = app.n_outputs > 0 ? app.refresh_mhz[output > 0 ? output : 0] : 0;
+    double period = mhz > 0 ? 1e6 / mhz : 1e3 / 60.0;
+    fprintf(stderr,
+            "egl-load: %dx%d at %.3f Hz, GPU per frame: 1 tap %.2f ms, %d taps %.2f ms, every %d\n",
+            app.width, app.height, 1e3 / period, gpu_ms(fast, &app), taps, gpu_ms(slow, &app),
+            every);
 
     double start = now(), report = start, last = start;
     double max_interval = 0.0;
     unsigned frames = 0, n = 0;
-    /* Intervals between swaps, against a 60 Hz period: about one, about two,
-     * three or more. */
+    /* Intervals between swaps, in refresh periods: about one, about two, three
+     * or more. */
     unsigned one = 0, two = 0, more = 0;
 
     while (!app.closed && wl_display_dispatch_pending(display) >= 0) {
@@ -302,14 +332,14 @@ main(int argc, char **argv)
         if (n > 0) {
             if (interval > max_interval)
                 max_interval = interval;
-            if (interval < 25.0)
+            if (interval < 1.5 * period)
                 one++;
-            else if (interval < 41.7)
+            else if (interval < 2.5 * period)
                 two++;
             else
                 more++;
             /* CLOCK_MONOTONIC, like the timestamps of weaselwayd's log. */
-            if (interval >= 50.0)
+            if (interval >= 3.0 * period)
                 fprintf(stderr, "egl-load: %.3f: %.1f ms since the last frame\n", t * 1e3,
                         interval);
         }
