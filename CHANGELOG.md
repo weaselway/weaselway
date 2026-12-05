@@ -14,6 +14,12 @@ release they led to. Weekly nixpkgs updates are not listed.
 - `DEBUG=1 ww-start-viewer` prints the viewer's log in a terminal that
   `wsl.exe` opened, such as Windows Terminal. Before, the log showed only
   when the output went to a file or a pipe.
+- Frame pacing at 120 Hz works on monitors whose driver does not wait for
+  the vblank (the moment the monitor starts a new frame), such as the Intel
+  Arc 140V. The viewer measured no time left before the vblank there, and
+  weaselwayd kept moving its frame timing, which dropped about two frames
+  per second. The viewer now takes the vblank timing from the Windows
+  desktop compositor (DWM) on such monitors.
 
 ## v1.11.1 - 2026-12-04
 
