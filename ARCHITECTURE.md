@@ -247,7 +247,9 @@ problems that show up there but are unrelated to RDP:
   nixos-unstable has 26.3.1 and gets `mesa-26.3.1-wsl`, and Mesa 27 or newer will get `main`.
   The commits change d3d12 and dzn (Mesa's Vulkan driver on D3D12):
   - scanout buffers on the dxgdrm KMS node, with a GEM handle (the kernel's buffer handle) and a
-    linear modifier, and dma-bufs between d3d12 processes through their shared handles;
+    linear modifier, and dma-bufs between d3d12 processes: real dma-bufs from dxgdrm that wrap
+    the D3D12 shared handles, so a client can attach its fence for compositors without
+    linux-drm-syncobj-v1, such as niri (dxgdrm ADR 0021);
   - fences exported as sync_files and DRM syncobjs through dxgdrm, and dzn presenting through
     dma-bufs;
   - dxgkrnl context priorities ([0033](docs/adr/0033-gpu-priority-through-dxgkrnl-contexts.md))

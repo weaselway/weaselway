@@ -3,6 +3,13 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- Chromium and other GL apps no longer show flickering or stale areas on
+  niri. niri sometimes drew a frame before the GPU had finished it, because
+  the app's fence (its "frame done" signal) could not be attached to the
+  buffer. Mesa now hands out buffers that can carry the fence.
+
 ## v1.12.1 - 2026-12-06
 
 - Copying formatted text in the guest, such as part of a web page, puts
