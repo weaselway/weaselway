@@ -3,7 +3,7 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
-## Unreleased
+## v1.12.1 - 2026-12-06
 
 - Copying formatted text in the guest, such as part of a web page, puts
   plain text into the Windows clipboard. Before, Windows got the HTML
