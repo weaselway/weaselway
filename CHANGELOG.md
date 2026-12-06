@@ -10,6 +10,7 @@ release they led to. Weekly nixpkgs updates are not listed.
   source as text ([#12](https://github.com/weaselway/weaselway/issues/12)).
   The viewer takes two fixes from upstream FreeRDP for this.
 - The viewer is built on FreeRDP 3.34.1 instead of 3.33.1.
+- The installer uses viewer v1.8.0, which brings the two changes above.
 
 ## v1.12.0 - 2026-12-05
 
