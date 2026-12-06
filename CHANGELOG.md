@@ -3,6 +3,14 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- Copying formatted text in the guest, such as part of a web page, puts
+  plain text into the Windows clipboard. Before, Windows got the HTML
+  source as text ([#12](https://github.com/weaselway/weaselway/issues/12)).
+  The viewer takes two fixes from upstream FreeRDP for this.
+- The viewer is built on FreeRDP 3.34.1 instead of 3.33.1.
+
 ## v1.12.0 - 2026-12-05
 
 - Mesa carries 14 fixes from upstream Mesa for the d3d12 (OpenGL) and dzn
