@@ -9,6 +9,16 @@ release they led to. Weekly nixpkgs updates are not listed.
   niri. niri sometimes drew a frame before the GPU had finished it, because
   the app's fence (its "frame done" signal) could not be attached to the
   buffer. Mesa now hands out buffers that can carry the fence.
+- Mesa carries 10 more fixes from upstream Mesa for the d3d12 (OpenGL) and
+  dzn (Vulkan) drivers and their shader compiler. OpenGL tessellation
+  shaders with per-patch values no longer overflow the stack. D3D12 no
+  longer rejects tessellation pipelines where the control shader writes
+  more components than the evaluation shader reads. Polygons drawn as lines
+  or points (`glPolygonMode`) read flat-shaded values correctly. A CPU
+  write to a buffer waits for a GPU copy into that buffer to finish. dzn
+  reports a lost GPU as `VK_ERROR_DEVICE_LOST` instead of an unknown error,
+  and clears of multisampled images with extended usage no longer corrupt
+  values.
 
 ## v1.12.1 - 2026-12-06
 
