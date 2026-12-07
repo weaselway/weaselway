@@ -925,7 +925,9 @@ class Fedora(Distro):
         rpmbuild = ["rpmbuild", "-bb", *define, "--define", "debug_package %{nil}"]
         rpmbuild += ["--define", f"_smp_build_ncpus {options.jobs}"]
         if options.quick_build:
-            rpmbuild += ["--define", "optflags -O0 -pipe", "--define", "_lto_cflags %{nil}"]
+            # Only without LTO: replacing optflags drops Fedora's hardening
+            # specs, whose -fPIE the linker flags rely on.
+            rpmbuild += ["--define", "_lto_cflags %{nil}"]
         run(*rpmbuild, spec)
 
         rpms = {output("rpm", "-qp", "--qf", "%{NAME}", rpm): rpm for rpm in sorted(topdir.glob("RPMS/*/*.rpm"))}

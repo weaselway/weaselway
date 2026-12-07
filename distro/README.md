@@ -113,8 +113,9 @@ command line instead:
   more during the Mesa and KWin builds, which looks like a hung build.
 - `--no-leave-idle-to-windows` lets the desktop lock and turn off the screen
   when idle, see [Desktops](#desktops).
-- `--quick-build` compiles without optimization. It is for CI: the builds
-  finish sooner, and the desktop runs slower.
+- `--quick-build` compiles without optimization (on Fedora only without
+  link-time optimization). It is for CI: the builds finish sooner, and the
+  desktop runs slower.
 
 The script asks for your password for `sudo`. You can run it again at any
 time, for example with another desktop; it rebuilds and reinstalls what
