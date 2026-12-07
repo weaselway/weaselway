@@ -174,8 +174,8 @@ The NixOS image takes everything from the flake.
 | aquamarine, Hyprland (optional) | nixpkgs, plus one patch each, picked by version | user distro |
 | Windows viewer `sdl-freerdp.exe` | `weaselway/freerdp` flake, `packages.sdl-freerdp` | Windows, started from the store through interop |
 
-[distro/install.py](distro/install.py) sets up the same session on Ubuntu, Arch Linux and CachyOS,
-see [Other distros](#other-distros).
+[distro/install.py](distro/install.py) sets up the same session on Ubuntu, Fedora, Arch Linux and
+CachyOS, see [Other distros](#other-distros).
 
 ### The shared-memory share
 
@@ -586,32 +586,45 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
 
 ## Other distros
 
-[distro/install.py](distro/install.py) installs the session into an Ubuntu, Arch Linux or CachyOS
-distro, with the steps in [distro/README.md](distro/README.md). It is one Python file without
-dependencies beyond the standard library, typed and checked with `mypy --strict`. A `Distro`
-class per package manager (`Ubuntu`, `Arch`) installs packages and rebuilds a package with
-patches; everything else is shared. GNOME, Plasma or Hyprland and PipeWire come from the distro.
-The script compiles the Mesa fork at a pinned commit (`MESA_REV`) and weaselwayd, and downloads a
-dxgdrm release for the running kernel and a viewer release, all into `/opt/weaselway`. It installs
-the same units, environment files and PipeWire drop-in as the NixOS module. On Ubuntu an apt pin
-keeps out the packages the desktops recommend that do not work in WSL, GDM, SDDM and
-NetworkManager among them.
+[distro/install.py](distro/install.py) installs the session into an Ubuntu, Fedora, Arch Linux or
+CachyOS distro, with the steps in [distro/README.md](distro/README.md). It is one Python file
+without dependencies beyond the standard library, typed and checked with `mypy --strict`. A
+`Distro` class per package manager (`Ubuntu`, `Fedora`, `Arch`) installs packages, rebuilds a
+source package with weaselway's changes, and holds the rebuilt packages; everything else is shared.
+GNOME, Plasma or Hyprland (not on Fedora) and PipeWire come from the distro. The script compiles
+weaselwayd, and downloads a dxgdrm release for the running kernel and a viewer release into
+`/opt/weaselway`. It installs the same units, environment files and PipeWire drop-in as the NixOS
+module. On Ubuntu an apt pin keeps out the packages the desktops recommend that do not work in WSL,
+GDM, SDDM and NetworkManager among them.
+
+Mesa is rebuilt from the distro's source package with the upstream tarball replaced by
+`git archive` of the fork's branch for the same release series (`MESA_REVS`, ADR 0040). The
+distro's packaging then builds it, edited down to the drivers of the NixOS image: `debian/rules`
+on Ubuntu, the spec's `with_` macros, meson options and file lists on Fedora, and the PKGBUILD's
+meson options, `pkgname` list and `_pick` on Arch. The distro's own Mesa patches are left out,
+since the fork has the upstream fixes they carry. Each edit stops the script when its pattern no
+longer matches. Mesa builds after the compositors: their build dependencies pull Mesa's `-devel`
+packages, which require the distro's Mesa of the same version.
 
 The compositor packages get the same patches from `nix/` as the overlay, picked by the upstream
 version through `BACKPORTS` in the script. On Ubuntu the script builds the source package from
-`apt-get source` with a `+weaselway1` version; on Arch it builds Arch's PKGBUILD at the
-repository's version, patches the tree after Arch's own `prepare()` (`makepkg --nobuild`, then
-`--noextract`) and appends `.1` to `pkgrel`. A stamp file per package in the build directory
-records the version and the patches, so a rerun only rebuilds when either changed. Arch's FreeRDP
-links FFmpeg and gets `freerdp-dsp-ffmpeg-pcm-s16.patch` the same way; Ubuntu's does not link it.
-FreeRDP 3.33.1 to 3.34 also gets `freerdp-sdl-3.4.22-events.patch`: their SDL3 client names
-events that Arch's SDL 3.4.22 lacks and does not build. The overlay does not need it.
+`apt-get source` with a `+weaselway1` version; on Fedora it builds the source RPM from `dnf
+download --source`, with the patches applied at the start of `%build` and `.weaselway1` appended to
+`Release`; on Arch it builds Arch's PKGBUILD at the repository's version, patches the tree after
+Arch's own `prepare()` (`makepkg --nobuild`, then `--noextract`) and appends `.1` to `pkgrel`. A
+stamp file per package in the build directory records the version, the patches or Mesa commit, and
+the packages installed from the build, so a rerun only rebuilds when one changed. After the builds
+the script holds the rebuilt packages (`apt-mark hold`, `dnf versionlock`, or a marked `IgnorePkg`
+line in `/etc/pacman.conf`), and a rerun releases the holds first. Arch's FreeRDP links FFmpeg and
+gets `freerdp-dsp-ffmpeg-pcm-s16.patch` the same way; Ubuntu's and Fedora's do not link it. FreeRDP
+3.33.1 to 3.34 also gets `freerdp-sdl-3.4.22-events.patch`: their SDL3 client names events that
+Arch's SDL 3.4.22 lacks and does not build. The overlay does not need it.
 
 With `--bluetooth` the script installs the Bluetooth modules from `nix/bluetooth-modules.nix`,
 which `release-image.yml` attaches to every release as `wsl-bluetooth-<kernel>.tar.gz`, and loads
 them with `weaselway-bluetooth.service` like the NixOS module does.
 
-With `--flatpak` the script builds the same Mesa a second time in each `org.freedesktop.Sdk`
+With `--flatpak` the script builds the Mesa fork's 26.2 branch in each `org.freedesktop.Sdk`
 branch in `FLATPAK_BRANCHES` and installs it as the unmaintained GL extension
 `org.freedesktop.Platform.GL.host` in `/var/lib/flatpak/extension`, which Flatpak activates for
 every app and prefers over `GL.default`. A sandbox has no `/dev/dxg` and no `/usr/lib/wsl`, so
@@ -621,8 +634,8 @@ every app and prefers over `GL.default`. A sandbox has no `/dev/dxg` and no `/us
 `wsl/`, and rewrites the driver paths `libd3d12core.so` passes to `dlopen` through its GOT. The
 extension also carries `libedit.so.2`, which Intel's driver needs and the runtimes lack.
 
-`DXGDRM_VERSION`, `VIEWER_VERSION` and `MESA_REV` at the top of the script need updating when
-those components change.
+`DXGDRM_VERSION`, `VIEWER_VERSION` and `MESA_REVS` in the script need updating when those
+components change.
 
 ## Building
 
@@ -710,8 +723,8 @@ yet, but it exists.
   new lock, and commits the lock to `main` only if that build passes. The push uses
   `GITHUB_TOKEN`, so it starts no further build.
 - [distro-install.yml](.github/workflows/distro-install.yml) runs `distro/install.py` with
-  `--quick-build` (no optimization) in fresh Ubuntu 26.04 and Arch Linux distros, once per
-  desktop, on `windows-2025` runners, restarts WSL and checks what the script set up.
+  `--quick-build` (no optimization) in fresh Ubuntu 26.04, Fedora 45 and Arch Linux distros, once
+  per desktop, on `windows-2025` runners, restarts WSL and checks what the script set up.
   It runs on pushes to `main` that change what the script installs. The runner has no GPU, so it
   tests the install and the preparation at boot, not a session on the viewer.
 - The release workflow builds the two images in separate jobs and creates the release in a third,

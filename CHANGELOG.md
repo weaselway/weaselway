@@ -5,6 +5,15 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- `distro/install.py` supports Fedora 45, with GNOME or Plasma.
+- `distro/install.py` rebuilds the distro's own Mesa package from
+  weaselway's Mesa fork, instead of installing a second Mesa to
+  `/opt/weaselway/mesa`. Running it removes that directory. The packages
+  for drivers weaselway does not build, such as OpenCL and the Vulkan
+  drivers for other GPUs, are removed.
+- `distro/install.py` holds the rebuilt Mesa and compositor packages, so
+  distro updates no longer replace them with unpatched ones. Run the script
+  again to update them to the distro's current versions.
 - The mouse moves again with the viewer option `/mouse:relative`. Since
   FreeRDP 3.34.1, the viewer held the cursor but never switched to relative
   mode, so it sent no motion.

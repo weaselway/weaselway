@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Install weaselway into an Ubuntu or Arch Linux (and CachyOS) WSL distro.
+"""Install weaselway into an Ubuntu, Fedora or Arch Linux (and CachyOS) WSL distro.
 
-The desktop (GNOME, Plasma or Hyprland) and PipeWire come from the distro,
-with weaselway's patches built into the compositor packages. The patched Mesa
-and weaselwayd are compiled here; the dxgdrm module, the Windows viewer and the
-Bluetooth modules come from GitHub releases. See distro/README.md.
+The desktop (GNOME, Plasma or Hyprland) and PipeWire come from the distro.
+The distro's Mesa and compositor packages are rebuilt here, Mesa from
+weaselway's fork and the compositors with weaselway's patches, and held so
+that distro updates do not replace them. weaselwayd is compiled here; the
+dxgdrm module, the Windows viewer and the Bluetooth modules come from GitHub
+releases. See distro/README.md.
 
 Run it from a checkout of this repository, as your user; it uses sudo where
 needed. Options that are not given on the command line are asked for.
-Running it again rebuilds and reinstalls, e.g. after a WSL kernel update or
-after the distro updated a patched package.
+Running it again rebuilds and reinstalls, e.g. after a WSL kernel update, and
+lets the distro update the held packages first.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,7 +38,6 @@ from typing import Final, NoReturn
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
 DXGDRM_VERSION: Final = "v1.6.0"
 VIEWER_VERSION: Final = "v1.8.0"
-MESA_REV: Final = "f51d677c478468854ce79a60e0cf62d96c0f71d7"  # branch mesa-26.2.8-wsl
 
 # The runtime branches the Flatpak GL extension is built for; apps on other
 # branches get the runtime's own Mesa.
@@ -169,7 +170,7 @@ def ask_bool(question: str) -> bool:
 
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Install weaselway into an Ubuntu or Arch Linux WSL distro. See distro/README.md.",
+        description="Install weaselway into an Ubuntu, Fedora or Arch Linux WSL distro. See distro/README.md.",
         epilog="Options that are not given are asked for interactively.",
     )
     parser.add_argument("--desktop", choices=[d.value for d in Desktop], help="the desktop to install")
@@ -300,6 +301,19 @@ BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
     ],
 }
 
+# The Mesa fork's commit for each upstream release series. Each branch is an
+# upstream release with weaselway's fixes on top (WEASELWAY.md in the fork),
+# and replaces the source of the distro's Mesa package of that series.
+MESA_REVS: Final[Mapping[Version, str]] = {
+    (26, 2): "f51d677c478468854ce79a60e0cf62d96c0f71d7",  # branch mesa-26.2.8-wsl
+    (26, 3): "cece573ac17f705736205decb30e471c4e4601dd",  # branch mesa-26.3.1-wsl
+}
+# The series the Flatpak GL extension is built from, for every runtime branch.
+FLATPAK_MESA_SERIES: Final = (26, 2)
+# The drivers of the NixOS image: d3d12 on the GPU, llvmpipe without one.
+MESA_GALLIUM_DRIVERS: Final = ("d3d12", "llvmpipe", "softpipe", "zink")
+MESA_VULKAN_DRIVERS: Final = ("microsoft-experimental", "swrast")
+
 COMPOSITOR_PACKAGES: Final[Mapping[Desktop, Sequence[str]]] = {
     Desktop.GNOME: ["mutter"],
     Desktop.KDE: ["kwin"],
@@ -338,6 +352,270 @@ def patch_digest(patches: Iterable[Path]) -> str:
     return hashlib.sha256(b"".join(patch.read_bytes() for patch in patches)).hexdigest()[:16]
 
 
+def mesa_rev(version: str) -> str:
+    """The Mesa fork's commit for the release series of a package version.
+
+    >>> mesa_rev("26.2.4-1ubuntu1~26.04.1")[:8], mesa_rev("1:26.3.1-3")[:8]
+    ('f51d677c', 'cece573a')
+    >>> mesa_rev("26.4.0-1")  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    InstallError: weaselway has no Mesa branch for 26.4.0-1 yet
+    """
+    rev = MESA_REVS.get(upstream_version(version)[:2])
+    if rev is None:
+        die(
+            f"weaselway has no Mesa branch for {version} yet; "
+            f"add one to the Mesa fork and to MESA_REVS in {Path(__file__).name}"
+        )
+    return rev
+
+
+def weaselway_changes(package: str, version: str) -> tuple[list[Path], str]:
+    """The patches for a package version, and a digest of what weaselway changes.
+
+    Mesa gets no patches: its source is replaced with the fork's.
+    """
+    if package == "mesa":
+        return [], mesa_rev(version)[:16]
+    patches = backport_patches(package, version)
+    return patches, patch_digest(patches)
+
+
+def substitute(
+    pattern: str, replacement: str | Callable[[re.Match[str]], str], text: str, what: str, count: int = 0
+) -> str:
+    """re.sub on lines, or an error if the pattern is not in the text."""
+    text, found = re.subn(pattern, replacement, text, count=count, flags=re.M)
+    if not found:
+        die(f"{what} has changed, it has no match for {pattern!r}; update {Path(__file__).name}")
+    return text
+
+
+def meson_options(text: str, options: Mapping[str, str], what: str) -> str:
+    r"""Changes meson options in a build recipe; each one must be there.
+
+    >>> print(meson_options("  -D gallium-drivers=all\n  -Dteflon=true \\\n", {"gallium-drivers": "d3d12", "teflon": "false"}, "x"))
+      -D gallium-drivers=d3d12
+      -Dteflon=false \
+    <BLANKLINE>
+    """
+    for option, value in options.items():
+        text = substitute(rf"^(\s*-D ?{re.escape(option)}=)\S+", rf"\g<1>{value}", text, what)
+    return text
+
+
+def mesa_tarball(rev: str, path: Path, prefix: str) -> None:
+    """Replaces a source package's Mesa tarball with the fork's source."""
+    if not path.name.endswith(".tar.xz"):
+        die(f"expected Mesa's source as a .tar.xz, not {path.name}")
+    source = fetch_mesa(rev)
+    path.unlink(missing_ok=True)
+    run("git", "-C", source, "-c", "tar.tar.xz.command=xz -T0 -c", "archive", f"--prefix={prefix}/", "-o", path, rev)
+
+
+def trim_debian_rules(rules: str) -> str:
+    r"""Debian's and Ubuntu's debian/rules for Mesa, for weaselway's drivers only.
+
+    The rules move each driver's drirc file in a loop that only fails on the
+    last one, so the last of each list must exist.
+
+    >>> print(trim_debian_rules("GALLIUM_DRIVERS = softpipe\nempty:=\n  -Dbuild-tests=true \\\n"))
+    GALLIUM_DRIVERS = softpipe
+    # weaselway: only the drivers for WSL.
+    GALLIUM_DRIVERS = d3d12 llvmpipe softpipe zink
+    GALLIUM_DEFAULTS = d3d12 zink
+    VULKAN_DRIVERS = microsoft-experimental swrast
+    VULKAN_DEFAULTS = lavapipe dzn
+    confflags_GALLIUM := $(filter-out -Dgallium-rusticl=true,$(confflags_GALLIUM))
+    empty:=
+      -Dbuild-tests=false \
+    <BLANKLINE>
+    """
+    drivers = (
+        "# weaselway: only the drivers for WSL.\n"
+        f"GALLIUM_DRIVERS = {' '.join(MESA_GALLIUM_DRIVERS)}\n"
+        "GALLIUM_DEFAULTS = d3d12 zink\n"
+        f"VULKAN_DRIVERS = {' '.join(MESA_VULKAN_DRIVERS)}\n"
+        "VULKAN_DEFAULTS = lavapipe dzn\n"
+        "confflags_GALLIUM := $(filter-out -Dgallium-rusticl=true,$(confflags_GALLIUM))\n"
+    )
+    what = "Mesa's debian/rules"
+    rules = substitute(r"^empty:=\n", lambda match: drivers + match.group(), rules, what, count=1)
+    return substitute(r"-Dbuild-tests=true", "-Dbuild-tests=false", rules, what)
+
+
+# What the drivers above install, for Fedora's mesa.spec.
+FEDORA_MESA_FILES: Final[Mapping[str, str]] = {
+    "dri-drivers": (
+        "%{_libdir}/libgallium-*.so\n%{_libdir}/gbm/dri_gbm.so\n%{_libdir}/dri/*_dri.so\n"
+        "%{_libdir}/dri/*_drv_video.so\n%{_datadir}/drirc.d/00-mesa-defaults.conf\n"
+        "%{_datadir}/drirc.d/00-d3d12-defaults.conf\n%{_datadir}/drirc.d/00-zink-defaults.conf\n"
+    ),
+    "vulkan-drivers": (
+        "%{_libdir}/libvulkan_*.so\n%{_libdir}/libVkLayer_MESA_*.so\n%{_datadir}/vulkan/icd.d/*.json\n"
+        "%{_datadir}/vulkan/implicit_layer.d/*.json\n%{_datadir}/drirc.d/00-lavapipe-defaults.conf\n"
+        "%{_datadir}/drirc.d/00-dzn-defaults.conf\n"
+    ),
+}
+# The with_ macros of Fedora's mesa.spec that stay; the others turn on drivers
+# and features weaselway does not build. SPIRV-Tools is only a build
+# dependency for the drivers that go.
+FEDORA_MESA_KEEP: Final = ("hardware", "va", "d3d12", "libunwind", "lmsensors", "vulkan_layers_anti_lag")
+
+
+def spec_files_section(spec: str, package: str, files: str) -> str:
+    r"""Replaces the file list of a subpackage in an RPM spec.
+
+    The list ends before the next %files or %changelog, without the %if lines
+    that open around it.
+
+    >>> spec = "%files a\n/x\n%if 1\n/y\n%endif\n\n%if 1\n%files b\n/z\n%endif\n"
+    >>> print(spec_files_section(spec, "a", "/w\n"))
+    %files a
+    /w
+    <BLANKLINE>
+    %if 1
+    %files b
+    /z
+    %endif
+    <BLANKLINE>
+    """
+    lines = spec.splitlines(keepends=True)
+    header = f"%files {package}\n"
+    if header not in lines:
+        die(f"the spec has no {header.strip()}; update {Path(__file__).name}")
+    start = lines.index(header)
+    depth, end = 0, start + 1
+    for index in range(start + 1, len(lines)):
+        line = lines[index]
+        if line.startswith(("%files", "%changelog")):
+            break
+        if re.match(r"%if", line):
+            depth += 1
+        elif line.startswith("%endif"):
+            depth -= 1
+        if depth == 0:
+            end = index + 1
+    return "".join([*lines[:start], header, files, "\n", *lines[end:]])
+
+
+def trim_mesa_spec(spec: str) -> str:
+    r"""Fedora's mesa.spec, for weaselway's drivers only.
+
+    %{?with_x:...} only asks whether a macro is defined, so turning something
+    off means deleting the line that defines it.
+
+    >>> spec = ("%global with_d3d12 1\n%global with_opencl 1\nPatch1: x.patch\n"
+    ...         "  -Dgallium-drivers=llvmpipe,virgl \\\n  -Dvulkan-drivers=%{?vulkan_drivers} \\\n"
+    ...         "%files dri-drivers\n/a\n%files vulkan-drivers\n/b\n")
+    >>> print(trim_mesa_spec(spec))  # doctest: +ELLIPSIS
+    %global with_d3d12 1
+      -Dgallium-drivers=d3d12,llvmpipe,softpipe,zink \
+      -Dvulkan-drivers=microsoft-experimental,swrast \
+    %files dri-drivers
+    %{_libdir}/libgallium-*.so
+    ...
+    %files vulkan-drivers
+    %{_libdir}/libvulkan_*.so
+    ...
+    """
+    what = "Fedora's mesa.spec"
+    keep = "|".join(FEDORA_MESA_KEEP)
+    spec = substitute(rf"^%global with_(?!(?:{keep})\s)\w+\s.*\n", "", spec, what)
+    # The fork has the fixes the distro picked from upstream.
+    spec = re.sub(r"^Patch\d*:.*\n", "", spec, flags=re.M)
+    spec = meson_options(
+        spec,
+        {"gallium-drivers": ",".join(MESA_GALLIUM_DRIVERS), "vulkan-drivers": ",".join(MESA_VULKAN_DRIVERS)},
+        what,
+    )
+    for package, files in FEDORA_MESA_FILES.items():
+        spec = spec_files_section(spec, package, files)
+    return spec
+
+
+def trim_pkgbuild(pkgbuild: str, integrity: Iterable[str]) -> str:
+    r"""Arch's mesa PKGBUILD, for weaselway's drivers only and the fork's source.
+
+    >>> options = "-D gallium-drivers=all -D gallium-rusticl=true -D html-docs=enabled -D intel-rt=enabled"
+    >>> pkgbuild = trim_pkgbuild(options.replace(" -D", "\n-D") + "\n-D vulkan-drivers=amd\n", ["b2sums"])
+    >>> print(pkgbuild)  # doctest: +ELLIPSIS
+    -D gallium-drivers=d3d12,llvmpipe,softpipe,zink
+    -D gallium-rusticl=false
+    -D html-docs=disabled
+    -D intel-rt=disabled
+    -D vulkan-drivers=microsoft-experimental,swrast
+    ...
+    b2sums[0]=SKIP
+    <BLANKLINE>
+    """
+    pkgbuild = meson_options(
+        pkgbuild,
+        {
+            "gallium-drivers": ",".join(MESA_GALLIUM_DRIVERS),
+            "vulkan-drivers": ",".join(MESA_VULKAN_DRIVERS),
+            "gallium-rusticl": "false",
+            "html-docs": "disabled",
+            # Needs the Intel Vulkan driver.
+            "intel-rt": "disabled",
+        },
+        "Arch's mesa PKGBUILD",
+    )
+    # Later definitions win when makepkg sources the PKGBUILD. The fork has the
+    # fixes Arch picked from upstream, so prepare() skips Arch's patches, and
+    # _pick skips the files of the drivers that are not built.
+    return (
+        pkgbuild
+        + (
+            "\n# weaselway: only the drivers for WSL, from the fork's source.\n"
+            "pkgname=(mesa vulkan-dzn vulkan-swrast vulkan-mesa-implicit-layers vulkan-mesa-layers)\n"
+            "prepare() {\n"
+            "  cd mesa-$_pkgver\n"
+            '  echo "$_pkgver-arch$epoch.$pkgrel" >VERSION\n'
+            "}\n"
+            "_pick() {\n"
+            '  local p="$1" f d; shift\n'
+            "  for f; do\n"
+            "    [[ -e $f ]] || continue\n"
+            '    d="$srcdir/$p/${f#$pkgdir/}"\n'
+            '    mkdir -p "$(dirname "$d")"\n'
+            '    mv "$f" "$d"\n'
+            '    rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"\n'
+            "  done\n"
+            "}\n"
+        )
+        + "".join(f"{key}[0]=SKIP\n" for key in integrity)
+    )
+
+
+def rpm_release(spec: str) -> str:
+    r"""An RPM spec with weaselway's suffix on its release.
+
+    >>> rpm_release("Release:        %autorelease\n"), rpm_release("Release: 1%{?dist}\n")
+    ('Release:        %{autorelease}.weaselway1\n', 'Release: 1%{?dist}.weaselway1\n')
+    """
+    spec = re.sub(r"^(Release:[ \t]*)%autorelease[ \t]*$", r"\1%{autorelease}", spec, flags=re.M)
+    return substitute(r"^(Release:[ \t]*\S+)[ \t]*$", r"\1.weaselway1", spec, "the spec's Release", count=1)
+
+
+def pacman_conf(conf: str, ignored: Sequence[str]) -> str:
+    r"""pacman.conf with weaselway's IgnorePkg line for the packages, or without one.
+
+    >>> conf = "[options]\nHoldPkg = pacman\n"
+    >>> held = pacman_conf(conf, ["mesa", "mutter"])
+    >>> held.splitlines()[2]
+    'IgnorePkg = mesa mutter'
+    >>> pacman_conf(held, []) == conf
+    True
+    """
+    comment = f"# {MARKER}: the packages it rebuilt. Run it again to update them.\n"
+    conf = re.sub(rf"^{re.escape(comment)}IgnorePkg = .*\n", "", conf, flags=re.M)
+    if not ignored:
+        return conf
+    block = f"{comment}IgnorePkg = {' '.join(ignored)}\n"
+    return substitute(r"^\[options\]\n", lambda match: match.group() + block, conf, "/etc/pacman.conf", count=1)
+
+
 def source_tree(directory: Path, patch: Path) -> Path:
     """The directory below an unpacked source package the patch applies to."""
     for candidate in sorted(directory.iterdir()):
@@ -365,8 +643,19 @@ class Distro(ABC):
         """The desktop, PipeWire and what the builds need."""
 
     @abstractmethod
-    def build_patched(self, package: str, options: Options) -> None:
-        """Rebuild a distro package with weaselway's patches and install it."""
+    def build_patched(self, package: str, options: Options) -> list[str]:
+        """Rebuild a distro source package with weaselway's changes and install it.
+
+        Returns the installed packages built from it.
+        """
+
+    @abstractmethod
+    def hold(self, packages: Sequence[str]) -> None:
+        """Keep distro updates from replacing the rebuilt packages."""
+
+    @abstractmethod
+    def release_holds(self) -> None:
+        """Let distro updates replace the rebuilt packages again."""
 
     def packages(self, options: Options) -> list[str]:
         packages = [*self.base_packages, *self.desktop_packages[options.desktop]]
@@ -378,19 +667,36 @@ class Distro(ABC):
 
     def patched_packages(self, options: Options) -> list[str]:
         packages = ["freerdp"] if self.freerdp_uses_ffmpeg else []
-        return packages + list(COMPOSITOR_PACKAGES[options.desktop])
+        # Mesa last: the compositors' build dependencies include Mesa's -devel
+        # packages, which require the distro's Mesa of the same version and
+        # would downgrade a rebuilt Mesa. The Mesa rebuild replaces them too.
+        return packages + list(COMPOSITOR_PACKAGES[options.desktop]) + ["mesa"]
 
     @staticmethod
     def stamp(package: str) -> Path:
-        """Records the version and the patches of the last patched build."""
+        """Records the version and the changes of the last build, and the packages it installed."""
         return BUILD / "packages" / f"{package}.stamp"
 
-    def up_to_date(self, package: str, target: str, patches: Iterable[Path], installed: bool) -> bool:
+    def up_to_date(self, package: str, key: str, installed: bool) -> list[str] | None:
+        """The packages of the last build, if that is installed and has the same key."""
         stamp = self.stamp(package)
-        current = installed and stamp.exists() and stamp.read_text() == f"{target} {patch_digest(patches)}"
-        if current:
-            print(f"the patched {package} {target} is installed already")
-        return current
+        lines = stamp.read_text().splitlines() if installed and stamp.exists() else []
+        if len(lines) != 2 or lines[0] != key:
+            return None
+        print(f"the rebuilt {package} {key.split()[0]} is installed already")
+        return lines[1].split()
+
+    def record(self, package: str, key: str, installed: Sequence[str]) -> None:
+        self.stamp(package).write_text(f"{key}\n{' '.join(installed)}\n")
+
+    @staticmethod
+    def recorded() -> set[str]:
+        """The packages the last builds installed, which the script held."""
+        names: set[str] = set()
+        for stamp in (BUILD / "packages").glob("*.stamp"):
+            lines = stamp.read_text().splitlines()
+            names.update(lines[1].split() if len(lines) == 2 else [])
+        return names
 
     @staticmethod
     def build_env(options: Options) -> dict[str, str]:
@@ -400,13 +706,19 @@ class Distro(ABC):
         }
 
 
+def change_summary(package: str, version: str, patches: Sequence[Path]) -> str:
+    if package == "mesa":
+        return f"source from the Mesa fork at {mesa_rev(version)[:12]}, WSL drivers only"
+    return ", ".join(p.name for p in patches)
+
+
 class Ubuntu(Distro):
     name = "Ubuntu"
     # Ubuntu's freerdp3 is built without FFmpeg, and its PCM is right.
     freerdp_uses_ffmpeg = False
     base_packages = (
-        "pipewire-pulse", "wireplumber", "upower", "mesa-utils", "vulkan-tools", "kbd", "curl", "git", "unzip",
-        "build-essential", "pkg-config", "freerdp3-dev", "libwinpr3-dev", "libglib2.0-dev",
+        "pipewire-pulse", "wireplumber", "upower", "mesa-utils", "mesa-vulkan-drivers", "vulkan-tools", "kbd", "curl",
+        "git", "unzip", "build-essential", "pkg-config", "freerdp3-dev", "libwinpr3-dev", "libglib2.0-dev",
         "libpng-dev", "libwayland-dev", "wayland-protocols", "libgbm-dev", "libdrm-dev", "libegl-dev",
         "libgles-dev",
     )  # fmt: skip
@@ -445,22 +757,41 @@ class Ubuntu(Distro):
         # The WSL image ships snapd, and the pin only stops new installs. Snaps
         # bring their own Mesa without d3d12 on dxgdrm.
         self.apt_get("purge", "-y", "--auto-remove", "snapd")
-        # Mesa's and the compositors' build dependencies come from their source
+        # The rebuilt packages' build dependencies come from their source
         # packages.
         sudo("sed", "-i", "s/^Types: deb$/Types: deb deb-src/", "/etc/apt/sources.list.d/ubuntu.sources")
         self.apt_get("update")
         self.apt_get("install", "-y", *self.packages(options))
-        self.apt_get("build-dep", "-y", "mesa")
 
-    def build_patched(self, package: str, options: Options) -> None:
+    @staticmethod
+    def trim_mesa(tree: Path) -> None:
+        debian = tree / "debian"
+        rules = debian / "rules"
+        rules.write_text(trim_debian_rules(rules.read_text()))
+        # The fork has the fixes Ubuntu picked from upstream.
+        series = debian / "patches" / "series"
+        if series.exists():
+            series.write_text("")
+        # Packages of what is not built stay empty; dh_install fails on files
+        # that are missing, and dh_missing on files no package takes.
+        for package in ("mesa-opencl-icd", "mesa-drm-shim"):
+            (debian / f"{package}.install").write_text("")
+        with (debian / "mesa-vulkan-drivers.install").open("a") as install:
+            install.write("usr/bin/spirv2dxil\nusr/lib/*/libspirv_to_dxil.*\n")
+
+    def build_patched(self, package: str, options: Options) -> list[str]:
         work = BUILD / "packages" / package
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
-        run("apt-get", "source", "-q", package, cwd=work)
-        (tree,) = [d for d in work.iterdir() if d.is_dir()]
-        version = output("dpkg-parsechangelog", "-S", "Version", cwd=tree)
-        patches = backport_patches(package, version)
+        run("apt-get", "source", "-q", "--download-only", package, cwd=work)
+        (dsc,) = work.glob("*.dsc")
+        match = re.search(r"^Version: (\S+)$", dsc.read_text(), re.M)
+        if not match:
+            die(f"{dsc.name} has no version")
+        version = match.group(1)
+        patches, digest = weaselway_changes(package, version)
         target = f"{version}+weaselway1"
+        key = f"{target} {digest}"
 
         # The binary packages of this source that are installed.
         installed = {}
@@ -469,9 +800,20 @@ class Ubuntu(Distro):
             status, name, source, installed_version = line.split()
             if status == "installed" and source == package:
                 installed[name] = installed_version
-        if self.up_to_date(package, target, patches, set(installed.values()) == {target}):
-            return
+        current = self.up_to_date(package, key, set(installed.values()) == {target})
+        if current is not None:
+            return current
 
+        if package == "mesa":
+            (orig,) = work.glob("*.orig.tar.xz")
+            mesa_tarball(mesa_rev(version), orig, "mesa")
+            # --no-check: the tarball no longer has the checksum in the .dsc.
+            run("dpkg-source", "--no-check", "--skip-patches", "-x", dsc.name, cwd=work)
+        else:
+            run("dpkg-source", "-x", dsc.name, cwd=work)
+        (tree,) = [d for d in work.iterdir() if d.is_dir()]
+        if package == "mesa":
+            self.trim_mesa(tree)
         for patch in patches:
             run("patch", "-p1", "-i", patch, cwd=tree)
         distribution = output("dpkg-parsechangelog", "-S", "Distribution", cwd=tree)
@@ -479,7 +821,7 @@ class Ubuntu(Distro):
         date = datetime.now(UTC).strftime("%a, %d %b %Y %H:%M:%S +0000")
         entry = (
             f"{package} ({target}) {distribution}; urgency=medium\n\n"
-            f"  * weaselway: {', '.join(p.name for p in patches)}\n\n"
+            f"  * weaselway: {change_summary(package, version, patches)}\n\n"
             f" -- weaselway <weaselway@localhost>  {date}\n\n"
         )
         changelog.write_text(entry + changelog.read_text())
@@ -488,24 +830,122 @@ class Ubuntu(Distro):
         build_options = ["nocheck", "nodoc", "noautodbgsym", f"parallel={options.jobs}"]
         if options.quick_build:
             build_options.append("noopt")
-        env = {
-            "DEB_BUILD_OPTIONS": " ".join(build_options),
-            # On a rerun ld.so.conf has weaselway's Mesa first, and dpkg-shlibdeps
-            # finds no package for its libgbm. It searches LD_LIBRARY_PATH first.
-            "LD_LIBRARY_PATH": "/usr/lib/x86_64-linux-gnu",
-        }
-        run("dpkg-buildpackage", "-b", "-uc", "-us", cwd=tree, env=env)
+        run("dpkg-buildpackage", "-b", "-uc", "-us", cwd=tree, env={"DEB_BUILD_OPTIONS": " ".join(build_options)})
 
         # Hyprland builds against aquamarine, and its -dev package wants the
         # library of the same version.
         def wanted(name: str) -> bool:
             return name in installed or (package == "aquamarine" and name.endswith("-dev"))
 
-        debs = [deb for deb in sorted(work.glob("*.deb")) if wanted(output("dpkg-deb", "-f", deb, "Package"))]
+        debs = {output("dpkg-deb", "-f", deb, "Package"): deb for deb in sorted(work.glob("*.deb"))}
+        debs = {name: deb for name, deb in debs.items() if wanted(name)}
         if not debs:
             die(f"none of the packages built from {package} is installed")
-        self.apt_get("install", "-y", "--allow-downgrades", *[str(deb) for deb in debs])
-        self.stamp(package).write_text(f"{target} {patch_digest(patches)}")
+        self.apt_get("install", "-y", "--allow-downgrades", *[str(deb) for deb in debs.values()])
+        self.record(package, key, list(debs))
+        return list(debs)
+
+    def hold(self, packages: Sequence[str]) -> None:
+        sudo("apt-mark", "hold", *packages)
+
+    def release_holds(self) -> None:
+        held = set(output("apt-mark", "showhold").split()) & self.recorded()
+        if held:
+            sudo("apt-mark", "unhold", *sorted(held))
+
+
+class Fedora(Distro):
+    name = "Fedora"
+    # Fedora's FreeRDP is built without FFmpeg.
+    freerdp_uses_ffmpeg = False
+    base_packages = (
+        "pipewire-pulseaudio", "pipewire-utils", "wireplumber", "upower", "egl-utils", "glx-utils",
+        "mesa-vulkan-drivers", "vulkan-tools", "kbd", "curl", "git", "unzip", "patch", "gcc", "make",
+        "pkgconf-pkg-config", "freerdp-devel", "libwinpr-devel", "glib2-devel", "libpng-devel", "wayland-devel",
+        "wayland-protocols-devel", "mesa-libgbm-devel", "libdrm-devel", "libglvnd-devel",
+        # For rebuilding and holding packages.
+        "rpm-build", "dnf5-command(builddep)", "dnf5-command(versionlock)",
+    )  # fmt: skip
+    # Fedora has no Hyprland.
+    desktop_packages = {
+        Desktop.GNOME: (
+            "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
+            "gnome-text-editor", "gnome-backgrounds", "gnome-keyring", "xdg-desktop-portal-gnome",
+        ),
+        Desktop.KDE: (
+            "plasma-desktop", "plasma-workspace", "plasma-integration", "kwin", "kglobalacceld",
+            "xdg-desktop-portal", "xdg-desktop-portal-kde", "konsole", "dolphin", "powerdevil",
+        ),
+    }  # fmt: skip
+    bluetooth_packages = ("bluez",)
+
+    def install_packages(self, options: Options) -> None:
+        # Without weak dependencies: the desktops recommend a display manager,
+        # which would take the display, and NetworkManager, which would take
+        # the network.
+        sudo("dnf", "install", "-y", "--setopt=install_weak_deps=False", *self.packages(options))
+
+    def build_patched(self, package: str, options: Options) -> list[str]:
+        work = BUILD / "packages" / package
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        run("dnf", "download", "-q", "--source", f"--destdir={work}", package)
+        (srpm,) = work.glob("*.src.rpm")
+        version, release = output("rpm", "-qp", "--qf", "%{VERSION} %{RELEASE}", srpm).split()
+        patches, digest = weaselway_changes(package, version)
+        target = f"{version}-{release}.weaselway1"
+        key = f"{target} {digest}"
+
+        # The binary packages of this source that are installed.
+        installed = {}
+        for line in output("rpm", "-qa", "--qf", "%{NAME} %{SOURCERPM} %{VERSION}-%{RELEASE}\n").splitlines():
+            name, source, installed_version = line.split()
+            if source.rsplit("-", 2)[0] == package:
+                installed[name] = installed_version
+        current = self.up_to_date(package, key, set(installed.values()) == {target})
+        if current is not None:
+            return current
+
+        topdir = work / "rpmbuild"
+        define = ["--define", f"_topdir {topdir}"]
+        run("rpm", "-i", *define, srpm)
+        (spec,) = (topdir / "SPECS").glob("*.spec")
+        text = spec.read_text()
+        if package == "mesa":
+            (tarball,) = (topdir / "SOURCES").glob("mesa-*.tar.xz")
+            mesa_tarball(mesa_rev(version), tarball, tarball.name.removesuffix(".tar.xz"))
+            text = trim_mesa_spec(text)
+        if patches:
+            # %build starts in the unpacked source, after %prep.
+            commands = "# weaselway\n" + "".join(f"patch -p1 -i {shlex.quote(str(p))}\n" for p in patches)
+            text = substitute(r"^%build[ \t]*\n", lambda match: match.group() + commands, text, spec.name, count=1)
+        spec.write_text(rpm_release(text))
+
+        sudo("dnf", "builddep", "-y", spec)
+        rpmbuild = ["rpmbuild", "-bb", *define, "--define", "debug_package %{nil}"]
+        rpmbuild += ["--define", f"_smp_build_ncpus {options.jobs}"]
+        if options.quick_build:
+            rpmbuild += ["--define", "optflags -O0 -pipe", "--define", "_lto_cflags %{nil}"]
+        run(*rpmbuild, spec)
+
+        rpms = {output("rpm", "-qp", "--qf", "%{NAME}", rpm): rpm for rpm in sorted(topdir.glob("RPMS/*/*.rpm"))}
+        rpms = {name: rpm for name, rpm in rpms.items() if name in installed}
+        if not rpms:
+            die(f"none of the packages built from {package} is installed")
+        # --allowerasing: installed packages of the source that the rebuild
+        # leaves out, e.g. Mesa's OpenCL, need the old version and go.
+        sudo("dnf", "install", "-y", "--allowerasing", *rpms.values())
+        self.record(package, key, list(rpms))
+        return list(rpms)
+
+    def hold(self, packages: Sequence[str]) -> None:
+        sudo("dnf", "versionlock", "add", *packages)
+
+    def release_holds(self) -> None:
+        locks = re.findall(r"^Package name: (\S+)$", output("dnf", "-q", "versionlock", "list"), re.M)
+        held = set(locks) & self.recorded()
+        if held:
+            sudo("dnf", "versionlock", "delete", *sorted(held))
 
 
 class Arch(Distro):
@@ -516,14 +956,8 @@ class Arch(Distro):
     # and asking for the repository's would replace it.
     base_packages = (
         "pipewire", "pipewire-pulse", "wireplumber", "upower", "glib2", "libpng", "libdrm", "libglvnd", "mesa",
-        "wayland", "wayland-protocols", "vulkan-icd-loader", "mesa-utils", "vulkan-tools", "libva", "kbd", "kmod",
-        "base-devel", "git", "curl", "unzip",
-        # Mesa's build dependencies, from Arch's mesa PKGBUILD without what
-        # weaselway does not build.
-        "cmake", "ninja", "meson", "python-mako", "python-yaml", "python-packaging", "python-ply",
-        "python-pycparser", "llvm", "clang", "glslang", "spirv-tools", "directx-headers", "libdisplay-info",
-        "libxml2", "libx11", "libxcb", "libxext", "libxrandr", "libxshmfence", "libxxf86vm", "systemd-libs", "zstd",
-        "lm_sensors", "expat", "libelf", "xcb-util-keysyms",
+        "vulkan-dzn", "vulkan-swrast", "wayland", "wayland-protocols", "vulkan-icd-loader", "mesa-utils", "vulkan-tools", "libva",
+        "kbd", "kmod", "base-devel", "git", "curl", "unzip",
     )  # fmt: skip
     # Without a display manager: plasma-meta and the gnome group pull one.
     desktop_packages = {
@@ -552,7 +986,7 @@ class Arch(Distro):
         conf.write_text(Path("/etc/makepkg.conf").read_text() + extra)
         return conf
 
-    def build_patched(self, package: str, options: Options) -> None:
+    def build_patched(self, package: str, options: Options) -> list[str]:
         work = BUILD / "packages" / package
         shutil.rmtree(work, ignore_errors=True)
         work.parent.mkdir(parents=True, exist_ok=True)
@@ -573,18 +1007,28 @@ class Arch(Distro):
             # The first value, from pkgbase.
             srcinfo.setdefault(key, value)
         version = srcinfo["pkgver"]
-        patches = backport_patches(package, version)
+        patches, digest = weaselway_changes(package, version)
         # A sub-release above the repository's, so an upgrade does not replace
         # the patched package until Arch rebuilds or updates it.
         pkgrel = f"{srcinfo['pkgrel']}.1"
         epoch = f"{srcinfo['epoch']}:" if "epoch" in srcinfo else ""
         target = f"{epoch}{version}-{pkgrel}"
+        key = f"{target} {digest}"
         installed = run("pacman", "-Q", package, check=False, capture=True).stdout.split()
-        if self.up_to_date(package, target, patches, installed[1:] == [target]):
-            return
+        current = self.up_to_date(package, key, installed[1:] == [target])
+        if current is not None:
+            return current
 
-        with (work / "PKGBUILD").open("a") as pkgbuild:
-            pkgbuild.write(f"\n# weaselway: {', '.join(p.name for p in patches)}\npkgrel={pkgrel}\n")
+        pkgbuild = work / "PKGBUILD"
+        text = pkgbuild.read_text()
+        if package == "mesa":
+            # The first source is the tarball, as name::url or url.
+            source = srcinfo["source"]
+            tarball = source.split("::")[0] if "::" in source else source.rsplit("/", 1)[-1]
+            mesa_tarball(mesa_rev(version), work / tarball, tarball.removesuffix(".tar.xz"))
+            sums = ("b2sums", "sha512sums", "sha384sums", "sha256sums", "sha224sums", "sha1sums", "md5sums", "cksums")
+            text = trim_pkgbuild(text, [key for key in sums if key in srcinfo])
+        pkgbuild.write_text(text + f"\n# weaselway: {change_summary(package, version, patches)}\npkgrel={pkgrel}\n")
         conf = self.makepkg_conf(options)
         env = {**self.build_env(options), "PKGDEST": str(work)}
         # --skippgpcheck: the signatures need the packagers' keys in the user's
@@ -593,16 +1037,33 @@ class Arch(Distro):
         # Download, extract and Arch's own prepare(), then our patches, then the
         # build on that tree.
         run(*makepkg, "--nobuild", "--syncdeps", cwd=work, env=env)
-        tree = source_tree(work / "src", patches[0])
-        for patch in patches:
-            run("patch", "-p1", "-i", patch, cwd=tree)
+        if patches:
+            tree = source_tree(work / "src", patches[0])
+            for patch in patches:
+                run("patch", "-p1", "-i", patch, cwd=tree)
         run(*makepkg, "--noextract", "--nocheck", "--force", cwd=work, env=env)
 
         wanted = set(output("pacman", "-Qq").split()) | {package}
         built = [p for p in sorted(work.glob("*.pkg.tar.*")) if not p.name.endswith(".sig")]
-        files = [p for p in built if output("pacman", "-Qqp", p) in wanted]
-        sudo("pacman", "-U", "--noconfirm", *files)
-        self.stamp(package).write_text(f"{target} {patch_digest(patches)}")
+        files = {output("pacman", "-Qqp", p): p for p in built}
+        files = {name: file for name, file in files.items() if name in wanted}
+        sudo("pacman", "-U", "--noconfirm", *files.values())
+        self.record(package, key, list(files))
+        return list(files)
+
+    @staticmethod
+    def ignore(packages: Sequence[str]) -> None:
+        conf = Path("/etc/pacman.conf")
+        text = conf.read_text()
+        changed = pacman_conf(text, packages)
+        if changed != text:
+            write_root(conf, changed)
+
+    def hold(self, packages: Sequence[str]) -> None:
+        self.ignore(packages)
+
+    def release_holds(self) -> None:
+        self.ignore([])
 
 
 def detect_distro() -> Distro:
@@ -614,9 +1075,11 @@ def detect_distro() -> Distro:
     ids = {release.get("ID", ""), *release.get("ID_LIKE", "").split()}
     if "ubuntu" in ids:
         return Ubuntu()
+    if "fedora" in ids:
+        return Fedora()
     if "arch" in ids:
         return Arch()
-    die(f"{release.get('PRETTY_NAME', 'this distro')} is not supported, only Ubuntu and Arch Linux (CachyOS)")
+    die(f"{release.get('PRETTY_NAME', 'this distro')} is not supported, only Ubuntu, Fedora and Arch Linux (CachyOS)")
 
 
 # --- shared steps ---------------------------------------------------------------
@@ -642,41 +1105,28 @@ def mesa_flags(prefix: str, options: Options) -> list[str]:
     return flags
 
 
-def meson_build(build: Path, source: Path, flags: Sequence[str], jobs: int) -> None:
-    if (build / "build.ninja").exists():
-        run("meson", "setup", "--reconfigure", build, source, *flags)
-    else:
-        run("meson", "setup", build, source, *flags)
-    run("meson", "compile", "-C", build, "-j", str(jobs))
-
-
-def fetch_mesa() -> Path:
+def fetch_mesa(rev: str) -> Path:
     source = BUILD / "mesa"
     if not (source / ".git").exists():
         run("git", "init", "-q", source)
         run("git", "-C", source, "remote", "add", "origin", "https://github.com/weaselway/mesa.git")
-    run("git", "-C", source, "fetch", "-q", "--depth", "1", "origin", MESA_REV)
+    run("git", "-C", source, "fetch", "-q", "--depth", "1", "origin", rev)
     run("git", "-C", source, "checkout", "-q", "--force", "FETCH_HEAD")
     return source
 
 
-def build_mesa(source: Path, options: Options) -> None:
-    step("Building Mesa")
-    # The drivers of the NixOS image: d3d12 on the GPU, llvmpipe without one.
-    flags = mesa_flags(f"{PREFIX}/mesa", options) + [
-        "-Dgallium-drivers=d3d12,llvmpipe,softpipe,zink",
-        "-Dvulkan-drivers=microsoft-experimental,swrast",
-    ]
-    meson_build(BUILD / "mesa-build", source, flags, options.jobs)
-    sudo("meson", "install", "-C", BUILD / "mesa-build", "--no-rebuild", "--quiet")
-
-    # Ahead of the distro's Mesa: ld.so.conf.d is read in name order, and the
-    # first directory with a library wins. The distro's Mesa stays installed.
-    write_root("/etc/ld.so.conf.d/00-weaselway-mesa.conf", f"{PREFIX}/mesa/lib\n")
+def remove_old_mesa() -> None:
+    # Earlier versions of this script installed Mesa to /opt/weaselway/mesa,
+    # ahead of the distro's.
+    conf = Path("/etc/ld.so.conf.d/00-weaselway-mesa.conf")
+    if not conf.exists():
+        return
+    step(f"Removing the Mesa in {PREFIX}/mesa")
+    sudo("rm", "-rf", conf, "/etc/vulkan/icd.d/dzn_icd.x86_64.json", PREFIX / "mesa")
     sudo("ldconfig")
-    sudo("mkdir", "-p", "/etc/vulkan/icd.d")
-    sudo("ln", "-sf", f"{PREFIX}/mesa/share/vulkan/icd.d/dzn_icd.x86_64.json", "/etc/vulkan/icd.d/")
 
+
+def link_libedit() -> None:
     # Intel's Windows driver needs libedit.so.2, which Arch ships as
     # libedit.so.0. Without it d3d12 falls back to llvmpipe on Intel GPUs.
     libraries = output("ldconfig", "-p")
@@ -724,7 +1174,7 @@ def build_flatpak_extension(source: Path, options: Options) -> None:
         if sha256(libedit) != LIBEDIT_SHA256:
             die(f"{LIBEDIT_URL} does not have the expected sha256 {LIBEDIT_SHA256}")
 
-    # Like the Mesa above, but only the drivers for WSL and without LLVM,
+    # Only the drivers for WSL, and without LLVM,
     # which the SDK only has as an extension: softpipe instead of llvmpipe.
     gl_prefix = "/usr/lib/x86_64-linux-gnu/GL/host"
     flags = mesa_flags(gl_prefix, options) + [
@@ -811,10 +1261,7 @@ def install_configuration(options: Options) -> None:
     install_file(REPO / "environment.d" / "10-weaselway.conf", "/etc/environment.d/10-weaselway.conf")
     write_root(
         "/etc/environment.d/11-weaselway-distro.conf",
-        f"# {MARKER}.\n"
-        "# VA-API looks for d3d12_drv_video.so in the distro's directory otherwise.\n"
-        f"LIBVA_DRIVERS_PATH={PREFIX}/mesa/lib/dri\n"
-        f"WEASELWAY_DEFAULT_SESSION={session}\n",
+        f"# {MARKER}.\nWEASELWAY_DEFAULT_SESSION={session}\n",
     )
     # From ubuntu/install.sh and arch/install.sh.
     sudo(
@@ -1049,19 +1496,26 @@ def check_system() -> None:
 
 
 def install(options: Options, distro: Distro) -> None:
+    if options.desktop not in distro.desktop_packages:
+        die(f"{distro.name} has no {options.desktop.value} packages")
     BUILD.mkdir(parents=True, exist_ok=True)
     download_releases(options)
 
+    # The rebuilds start from the distro's current versions.
+    distro.release_holds()
+    remove_old_mesa()
     step(f"Installing packages from {distro.name}")
     distro.install_packages(options)
+    rebuilt: list[str] = []
     for package in distro.patched_packages(options):
-        step(f"Building {package} with weaselway's patches")
-        distro.build_patched(package, options)
+        step(f"Building {package} with weaselway's changes")
+        rebuilt += distro.build_patched(package, options)
+    step(f"Holding {' '.join(rebuilt)}")
+    distro.hold(rebuilt)
 
-    mesa = fetch_mesa()
-    build_mesa(mesa, options)
+    link_libedit()
     if options.flatpak:
-        build_flatpak_extension(mesa, options)
+        build_flatpak_extension(fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES]), options)
     install_weaselwayd()
     install_releases()
     install_configuration(options)

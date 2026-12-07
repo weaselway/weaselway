@@ -1,16 +1,18 @@
-# Weaselway on Ubuntu, Arch Linux and CachyOS
+# Weaselway on Ubuntu, Fedora, Arch Linux and CachyOS
 
-This guide installs weaselway into an Ubuntu 26.04, Arch Linux or CachyOS WSL
-distro instead of the NixOS image. You get GNOME, Plasma or Hyprland on the
-virtual display, shown on Windows by the same viewer. It is for people who
-want weaselway in a distro they already know, and who can wait for Mesa and
-the compositor to compile.
+This guide installs weaselway into an Ubuntu 26.04, Fedora 45, Arch Linux or
+CachyOS WSL distro instead of the NixOS image. You get GNOME, Plasma or
+Hyprland (not on Fedora) on the virtual display, shown on Windows by the same
+viewer. It is for people who want weaselway in a distro they already know,
+and who can wait for Mesa and the compositor to compile.
 
 [install.py](install.py) does all of the work. It takes the desktop and
-PipeWire (the audio server) from the distro and rebuilds the compositor
-package with weaselway's patches. It compiles the patched Mesa and weaselwayd,
-and downloads the dxgdrm kernel module and the Windows viewer from GitHub
-releases. The steps below explain what to run before and after it.
+PipeWire (the audio server) from the distro. It rebuilds the distro's Mesa
+package from weaselway's Mesa fork and the compositor package with
+weaselway's patches, and holds both so that distro updates do not replace
+them. It compiles weaselwayd, and downloads the dxgdrm kernel module and the
+Windows viewer from GitHub releases. The steps below explain what to run
+before and after it.
 
 ## Requirements
 
@@ -32,6 +34,25 @@ wsl --install Ubuntu-26.04
 
 Ubuntu asks for a user name and a password on the first start. The password
 is the one for `sudo`.
+
+**Fedora**, in PowerShell:
+
+```powershell
+wsl --install FedoraLinux-45
+```
+
+That image starts as `root` and has no `sudo`. Install it and create a user:
+
+```sh
+dnf install sudo git python3
+useradd -m -G wheel weasel
+passwd weasel
+printf '\n[user]\ndefault=weasel\n' >> /etc/wsl.conf
+```
+
+Then run `wsl --terminate FedoraLinux-45` and start the distro again as that
+user. Fedora has no Hyprland packages, so the script offers GNOME and Plasma
+only.
 
 **Arch Linux**, in PowerShell:
 
@@ -65,7 +86,7 @@ wsl --install --from-file cachyos-<version>.wsl --name CachyOS
 Its first start creates a user with `sudo`. WSL always runs the Microsoft
 kernel, so `linux-cachyos` and its schedulers are not used.
 
-systemd is on by default in all three images. If you changed that, set
+systemd is on by default in all four images. If you changed that, set
 `systemd=true` under `[boot]` in `/etc/wsl.conf` and run `wsl --shutdown`.
 
 ## 2. Run the install script
@@ -107,20 +128,22 @@ The script changes the system in these places:
   (unless `--bluetooth`), Plymouth and snapd in
   `/etc/apt/preferences.d/weaselway`. The desktops recommend them, but in WSL
   a display manager would take the virtual display, and NetworkManager would
-  interfere with the network WSL sets up. On Arch it installs the desktop's
-  packages one by one, since `plasma-meta` and the `gnome` group pull a
-  display manager.
+  interfere with the network WSL sets up. On Fedora it installs without weak
+  dependencies (the packages a package only recommends) for the same reason.
+  On Arch it installs the desktop's packages one by one, since `plasma-meta`
+  and the `gnome` group pull a display manager.
 - On Ubuntu it removes snapd and all installed snaps. Snaps bring their own
   Mesa, which cannot use the GPU through dxgdrm. Ubuntu's `chromium` and
   `firefox` packages only install snaps. With `--flatpak`, install both from
   Flathub. Otherwise use another source of `.deb`s, such as Mozilla's apt
   repository for Firefox. It also enables source packages (`deb-src`) in
   `/etc/apt/sources.list.d/ubuntu.sources` for the build dependencies.
-- It rebuilds the compositor package with weaselway's patches, see
+- It rebuilds the Mesa and compositor packages and holds them, see
   [Patched packages](#patched-packages). On Arch it also rebuilds FreeRDP.
-- It installs Mesa to `/opt/weaselway/mesa` and puts that directory ahead of
-  the distro's libraries with `/etc/ld.so.conf.d/00-weaselway-mesa.conf`. The
-  distro's Mesa packages stay installed but are no longer used.
+  Mesa's packages for drivers weaselway does not build, such as OpenCL or the
+  Vulkan drivers for other GPUs, are removed.
+- It removes `/opt/weaselway/mesa`, where earlier versions of the script
+  installed Mesa.
 - On Arch it adds `libedit.so.2` for Intel's Windows driver, which Arch ships
   as `libedit.so.0`. Without it d3d12 falls back to llvmpipe (Mesa's CPU
   renderer) on Intel GPUs.
@@ -196,6 +219,16 @@ Hyprland's default configuration opens kitty with Super+Q.
 
 ## Patched packages
 
+The script rebuilds Mesa from the distro's own source package, with the
+source replaced by the branch of [weaselway's Mesa fork](https://github.com/weaselway/mesa)
+for the same release series: `mesa-26.2.8-wsl` for Mesa 26.2 (Ubuntu 26.04,
+Fedora 45) and `mesa-26.3.1-wsl` for Mesa 26.3 (Arch). The distro's own
+packaging builds it, with only the drivers for WSL: d3d12 and dzn on the GPU,
+llvmpipe and lavapipe without one, and zink. The fork already has the fixes
+the distros pick from upstream, so their Mesa patches are left out. When the
+distro moves to a Mesa series the fork has no branch for, the script stops
+with an error.
+
 The NixOS image patches the compositors, and the script does the same for the
 distro's packages, with the patches from [nix/](../nix):
 
@@ -213,19 +246,29 @@ distro's packages, with the patches from [nix/](../nix):
 - FreeRDP, on Arch only: `freerdp-dsp-ffmpeg-pcm-s16.patch`. Arch's FreeRDP
   uses FFmpeg for audio, which treats 16-bit PCM as unsigned, and audio and
   the microphone are garbled without the patch. Ubuntu's FreeRDP is built
-  without FFmpeg. From FreeRDP 3.33.1 on, `freerdp-sdl-3.4.22-events.patch`
+  without FFmpeg, and so is Fedora's. From FreeRDP 3.33.1 on, `freerdp-sdl-3.4.22-events.patch`
   lets the package build with SDL 3.4.22, which lacks four events FreeRDP's
   SDL3 client expects in that version. The patch is upstream's fix, which
   no FreeRDP release has yet.
 
 On Ubuntu the script downloads the source package with `apt-get source`,
 applies the patches and builds the packages with `dpkg-buildpackage`; the
-version gets a `+weaselway1` suffix. On Arch it builds the package from Arch's
-PKGBUILD at the version in the repositories, applies the patches after Arch's
-own `prepare()`, and adds `.1` to the `pkgrel`. Either way the patched
-package sorts above the distro's, and a normal upgrade keeps it until the
-distro ships a newer version. After such an update, run the script again to
-rebuild the package.
+version gets a `+weaselway1` suffix. On Fedora it downloads the source RPM
+with `dnf download --source` and builds it with `rpmbuild`; the release gets
+a `.weaselway1` suffix. On Arch it builds the package from Arch's PKGBUILD at
+the version in the repositories, applies the patches after Arch's own
+`prepare()`, and adds `.1` to the `pkgrel`.
+
+The script then holds the rebuilt packages: `apt-mark hold` on Ubuntu,
+`dnf versionlock` on Fedora, and an `IgnorePkg` line in `/etc/pacman.conf` on
+Arch. Distro updates then skip them, since the desktop breaks with the
+distro's Mesa or with an unpatched compositor. To take the distro's updates
+of these packages, run the script again: it releases the holds, updates the
+packages, rebuilds them at the new version and holds them again.
+
+On Arch a held Mesa can block a system upgrade that moves LLVM to a new major
+version, since Mesa links against one LLVM version. pacman then reports a
+dependency conflict; run the script again, then the upgrade.
 
 The patches are made for specific releases. When the distro moves to a
 release that has no backport yet, the script stops with an error that names
@@ -279,7 +322,8 @@ git pull
 
 Run it again after `wsl --update` installs a new WSL kernel, too. The script
 then downloads the module for that kernel, or stops with an error if dxgdrm
-has no release for it yet.
+has no release for it yet. Running it also brings the held Mesa and
+compositor packages up to the distro's current versions.
 
 ## Choosing the GPU
 
@@ -297,8 +341,8 @@ chooses the GPU for one session only.
 
 ## Differences from the NixOS image
 
-- The distro's packages are patched by the script, so a distro update can
-  replace a patched package until you run the script again.
+- The distro's Mesa and compositor are rebuilt by the script and held, so
+  they get the distro's updates only when you run the script again.
 - usbipd auto-attach (`weaselway.usbip.devices`) is not set up. Attach
   devices by hand with `usbipd attach --wsl`.
 - Other compositors work through
@@ -312,14 +356,14 @@ specific to this setup:
 
 - `eglinfo -B -p surfaceless` should report a renderer such as
   `D3D12 (NVIDIA GeForce 940MX)`. If it reports `llvmpipe`, the patched Mesa
-  or the Windows GPU driver did not load. `ldconfig -p | grep libEGL_mesa`
-  should list `/opt/weaselway/mesa/lib` first.
+  or the Windows GPU driver did not load.
 - `systemctl status weaselway-prep` reports when no module exists for the
   running kernel.
-- The patched packages have `+weaselway1` (Ubuntu) or a `pkgrel` ending in
-  `.1` (Arch) in their version: check with `dpkg -l | grep weaselway` or
-  `pacman -Q mutter kwin hyprland aquamarine freerdp`. Without it, a distro
-  update replaced the package; run the script again.
+- The patched packages have `+weaselway1` (Ubuntu), `.weaselway1` (Fedora)
+  or a `pkgrel` ending in `.1` (Arch) in their version: check with
+  `dpkg -l | grep weaselway`, `rpm -qa | grep weaselway` or
+  `pacman -Q mesa mutter kwin hyprland aquamarine freerdp`. Without it, the
+  package was replaced; run the script again.
 - In a Flatpak app on a `25.08` or `26.08` runtime,
   `flatpak run --command=eglinfo <app> -B -p x11` should report a D3D12
   renderer, if the app ships `eglinfo`. If it reports `softpipe`, check that

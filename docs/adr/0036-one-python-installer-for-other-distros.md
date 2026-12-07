@@ -1,6 +1,6 @@
 # 0036. One Python installer for other distros, patching the distro's packages
 
-Status: Accepted
+Status: Accepted, narrowed by 0040
 
 ## Context
 
@@ -15,10 +15,11 @@ features such as the Flatpak GL extension existed on one distro only.
 - `distro/install.py` replaces both scripts. It is one file, standard library
   only, so it runs with the distro's `python3` and nothing else. It is typed
   and checked with `mypy --strict`; the version logic has doctests.
-- A `Distro` class per package manager (`Ubuntu`, `Arch`) installs packages
-  and rebuilds a package with patches. The rest is shared.
+- A `Distro` class per package manager (`Ubuntu`, `Fedora`, `Arch`) installs
+  packages and rebuilds a package with patches. The rest is shared.
 - Every desktop (GNOME, Plasma, Hyprland) and every option (Flatpak,
-  Bluetooth) works on every distro. Options not given on the command line
+  Bluetooth) works on every distro, except Hyprland on Fedora, which has no
+  Hyprland packages. Options not given on the command line
   are asked for; without a terminal the script stops instead.
 - The compositor packages get the patches from `nix/` that the overlay
   applies, picked by upstream version in `BACKPORTS`. A version without a
@@ -38,8 +39,8 @@ features such as the Flatpak GL extension existed on one distro only.
 
 ## Consequences
 
-- A distro update of a patched package replaces it with the unpatched one
-  until the script runs again.
+- The script holds the patched packages (0040), so they get the distro's
+  updates only when it runs again.
 - New compositor releases need a backport in `nix/` and an entry in
   `BACKPORTS`, as in the overlay.
 - `--bluetooth` only works with a release that has the tarballs, the first

@@ -1,4 +1,4 @@
-# Runs distro/install.py in fresh Ubuntu 26.04 and Arch Linux WSL distros, with
+# Runs distro/install.py in fresh Ubuntu 26.04, Fedora 45 and Arch Linux WSL distros, with
 # each desktop, restarts WSL and checks what the script set up. The runner has
 # no GPU, so this covers the install and the boot-time preparation, not a
 # session on the viewer.
@@ -53,14 +53,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # patched: a package install.py rebuilds for the desktop.
+        # patched: a package install.py rebuilds for the desktop; mesa: one
+        # of the Mesa packages it rebuilds.
         include:
-          - { distro: Ubuntu-26.04, desktop: gnome, flatpak: --flatpak, patched: mutter-common }
-          - { distro: Ubuntu-26.04, desktop: kde, flatpak: --no-flatpak, patched: kwin-wayland }
-          - { distro: Ubuntu-26.04, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland }
-          - { distro: archlinux, desktop: gnome, flatpak: --no-flatpak, patched: mutter }
-          - { distro: archlinux, desktop: kde, flatpak: --flatpak, patched: kwin }
-          - { distro: archlinux, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland }
+          - { distro: Ubuntu-26.04, desktop: gnome, flatpak: --flatpak, patched: mutter-common, mesa: libgl1-mesa-dri }
+          - { distro: Ubuntu-26.04, desktop: kde, flatpak: --no-flatpak, patched: kwin-wayland, mesa: libgl1-mesa-dri }
+          - { distro: Ubuntu-26.04, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: libgl1-mesa-dri }
+          - { distro: FedoraLinux-45, desktop: gnome, flatpak: --no-flatpak, patched: mutter, mesa: mesa-dri-drivers }
+          - { distro: FedoraLinux-45, desktop: kde, flatpak: --flatpak, patched: kwin, mesa: mesa-dri-drivers }
+          - { distro: archlinux, desktop: gnome, flatpak: --no-flatpak, patched: mutter, mesa: mesa }
+          - { distro: archlinux, desktop: kde, flatpak: --flatpak, patched: kwin, mesa: mesa }
+          - { distro: archlinux, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: mesa }
     env:
       DISTRO: ${{ matrix.distro }}
     steps:
@@ -77,12 +80,15 @@ jobs:
           for i in 1 2 3 4; do wsl --install "${DISTRO}" --no-launch --web-download && break; [ $i = 4 ] && exit 1; sleep $((i * 30)); done
           # The first start would ask for a user; the script needs one with
           # sudo that does not ask for a password. The Arch image has no
-          # package keys, sudo, git or Python yet.
+          # package keys, sudo, git or Python yet, the Fedora image no sudo.
           wsl -d "${DISTRO}" -u root -- bash -euxs <<'EOF'
           if command -v pacman; then
             pacman-key --init
             pacman-key --populate archlinux
             pacman -Syu --noconfirm --needed sudo git python
+            useradd -m -s /bin/bash -G wheel ci
+          elif command -v dnf; then
+            dnf install -y sudo git python3
             useradd -m -s /bin/bash -G wheel ci
           else
             useradd -m -s /bin/bash -G sudo ci
@@ -110,7 +116,6 @@ jobs:
           systemctl is-system-running --wait || systemctl --failed
           systemctl status --no-pager weaselway-prep.service
           grep '^dxgdrm ' /proc/modules
-          ldconfig -p | grep -m1 'libEGL_mesa.so.0 ' | grep /opt/weaselway/mesa/lib
           # llvmpipe here, but from the Mesa install.py built.
           eglinfo -B -p surfaceless | grep -i 'renderer'
           # It needs a GPU behind dxgdrm and exits without one.
@@ -118,12 +123,20 @@ jobs:
           pw-metadata -n settings 0 clock.max-quantum | grep "value:'512'"
           EOF
           wsl -d "${DISTRO}" -- bash -euxs <<'EOF'
-          # The compositor package carries weaselway's patches.
-          if command -v pacman; then
-            pacman -Q "${{ matrix.patched }}" | grep -E '\.1$'
-          else
-            dpkg-query -W -f '${Version}\n' "${{ matrix.patched }}" | grep '+weaselway1$'
-          fi
+          # The compositor and Mesa packages are the rebuilt ones, and held.
+          for PACKAGE in "${{ matrix.patched }}" "${{ matrix.mesa }}"; do
+            if command -v pacman; then
+              pacman -Q "${PACKAGE}" | grep -E '\.1$'
+              grep "^IgnorePkg = .*\b${PACKAGE}\b" /etc/pacman.conf
+            elif command -v dnf; then
+              rpm -q --qf '%{RELEASE}\n' "${PACKAGE}" | grep '\.weaselway1$'
+              dnf versionlock list | grep -x "Package name: ${PACKAGE}"
+            else
+              dpkg-query -W -f '${Version}\n' "${PACKAGE}" | grep '+weaselway1$'
+              apt-mark showhold | grep -x "${PACKAGE}"
+            fi
+          done
+          test ! -e /opt/weaselway/mesa
           EOF
 
       - name: Check the Flatpak GL extensions
