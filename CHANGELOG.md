@@ -3,7 +3,7 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
-## Unreleased
+## v1.12.2 - 2026-12-07
 
 - `distro/install.py` supports Fedora 45, with GNOME or Plasma.
 - `distro/install.py` rebuilds the distro's own Mesa package from
