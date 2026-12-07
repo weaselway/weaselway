@@ -975,8 +975,10 @@ class Arch(Distro):
 
     def install_packages(self, options: Options) -> None:
         # Arch does not support partial upgrades, and a fresh image has no
-        # package databases yet.
-        sudo("pacman", "-Syu", "--needed", "--noconfirm", "--disable-download-timeout", *self.packages(options))
+        # package databases yet. Naming a rebuilt package would replace it with
+        # the repository's, even with --needed, and force a rebuild.
+        packages = [p for p in self.packages(options) if p not in self.recorded()]
+        sudo("pacman", "-Syu", "--needed", "--noconfirm", "--disable-download-timeout", *packages)
 
     def makepkg_conf(self, options: Options) -> Path:
         conf = BUILD / "makepkg.conf"
