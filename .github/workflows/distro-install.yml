@@ -59,10 +59,10 @@ jobs:
           - { distro: Ubuntu-26.04, desktop: gnome, flatpak: --flatpak, patched: mutter-common, mesa: libgl1-mesa-dri }
           - { distro: Ubuntu-26.04, desktop: kde, flatpak: --no-flatpak, patched: kwin-wayland, mesa: libgl1-mesa-dri }
           - { distro: Ubuntu-26.04, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: libgl1-mesa-dri }
-          - { distro: FedoraLinux-45, desktop: gnome, flatpak: --no-flatpak, patched: mutter, mesa: mesa-dri-drivers }
-          - { distro: FedoraLinux-45, desktop: kde, flatpak: --flatpak, patched: kwin, mesa: mesa-dri-drivers }
-          - { distro: archlinux, desktop: gnome, flatpak: --no-flatpak, patched: mutter, mesa: mesa }
-          - { distro: archlinux, desktop: kde, flatpak: --flatpak, patched: kwin, mesa: mesa }
+          - { distro: FedoraLinux-45, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa-dri-drivers }
+          - { distro: FedoraLinux-45, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa-dri-drivers }
+          - { distro: archlinux, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa }
+          - { distro: archlinux, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa }
           - { distro: archlinux, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: mesa }
     env:
       DISTRO: ${{ matrix.distro }}
