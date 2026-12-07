@@ -16,7 +16,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   again to update them to the distro's current versions.
 - The mouse moves again with the viewer option `/mouse:relative`. Since
   FreeRDP 3.34.1, the viewer held the cursor but never switched to relative
-  mode, so it sent no motion.
+  mode, so it sent no motion. `distro/install.py` uses viewer v1.8.1, which
+  has the fix.
 - Chromium and other GL apps no longer show flickering or stale areas on
   niri. niri sometimes drew a frame before the GPU had finished it, because
   the app's fence (its "frame done" signal) could not be attached to the
