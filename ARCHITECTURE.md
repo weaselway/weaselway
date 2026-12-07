@@ -726,7 +726,11 @@ yet, but it exists.
   `--quick-build` (no optimization) in fresh Ubuntu 26.04, Fedora 45 and Arch Linux distros, once
   per desktop, on `windows-2025` runners, restarts WSL and checks what the script set up.
   It runs on pushes to `main` that change what the script installs. The runner has no GPU, so it
-  tests the install and the preparation at boot, not a session on the viewer.
+  tests the install and the preparation at boot, not a session on the viewer. Each job keeps a
+  ccache (a compiler cache that reuses an object file when the source, the headers and the flags
+  are the same) in the GitHub Actions cache, so the packages are still rebuilt on every run, but
+  mostly from cached objects. After the build, the job evicts what the run did not use and deletes
+  its older cache entries, so each job keeps one entry of at most about 0.5 GB.
 - The release workflow builds the two images in separate jobs and creates the release in a third,
   so a release is never published with only one of them.
 - The images of v1.11.1 are 1.27 GiB (GNOME) and 1.69 GiB (Plasma). GitHub limits release assets to

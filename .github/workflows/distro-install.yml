@@ -50,6 +50,10 @@ jobs:
     # Windows Server 2025 runners have nested virtualization, so WSL2 works.
     runs-on: windows-2025
     timeout-minutes: 180
+    # actions: write to delete the job's older compiler caches.
+    permissions:
+      contents: read
+      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +70,10 @@ jobs:
           - { distro: archlinux, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: mesa }
     env:
       DISTRO: ${{ matrix.distro }}
+      # The ccache directory of the last run of this job, as a tar file.
+      CCACHE_TAR: ${{ github.workspace }}\ccache.tar
+      CCACHE_PREFIX: ccache-${{ matrix.distro }}-${{ matrix.desktop }}-
+      CCACHE_KEY: ccache-${{ matrix.distro }}-${{ matrix.desktop }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       # dxgdrm has modules only for recent WSL kernels, and the runner image's
       # WSL can be older. The downloads sometimes fail on the runner (HTTP 403,
@@ -81,16 +89,19 @@ jobs:
           # The first start would ask for a user; the script needs one with
           # sudo that does not ask for a password. The Arch image has no
           # package keys, sudo, git or Python yet, the Fedora image no sudo.
+          # ccache keeps the compiled objects between runs.
           wsl -d "${DISTRO}" -u root -- bash -euxs <<'EOF'
           if command -v pacman; then
             pacman-key --init
             pacman-key --populate archlinux
-            pacman -Syu --noconfirm --needed sudo git python
+            pacman -Syu --noconfirm --needed sudo git python ccache
             useradd -m -s /bin/bash -G wheel ci
           elif command -v dnf; then
-            dnf install -y sudo git python3
+            dnf install -y sudo git python3 ccache
             useradd -m -s /bin/bash -G wheel ci
           else
+            apt-get -o DPkg::Lock::Timeout=900 update -q
+            DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 install -y -q ccache
             useradd -m -s /bin/bash -G sudo ci
           fi
           echo 'ci ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ci
@@ -98,14 +109,53 @@ jobs:
           EOF
           wsl --terminate "${DISTRO}"
 
+      # The newest cache of this job, from main or the current branch.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_TAR }}
+          key: ${{ env.CCACHE_KEY }}
+          restore-keys: ${{ env.CCACHE_PREFIX }}
+
       # Cloned inside the distro: a Windows checkout would have CRLF scripts.
+      # The distro's ccache wrappers go ahead of the compilers in PATH.
+      # ccache marks the entries it reads, so evicting what is older than
+      # the run leaves only what this run used.
       - name: Run install.py
+        env:
+          WSLENV: CCACHE_TAR/p
         run: |
           wsl -d "${DISTRO}" --cd '~' -- bash -euxs <<EOF
           git clone --quiet "https://github.com/${GITHUB_REPOSITORY}.git" weaselway
           git -C weaselway checkout --quiet "${GITHUB_SHA}"
-          ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.flatpak }} --no-bluetooth --quick-build
+          mkdir -p ~/.cache
+          if [ -f "\${CCACHE_TAR}" ]; then tar -C ~/.cache -xf "\${CCACHE_TAR}"; fi
+          ccache -o max_size=2G -o compression_level=6
+          ccache -z
+          for WRAPPERS in /usr/lib/ccache/bin /usr/lib64/ccache /usr/lib/ccache; do [ -d "\${WRAPPERS}" ] && break; done
+          START=\$(date +%s)
+          PATH="\${WRAPPERS}:\${PATH}" ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.flatpak }} --no-bluetooth --quick-build
+          ccache -s
+          ccache --evict-older-than "\$(( \$(date +%s) - START ))s"
+          ccache -s | grep 'Cache size'
+          tar -C ~/.cache -cf "\${CCACHE_TAR}" ccache
           EOF
+
+      - name: Save the compiler cache
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_TAR }}
+          key: ${{ env.CCACHE_KEY }}
+
+      # Cache entries cannot change, so each run saves a new one. Only the
+      # newest of each job is needed.
+      - name: Delete the older compiler caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list -R "${GITHUB_REPOSITORY}" --ref "${GITHUB_REF}" --key "${CCACHE_PREFIX}" --json id,key \
+            --jq '.[] | select(.key != env.CCACHE_KEY) | .id' |
+            while read -r ID; do gh cache delete -R "${GITHUB_REPOSITORY}" "${ID}"; done
 
       # Not a login shell: Ubuntu's byobu profile script fails under set -u.
       - name: Check after a WSL restart
