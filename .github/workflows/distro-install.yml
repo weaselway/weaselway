@@ -121,7 +121,9 @@ jobs:
       # The distro's ccache wrappers go ahead of the compilers in PATH.
       # ccache marks the entries it reads, so evicting what is older than
       # the run leaves only what this run used. CCACHE_DIR is set because
-      # debhelper points HOME at a directory inside the build tree.
+      # debhelper points HOME at a directory inside the build tree. The
+      # sloppiness lets ccache cache compiles that use a precompiled header
+      # (Hyprland).
       - name: Run install.py
         env:
           WSLENV: CCACHE_TAR/p
@@ -132,7 +134,7 @@ jobs:
           mkdir -p ~/.cache
           export CCACHE_DIR=~/.cache/ccache
           if [ -f "\${CCACHE_TAR}" ]; then tar -C ~/.cache -xf "\${CCACHE_TAR}"; fi
-          ccache -o max_size=2G -o compression_level=6
+          ccache -o max_size=2G -o compression_level=6 -o sloppiness=pch_defines,time_macros
           ccache -z
           for WRAPPERS in /usr/lib/ccache/bin /usr/lib64/ccache /usr/lib/ccache; do [ -d "\${WRAPPERS}" ] && break; done
           START=\$(date +%s)
