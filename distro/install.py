@@ -432,7 +432,8 @@ class Ubuntu(Distro):
     )  # fmt: skip
 
     def apt_get(self, *args: str) -> None:
-        sudo("apt-get", *args, env={"DEBIAN_FRONTEND": "noninteractive"})
+        # unattended-upgrades can hold the lock for minutes.
+        sudo("apt-get", "-o", "DPkg::Lock::Timeout=900", *args, env={"DEBIAN_FRONTEND": "noninteractive"})
 
     def install_packages(self, options: Options) -> None:
         blocked = [p for p in self.blocked if not (options.bluetooth and p in self.bluetooth_packages)]
