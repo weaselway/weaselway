@@ -152,6 +152,7 @@ class Options:
     jobs: int
     quick_build: bool
     leave_idle_to_windows: bool
+    flatpak_tarballs: Path | None
 
 
 def ask(question: str, choices: Sequence[str], default: str) -> str:
@@ -208,6 +209,12 @@ def make_parser() -> argparse.ArgumentParser:
         metavar="BRANCH",
         help="only build the Flatpak GL extension for a runtime branch into a tarball, for CI; needs flatpak",
     )
+    parser.add_argument(
+        "--flatpak-tarballs",
+        type=Path,
+        metavar="DIR",
+        help="with --flatpak, install the extensions from the --flatpak-only tarballs in DIR, for CI",
+    )
     return parser
 
 
@@ -231,6 +238,7 @@ def complete_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         jobs=args.jobs,
         quick_build=args.quick_build,
         leave_idle_to_windows=args.leave_idle_to_windows,
+        flatpak_tarballs=args.flatpak_tarballs,
     )
 
 
@@ -1172,15 +1180,24 @@ FLATPAK_GL_PREFIX: Final = "/usr/lib/x86_64-linux-gnu/GL/host"
 
 
 def install_flatpak_extensions(options: Options) -> None:
-    step(f"Building the Flatpak GL extension for {', '.join(FLATPAK_BRANCHES)}")
+    tarballs = options.flatpak_tarballs
+    step(f"{'Installing' if tarballs else 'Building'} the Flatpak GL extension for {', '.join(FLATPAK_BRANCHES)}")
     # Flatpak apps bring their own Mesa, without d3d12. This builds ours in the
     # SDK of each runtime branch, against its libraries, and installs it as an
     # unmaintained extension, which Flatpak prefers over the runtime's
     # GL.default. Apps see the one for their runtime's branch. prep-session.sh
     # gives it /dev/dxg and WSL's libraries at boot.
-    source = fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES])
+    source = None if tarballs else fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES])
     for branch in FLATPAK_BRANCHES:
-        stage = build_flatpak_extension(source, branch, options.jobs, options.quick_build)
+        if source:
+            stage = build_flatpak_extension(source, branch, options.jobs, options.quick_build)
+        else:
+            assert tarballs
+            stage = BUILD / f"flatpak-{branch}" / "stage"
+            shutil.rmtree(stage, ignore_errors=True)
+            stage.mkdir(parents=True)
+            with tarfile.open(tarballs / f"flatpak-gl-{branch}.tar.xz") as tar:
+                tar.extractall(stage, filter="data")
         # Never rm -rf the extension itself: wsl/ may hold binds of WSL's files.
         extension = f"/var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/x86_64/{branch}"
         sudo("mkdir", "-p", f"{extension}/wsl/lib", f"{extension}/wsl/drivers")

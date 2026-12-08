@@ -119,6 +119,8 @@ command line instead:
 - `--flatpak-only BRANCH` only builds the Flatpak GL extension for one runtime
   branch, such as `25.08`, into a tarball and installs nothing. It is for CI
   and needs `flatpak` installed.
+- `--flatpak-tarballs DIR`, with `--flatpak`, installs the extensions from
+  those tarballs in `DIR` instead of building them. It is for CI.
 
 The script asks for your password for `sudo`. You can run it again at any
 time, for example with another desktop; it rebuilds and reinstalls what
