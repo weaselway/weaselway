@@ -246,7 +246,8 @@ distro's packages, with the patches from [nix/](../nix):
 - KWin (Plasma): the FB_DAMAGE_CLIPS backport for the KWin release. Without it
   KWin reports the whole screen as changed in every frame, and weaselwayd
   reads back all of it (`100% of the screen each` in the statistics line in
-  `journalctl --user -u weaselwayd -f`).
+  `journalctl --user -u weaselwayd -f`). The second KWin patch keeps cursor
+  moves from sending a frame to the viewer on every refresh.
 - aquamarine and Hyprland: the backports that let Hyprland follow the size of
   the viewer's window.
 - FreeRDP, on Arch only: `freerdp-dsp-ffmpeg-pcm-s16.patch`. Arch's FreeRDP

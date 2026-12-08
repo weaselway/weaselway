@@ -287,9 +287,9 @@ BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
     # KWin reports its damage (FB_DAMAGE_CLIPS), so weaselwayd does not read back
     # the whole screen every frame.
     "kwin": [
-        Backport((6, 6), (6, 7), ("kwin-6.6-fb-damage-clips.patch",)),
-        Backport((6, 7), (6, 8), ("kwin-6.7-fb-damage-clips.patch",)),
-        Backport((6, 8), (6, 9), ("kwin-6.8-fb-damage-clips.patch",)),
+        Backport((6, 6), (6, 7), ("kwin-6.6-fb-damage-clips.patch", "kwin-6.6-crtc-only-commit.patch")),
+        Backport((6, 7), (6, 8), ("kwin-6.7-fb-damage-clips.patch", "kwin-6.7-crtc-only-commit.patch")),
+        Backport((6, 8), (6, 9), ("kwin-6.8-fb-damage-clips.patch", "kwin-6.8-crtc-only-commit.patch")),
     ],
     # Hyprland follows the viewer's window size.
     "aquamarine": [
@@ -340,7 +340,7 @@ def backport_patches(package: str, version: str) -> list[Path]:
     """The patches for a version of a package, or an error if there are none.
 
     >>> [p.name for p in backport_patches("kwin", "4:6.6.6-0ubuntu0.1")]
-    ['kwin-6.6-fb-damage-clips.patch']
+    ['kwin-6.6-fb-damage-clips.patch', 'kwin-6.6-crtc-only-commit.patch']
     >>> [p.name for p in backport_patches("mutter", "50.3-0ubuntu1")]
     ['mutter-stage-relayout.patch', 'mutter-kms-fd0.patch']
     >>> [p.name for p in backport_patches("mutter", "51.0-1")][-1]

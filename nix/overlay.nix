@@ -122,20 +122,32 @@ in
   # picked by KWin's version.
   kdePackages = prev.kdePackages.overrideScope (
     kfinal: kprev: {
-      kwin = kprev.kwin.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [
-          (builtins.path {
-            name = "kwin-fb-damage-clips.patch";
-            path =
-              if lib.versionOlder old.version "6.7" then
-                ./kwin-6.6-fb-damage-clips.patch
-              else if lib.versionOlder old.version "6.8" then
-                ./kwin-6.7-fb-damage-clips.patch
-              else
-                ./kwin-6.8-fb-damage-clips.patch;
-          })
-        ];
-      });
+      kwin = kprev.kwin.overrideAttrs (
+        old:
+        let
+          series =
+            if lib.versionOlder old.version "6.7" then
+              "6.6"
+            else if lib.versionOlder old.version "6.8" then
+              "6.7"
+            else
+              "6.8";
+          patch =
+            name:
+            builtins.path {
+              name = "kwin-${name}.patch";
+              path = ./. + "/kwin-${series}-${name}.patch";
+            };
+        in
+        {
+          patches = (old.patches or [ ]) ++ [
+            (patch "fb-damage-clips")
+            # When no layer changed (a cursor move), commit only the CRTC, so
+            # dxgdrm does not send the unchanged primary plane as a frame.
+            (patch "crtc-only-commit")
+          ];
+        }
+      );
     }
   );
 

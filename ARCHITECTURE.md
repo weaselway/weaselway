@@ -229,9 +229,12 @@ problems that show up there but are unrelated to RDP:
   `nix/mutter-kms-fd0.patch` and `nix/mutter-viewport-in-fb.patch`. The last one needs mutter
   50.4 or newer.
 - KWin: it told the kernel that the whole buffer changed, so every frame was read back in full. The
-  patch sets `FB_DAMAGE_CLIPS`. It is on `master` of `weaselway/kde-kwin`, with backports on
-  `weaselway-6.6.6` and `weaselway-6.7.5`. The overlay picks the patch for KWin 6.6, 6.7 or 6.8
-  from `nix/kwin-*-fb-damage-clips.patch`.
+  first patch sets `FB_DAMAGE_CLIPS`. When only the cursor moves, KWin still commits the primary
+  plane again with its current buffer (upstream does this because amdgpu gives no valid page flip
+  timestamp for a commit without a plane), and dxgdrm sends each such commit to the viewer as a
+  frame. The second patch commits only the CRTC in that case. Both are commits on `master` of `weaselway/kde-kwin`, with backports
+  on `weaselway-6.6.6` and `weaselway-6.7.5`. The overlay picks the patches for KWin 6.6, 6.7 or
+  6.8 from `nix/kwin-*-fb-damage-clips.patch` and `nix/kwin-*-crtc-only-commit.patch`.
 - aquamarine and Hyprland: Hyprland kept the size it started with, because aquamarine ignored new
   modes of a connector that stays connected, and Hyprland tested a larger mode with the last frame's
   smaller buffer, which dxgdrm rejects. The fixes are commits on `main` of `weaselway/aquamarine`

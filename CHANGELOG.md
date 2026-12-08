@@ -16,6 +16,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   together with the damaged areas of its last real frame, and dxgdrm took
   that for a new frame. dxgdrm v1.6.1 ignores such commits. In a test, 2 s
   of pointer movement went from about 200 frames to 9.
+- On Plasma, moving the pointer no longer sends a frame to the viewer on
+  every refresh. When only the cursor moved, KWin committed its unchanged
+  screen buffer again (upstream does this for AMD GPUs), and dxgdrm sent
+  each such commit to the viewer. A new KWin patch commits only the display
+  controller (CRTC) in that case. In a test, 4 s of pointer movement went
+  from about 300 frames to none.
 
 ## v1.12.2 - 2026-12-07
 
