@@ -366,7 +366,8 @@ peer_send_pointer(struct peer_context *peer_ctx)
 }
 
 void
-rdp_server_set_pointer_position(struct rdp_server *server, int output, int x, int y)
+rdp_server_set_pointer_position(struct rdp_server *server, int output, int x, int y,
+                                bool frame_follows)
 {
     struct peer_context *peer_ctx = server->peer;
     POINTER_POSITION_UPDATE position;
@@ -375,15 +376,20 @@ rdp_server_set_pointer_position(struct rdp_server *server, int output, int x, in
 
     if (output < 0 || output >= server->n_wanted)
         return;
+    if (output == server->pointer_output && x == server->pointer_local_x &&
+        y == server->pointer_local_y)
+        return;
+    server->pointer_output = output;
+    server->pointer_local_x = x;
+    server->pointer_local_y = y;
     x += server->wanted[output].x;
     y += server->wanted[output].y;
-    if (x == server->pointer_x && y == server->pointer_y)
-        return;
     server->pointer_x = x;
     server->pointer_y = y;
 
     if (!peer_ctx || !peer_ctx->activated || peer_ctx->failed)
         return;
+    peer_send_cursor_position(peer_ctx, frame_follows);
     g_mutex_lock(&peer_ctx->notes_lock);
     send = peer_ctx->server_moves_pointer;
     g_mutex_unlock(&peer_ctx->notes_lock);

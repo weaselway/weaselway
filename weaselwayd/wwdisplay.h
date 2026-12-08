@@ -22,6 +22,9 @@
  *   VBLANK_PERIOD   UINT32 nanoseconds from one vblank of the monitor to the
  *                   next, as the client measured it; 0 when it has no
  *                   measurement it trusts. Sent when that changes.
+ *   CURSOR_CAPS     monitor 0, UINT32 WWDISPLAY_CURSOR_* flags:
+ *                   WWDISPLAY_CURSOR_DRAWN, the client wants to draw the
+ *                   cursor itself, where CURSOR_POSITION puts it
  *
  * The PDUs the server sends:
  *
@@ -38,6 +41,14 @@
  *                   come from the sequence gfxredir's presents use, so the
  *                   client can tell which of the two is newer. There is one
  *                   in flight at a time per monitor.
+ *   CURSOR_CAPS     monitor 0, UINT32 flags: the client's CURSOR_CAPS flags
+ *                   the server takes, sent back in answer to them. Only then
+ *                   does the client draw the cursor.
+ *   CURSOR_POSITION INT32 x, y, UINT32 flags: the pointer, in the monitor's
+ *                   pixels, hotspot included, on every move while the client
+ *                   draws the cursor. The pointer image's hotspot goes there.
+ *                   WWDISPLAY_CURSOR_FRAME_FOLLOWS: the same commit changed
+ *                   the picture, and a frame for the monitor is on its way.
  */
 
 #ifndef WEASELWAY_WWDISPLAY_H
@@ -57,9 +68,13 @@
 #define WWDISPLAY_PDU_VAIL_ACK 7
 #define WWDISPLAY_PDU_VAIL_BUFFER 8
 #define WWDISPLAY_PDU_VBLANK_PERIOD 9
+#define WWDISPLAY_PDU_CURSOR_CAPS 10
+#define WWDISPLAY_PDU_CURSOR_POSITION 11
 #define WWDISPLAY_INHIBIT_SYSTEM 1  /* sleep */
 #define WWDISPLAY_INHIBIT_DISPLAY 2 /* turning the display off */
 #define WWDISPLAY_VAIL_ACTIVE 1
+#define WWDISPLAY_CURSOR_DRAWN 1         /* CURSOR_CAPS */
+#define WWDISPLAY_CURSOR_FRAME_FOLLOWS 1 /* CURSOR_POSITION */
 #define WWDISPLAY_MAX_PDU 64
 
 struct wwdisplay_pdu {
@@ -79,6 +94,8 @@ struct wwdisplay_pdu {
     uint64_t token;
     /* VBLANK_PERIOD */
     uint32_t period_ns;
+    /* CURSOR_CAPS */
+    uint32_t cursor_flags;
 };
 
 /* False for a PDU that is too short, or a known type of the wrong length. An
@@ -88,6 +105,9 @@ bool wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *p
 
 /* The PDUs the server sends, written to @buf: their length. */
 size_t wwdisplay_inhibit(uint8_t buf[WWDISPLAY_MAX_PDU], uint32_t flags);
+size_t wwdisplay_cursor_caps(uint8_t buf[WWDISPLAY_MAX_PDU], uint32_t flags);
+size_t wwdisplay_cursor_position(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, int32_t x,
+                                 int32_t y, uint32_t flags);
 size_t wwdisplay_vail_target(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint32_t generation,
                              uint32_t width, uint32_t height, uint32_t format, uint32_t luid_low,
                              int32_t luid_high);

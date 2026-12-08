@@ -427,7 +427,8 @@ update_cursor(struct output *out, const struct drm_dxgdrm_get_frame *frame)
  * client's mouse pointer, and no plane means no pointer. The client moves the
  * pointer itself, except while relative motion or touch input moves it here:
  * the plane's position is then where it has to go
- * (rdp_server_set_pointer_position).
+ * (rdp_server_set_pointer_position). A client that draws the cursor itself
+ * hears of every move, and draws the image where the plane is.
  *
  * The client has one pointer and the outputs a plane each, which a compositor
  * shows on the output the pointer is on, or on two while it is across their
@@ -492,9 +493,17 @@ fetch_frame(struct output *out, GError **error)
     if (frame.cursor_fd >= 0)
         close(frame.cursor_fd);
     sync_pointer(p, out->index, cursor_changed);
-    if ((frame.flags & DXGDRM_FRAME_CURSOR) && out->index == p->pointer_output)
+    if ((frame.flags & DXGDRM_FRAME_CURSOR) && out->index == p->pointer_output) {
+        /* Damage on the screen means a frame goes out for this commit. */
+        bool frame_follows = (frame.flags & DXGDRM_FRAME_PRIMARY) &&
+                             (frame.flags & DXGDRM_FRAME_OWNED) &&
+                             (!out->have_frame || (frame.primary_seq != out->primary_seq &&
+                                                   (frame.num_damage > 0 ||
+                                                    (frame.flags & DXGDRM_FRAME_DAMAGE_FULL))));
+
         rdp_server_set_pointer_position(p->rdp, out->index, frame.cursor_x + frame.cursor_hot_x,
-                                        frame.cursor_y + frame.cursor_hot_y);
+                                        frame.cursor_y + frame.cursor_hot_y, frame_follows);
+    }
 
     /* A compositor leaves its last frames up when it goes away. Every output
      * hears of it; the first one that does acts for all. */

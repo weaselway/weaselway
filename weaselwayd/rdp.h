@@ -138,12 +138,14 @@ void rdp_server_set_pointer(struct rdp_server *server, const uint8_t *pixels, in
                             int width, int height, int hot_x, int hot_y);
 
 /*
- * Where the pointer is: @x, @y on output @output. Passed on to the client only
+ * Where the pointer is: @x, @y on output @output. Passed on to the client
  * while relative motion or touch input moves the pointer, rather than the
  * client's absolute positions; a client that grabbed the mouse holds its cursor
- * there.
+ * there. A client that draws the cursor itself gets every move, with
+ * @frame_follows set when the same commit changed the output's picture.
  */
-void rdp_server_set_pointer_position(struct rdp_server *server, int output, int x, int y);
+void rdp_server_set_pointer_position(struct rdp_server *server, int output, int x, int y,
+                                     bool frame_follows);
 
 /*
  * Writing a frame, in three steps so that the pixels can arrive later:

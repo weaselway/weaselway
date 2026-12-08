@@ -101,6 +101,7 @@ test_wwdisplay(void)
     const uint8_t unknown[] = { 99, 0, 0, 0, 1, 2, 3 };
     const uint8_t period[] = { 9, 0, 1, 0, 0x15, 0x28, 0x7f, 0 };
     const uint8_t caps[] = { 4, 0, 0, 0, 1, 0, 0, 0 };
+    const uint8_t cursor[] = { 10, 0, 0, 0, 1, 0, 0, 0 };
     const uint8_t ack[] = { 7, 0, 3, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0 };
     const uint8_t buffer[] = { 8, 0, 1, 0, 3, 0, 0, 0, 1, 0, 0, 0, 0xef, 0xbe, 0xad, 0xde,
                                0x78, 0x56, 0x34, 0x12 };
@@ -134,6 +135,10 @@ test_wwdisplay(void)
     assert(pdu.period_ns == 8333333);
     assert(!wwdisplay_parse(period, 7, &pdu));
 
+    assert(wwdisplay_parse(cursor, sizeof(cursor), &pdu));
+    assert(pdu.type == WWDISPLAY_PDU_CURSOR_CAPS && pdu.cursor_flags == WWDISPLAY_CURSOR_DRAWN);
+    assert(!wwdisplay_parse(cursor, 7, &pdu));
+
     assert(!wwdisplay_parse(refresh, 3, &pdu));
     assert(!wwdisplay_parse(refresh, 7, &pdu));
     assert(!wwdisplay_parse(timing, 8, &pdu));
@@ -148,6 +153,9 @@ test_wwdisplay_write(void)
     const uint8_t present[] = { 6, 0, 2, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 0x01, 0x07, 0, 0,
                                 0, 0, 0, 0, 64, 0, 0, 0, 0, 1, 0, 0, 0x80, 0, 0, 0,
                                 0x40, 0, 0, 0 };
+    const uint8_t cursor_caps[] = { 10, 0, 0, 0, 1, 0, 0, 0 };
+    const uint8_t position[] = { 11, 0, 1, 0, 0x2c, 1, 0, 0, 0xfe, 0xff, 0xff, 0xff,
+                                 1, 0, 0, 0 };
     uint8_t buf[WWDISPLAY_MAX_PDU];
 
     assert(wwdisplay_inhibit(buf, 3) == sizeof(inhibit));
@@ -158,6 +166,11 @@ test_wwdisplay_write(void)
     assert(wwdisplay_vail_present(buf, 2, 0x10000002aull, 7 << 8 | 1, 64, 256, 128, 64) ==
            sizeof(present));
     assert(!memcmp(buf, present, sizeof(present)));
+    assert(wwdisplay_cursor_caps(buf, WWDISPLAY_CURSOR_DRAWN) == sizeof(cursor_caps));
+    assert(!memcmp(buf, cursor_caps, sizeof(cursor_caps)));
+    assert(wwdisplay_cursor_position(buf, 1, 300, -2, WWDISPLAY_CURSOR_FRAME_FOLLOWS) ==
+           sizeof(position));
+    assert(!memcmp(buf, position, sizeof(position)));
 }
 
 int

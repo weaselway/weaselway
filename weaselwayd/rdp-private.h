@@ -153,6 +153,8 @@ struct peer_context {
     HANDLE wwdisplay;
     /* The WWDISPLAY_INHIBIT_* flags the client holds. */
     uint32_t inhibit_sent;
+    /* The client draws the cursor where CURSOR_POSITION puts it. */
+    bool client_draws_cursor;
     /* VAIL: the client's session number while it takes VAIL frames, 0
      * otherwise; it failed once, and gets gfxredir from then on; per output
      * the present it has not acked, 0 for none, the generation of textures
@@ -255,8 +257,10 @@ struct rdp_server {
     uint8_t *pointer;
     int pointer_width, pointer_height;
     int pointer_hot_x, pointer_hot_y;
-    /* Where it is on the client's desktop, as last reported. */
+    /* Where it is on the client's desktop, as last reported, and on which
+     * output (-1 before the first report) at which pixel of it. */
     int pointer_x, pointer_y;
+    int pointer_output, pointer_local_x, pointer_local_y;
 
     /* The monitors the client asked for, normalized, and until when the
      * screens may take to get there. */
@@ -292,5 +296,9 @@ void setup_input(rdpInput *input);
 void setup_rdpei(struct peer_context *peer_ctx);
 gint64 touch_deadline(struct peer_context *peer_ctx);
 void peer_send_pointer(struct peer_context *peer_ctx);
+
+/* rdp.c: CURSOR_POSITION with the last reported position, to a client that
+ * draws the cursor. */
+void peer_send_cursor_position(struct peer_context *peer_ctx, bool frame_follows);
 
 #endif

@@ -332,6 +332,24 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
                 out->full_requested = true;
             continue;
         }
+        if (pdu.type == WWDISPLAY_PDU_CURSOR_CAPS) {
+            uint8_t reply[WWDISPLAY_MAX_PDU];
+            uint32_t taken = pdu.cursor_flags & WWDISPLAY_CURSOR_DRAWN;
+            size_t reply_length = wwdisplay_cursor_caps(reply, taken);
+
+            if (!WTSVirtualChannelWrite(peer_ctx->wwdisplay, (PCHAR)reply, (ULONG)reply_length,
+                                        NULL)) {
+                g_warning("Weaselway::Display: cannot answer the cursor caps");
+                continue;
+            }
+            flush_channels(peer_ctx);
+            if (taken && !peer_ctx->client_draws_cursor)
+                g_message("the client draws the cursor");
+            peer_ctx->client_draws_cursor = taken;
+            /* It has nowhere to draw the cursor until the next move. */
+            peer_send_cursor_position(peer_ctx, false);
+            continue;
+        }
         /* Unknown types are for a newer client. */
         if (pdu.type != WWDISPLAY_PDU_REFRESH_RATE)
             continue;
@@ -1074,6 +1092,7 @@ rdp_server_new(const struct rdp_config *config, GError **error)
     server->config = *config;
     server->owned_listen_fd = -1;
     server->deadline = -1;
+    server->pointer_output = -1;
     server->watches = g_array_new(FALSE, FALSE, sizeof(struct watch));
     server->context = g_main_context_ref_thread_default();
 
@@ -1252,6 +1271,22 @@ wwdisplay_write(struct peer_context *peer_ctx, const uint8_t *pdu, size_t length
         return false;
     flush_channels(peer_ctx);
     return true;
+}
+
+void
+peer_send_cursor_position(struct peer_context *peer_ctx, bool frame_follows)
+{
+    struct rdp_server *server = peer_ctx->server;
+    uint8_t pdu[WWDISPLAY_MAX_PDU];
+    size_t length;
+
+    if (!peer_ctx->client_draws_cursor || server->pointer_output < 0)
+        return;
+    length = wwdisplay_cursor_position(pdu, (unsigned)server->pointer_output,
+                                       server->pointer_local_x, server->pointer_local_y,
+                                       frame_follows ? WWDISPLAY_CURSOR_FRAME_FOLLOWS : 0);
+    if (!wwdisplay_write(peer_ctx, pdu, length))
+        g_warning("Weaselway::Display: cannot send the cursor position");
 }
 
 uint64_t

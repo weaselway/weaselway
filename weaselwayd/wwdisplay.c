@@ -66,6 +66,11 @@ wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *pdu)
             return false;
         pdu->vail_flags = le32(data + 4);
         return true;
+    case WWDISPLAY_PDU_CURSOR_CAPS:
+        if (length != 8)
+            return false;
+        pdu->cursor_flags = le32(data + 4);
+        return true;
     case WWDISPLAY_PDU_VAIL_ACK:
         if (length != 16)
             return false;
@@ -90,6 +95,25 @@ wwdisplay_inhibit(uint8_t buf[WWDISPLAY_MAX_PDU], uint32_t flags)
     put_header(buf, WWDISPLAY_PDU_INHIBIT, 0);
     put_le32(buf + 4, flags);
     return 8;
+}
+
+size_t
+wwdisplay_cursor_caps(uint8_t buf[WWDISPLAY_MAX_PDU], uint32_t flags)
+{
+    put_header(buf, WWDISPLAY_PDU_CURSOR_CAPS, 0);
+    put_le32(buf + 4, flags);
+    return 8;
+}
+
+size_t
+wwdisplay_cursor_position(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, int32_t x, int32_t y,
+                          uint32_t flags)
+{
+    put_header(buf, WWDISPLAY_PDU_CURSOR_POSITION, monitor);
+    put_le32(buf + 4, (uint32_t)x);
+    put_le32(buf + 8, (uint32_t)y);
+    put_le32(buf + 12, flags);
+    return 16;
 }
 
 size_t
