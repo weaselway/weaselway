@@ -3,6 +3,15 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- The viewer option `/sdl-draw-cursor` draws the desktop's cursor in the
+  viewer, where the compositor puts it, instead of handing it to Windows.
+  On niri this fixes cursors such as the resize arrows showing a few pixels
+  right of and below the pointer (#14). The cursor trails the mouse
+  slightly. It needs weaselwayd from this release and a viewer with the
+  option.
+
 ## v1.12.2 - 2026-12-07
 
 - `distro/install.py` supports Fedora 45, with GNOME or Plasma.

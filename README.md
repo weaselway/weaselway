@@ -483,6 +483,7 @@ ones you are most likely to need:
 | `/sdl-windows:<count>` | The desktop as up to four monitors, one window each |
 | `/mouse:relative` | Capture the mouse, for games and 3D views |
 | `/sdl-touchpad-raw` | Send every touchpad finger to the desktop (experimental) |
+| `/sdl-draw-cursor` | Draw the desktop's cursor in the viewer, for niri (experimental) |
 | `/sdl-show-stats[:<scale>]` | Overlay with frame rate and timings |
 | `/sdl-allow-screensaver:off` | Keep the monitor on while the viewer runs |
 | `/hotkey-mod:<keys>` | Keys to hold for the hotkeys, like `lctrl+lalt` |
@@ -698,6 +699,10 @@ viewer's hotkeys.
   from the desktop.
 - Compositors other than GNOME, Plasma and Hyprland have seen little testing. If one
   does not start on the virtual display, please open an issue.
+- On niri, cursors whose pointing pixel is not the top-left corner, such as
+  the resize arrows, show a few pixels off. Start the viewer with
+  `ww-start-viewer /sdl-draw-cursor` to fix that. The cursor then trails
+  the mouse slightly.
 - Sharing GPU textures with the VM has been tested on one laptop only: with
   GNOME on its Intel GPU and on its NVIDIA GPU, and with Plasma.
 

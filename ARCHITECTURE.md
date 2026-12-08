@@ -143,6 +143,13 @@ With `/sdl-touchpad-raw` the viewer sends every touchpad contact, not only gestu
 more fingers, and libinput moves the pointer with them. weaselwayd reports the position the same
 way while fingers move it.
 
+Normally the viewer makes the cursor plane's image the Windows cursor, which Windows draws at the
+mouse with the plane's hotspot (the pixel of the image that points). niri never sets the hotspot,
+so dxgdrm reports 0,0 and Windows draws such a cursor shifted right and down by its real hotspot.
+With `/sdl-draw-cursor` the viewer draws the image itself instead, on its swap chain, where the
+plane is ([0041](docs/adr/0041-viewer-draws-the-cursor.md)). weaselwayd sends the position on the
+`wwdisplay` channel on every move of the plane.
+
 ### Clipboard
 
 The clipboard needs the compositor's cooperation, and no protocol for it exists that every
@@ -892,6 +899,10 @@ when working on the code.
   mpv asks for less and did not. The PipeWire drop-in caps the quantum at 512 frames, which stopped
   the popping with Cider. Drift between the WSL clock and the Windows audio device is unmeasured.
 - The microphone opens, but samples from a real microphone have not been verified.
+- On niri the cursor shows shifted right and down by its hotspot (issue #14): smithay, niri's
+  compositor library, never sets the cursor plane's `HOTSPOT_X`/`HOTSPOT_Y`. The viewer option
+  `/sdl-draw-cursor` draws the cursor where the plane is instead, which costs latency in absolute
+  mouse mode ([0041](docs/adr/0041-viewer-draws-the-cursor.md)).
 - The section objects of the shared memory live in the namespace of the Windows logon session that
   started the VM (`\Sessions\<n>\BaseNamedObjects\WSL\<VM ID>\wslg`), and a client in another
   session cannot open them, not even by that full path. `ww-start-viewer` checks for the directory
