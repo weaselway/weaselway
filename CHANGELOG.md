@@ -27,6 +27,11 @@ release they led to. Weekly nixpkgs updates are not listed.
   unchanged cursor buffer, so dxgdrm took each move for a new cursor
   image. In a test, 4 s of pointer movement went from 469 cursor image
   updates to none.
+- On Hyprland 0.53, 0.55 and 0.57, moving the pointer no longer sends the
+  whole screen to the viewer on every refresh. Hyprland committed a new,
+  unchanged buffer for each cursor move; a new patch commits the buffer on
+  screen again instead. In a test with 0.55, 4 s of pointer movement went
+  from about 440 frames to 19, the ones where something on screen changed.
 
 ## v1.12.2 - 2026-12-07
 

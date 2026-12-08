@@ -178,7 +178,7 @@ The NixOS image takes everything from the flake.
 | weaselwayd | [weaselwayd/](weaselwayd) in this repo | user distro, as a unit of the user manager |
 | mutter | nixpkgs, plus three patches (`nix/mutter-*.patch`) | user distro (gnome-shell links it) |
 | KWin (optional) | nixpkgs, plus a damage patch picked by version | user distro |
-| aquamarine, Hyprland (optional) | nixpkgs, plus one patch each, picked by version | user distro |
+| aquamarine, Hyprland (optional) | nixpkgs, plus their patches, picked by version | user distro |
 | Windows viewer `sdl-freerdp.exe` | `weaselway/freerdp` flake, `packages.sdl-freerdp` | Windows, started from the store through interop |
 
 [distro/install.py](distro/install.py) sets up the same session on Ubuntu, Fedora, Arch Linux and
@@ -231,10 +231,11 @@ problems that show up there but are unrelated to RDP:
 - KWin: it told the kernel that the whole buffer changed, so every frame was read back in full. The
   first patch sets `FB_DAMAGE_CLIPS`, and leaves the clips out when a plane keeps its buffer, so
   dxgdrm does not take a cursor move for a new cursor image. When only the cursor moves, KWin
-  still commits the primary plane again with its current buffer (upstream does this because amdgpu gives no valid page flip
-  timestamp for a commit without a plane), and dxgdrm sends each such commit to the viewer as a
-  frame. The second patch commits only the CRTC in that case. Both are commits on `master` of `weaselway/kde-kwin`, with backports
-  on `weaselway-6.6.6` and `weaselway-6.7.5`. The overlay picks the patches for KWin 6.6, 6.7 or
+  still commits the primary plane again with its current buffer (upstream does this because amdgpu
+  gives no valid page flip timestamp for a commit without a plane), and dxgdrm sends each such
+  commit to the viewer as a frame. The second patch commits only the CRTC in that case. Both are
+  commits on `master` of `weaselway/kde-kwin`, with backports on `weaselway-6.6.6` and
+  `weaselway-6.7.5`. The overlay picks the patches for KWin 6.6, 6.7 or
   6.8 from `nix/kwin-*-fb-damage-clips.patch` and `nix/kwin-*-crtc-only-commit.patch`.
 - aquamarine and Hyprland: Hyprland kept the size it started with, because aquamarine ignored new
   modes of a connector that stays connected, and Hyprland tested a larger mode with the last frame's
@@ -243,6 +244,14 @@ problems that show up there but are unrelated to RDP:
   overlay picks the aquamarine patch for 0.10, or for 0.11 and later, and the Hyprland patch for
   0.55, 0.56, or 0.57 and later. No image includes Hyprland. The patches apply
   when a configuration enables it.
+- Hyprland, cursor moves: when only the hardware cursor moved, Hyprland drew nothing into its next
+  buffer and committed that buffer without damage clips. The kernel reads a new buffer without
+  clips as a full-screen update, so dxgdrm sent a full frame to the viewer for each cursor move. A
+  second Hyprland patch commits the buffer on screen again in that case; dxgdrm takes the same
+  buffer without clips for no change. The fix is a commit on `main` of `weaselway/Hyprland` and on
+  its `weaselway-0.53`, `weaselway-0.55` and `weaselway-0.57` branches; the overlay and the
+  installer have patches for these three versions. Other Hyprland versions run without it.
+  aquamarine needs no change for it.
 
 [distro/install.py](distro/install.py) applies the same patch files, picked by version through
 `BACKPORTS` (see [Other distros](#other-distros)).
@@ -922,6 +931,9 @@ when working on the code.
 - dxgdrm's udev rule is not always applied in time. On one boot the render node had mode `0666`, as
   the rule intends. On another it was `root:render`. The group memberships cover both cases.
 - Compositors other than mutter, KWin and Hyprland have seen little testing on the virtual display.
+- sway and other wlroots compositors send a full frame to the viewer for each cursor move, for the
+  reason Hyprland did (see [Compositor patches](#compositor-patches)). The fix would go into
+  wlroots' scene graph; weaselway does not patch wlroots.
 - The shared GPU textures have been tested on one laptop only: with GNOME rendering on its Intel
   HD 630 and on its GeForce 940MX, which takes the copy across adapters, and with Plasma (KWin
   6.8.3). Hyprland is untested with them. They rely on undocumented dxgkrnl calls and messages

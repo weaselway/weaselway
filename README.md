@@ -699,6 +699,8 @@ viewer's hotkeys.
   from the desktop.
 - Compositors other than GNOME, Plasma and Hyprland have seen little testing. If one
   does not start on the virtual display, please open an issue.
+- sway and other compositors built on wlroots send the whole screen to the
+  viewer each time the mouse moves, which costs CPU time while you move it.
 - On niri, cursors whose pointing pixel is not the top-left corner, such as
   the resize arrows, show a few pixels off. Start the viewer with
   `ww-start-viewer /sdl-draw-cursor` to fix that. The cursor then trails

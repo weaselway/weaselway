@@ -291,15 +291,30 @@ BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
         Backport((6, 7), (6, 8), ("kwin-6.7-fb-damage-clips.patch", "kwin-6.7-crtc-only-commit.patch")),
         Backport((6, 8), (6, 9), ("kwin-6.8-fb-damage-clips.patch", "kwin-6.8-crtc-only-commit.patch")),
     ],
-    # Hyprland follows the viewer's window size.
+    # Hyprland follows the viewer's window size, and a cursor move does not send a
+    # full frame (front-buffer-recommit, for 0.53, 0.55 and 0.57 only).
     "aquamarine": [
         Backport((0, 10), (0, 11), ("aquamarine-0.10-mode-changes.patch",)),
         Backport((0, 11), (0, 17), ("aquamarine-0.11-mode-changes.patch",)),
     ],
     "hyprland": [
-        Backport((0, 53), (0, 56), ("hyprland-0.55-modeset-buffer-size.patch",)),
+        Backport(
+            (0, 53),
+            (0, 54),
+            ("hyprland-0.55-modeset-buffer-size.patch", "hyprland-0.53-front-buffer-recommit.patch"),
+        ),
+        Backport((0, 54), (0, 55), ("hyprland-0.55-modeset-buffer-size.patch",)),
+        Backport(
+            (0, 55),
+            (0, 56),
+            ("hyprland-0.55-modeset-buffer-size.patch", "hyprland-0.55-front-buffer-recommit.patch"),
+        ),
         Backport((0, 56), (0, 57), ("hyprland-0.56-modeset-buffer-size.patch",)),
-        Backport((0, 57), (0, 58), ("hyprland-0.57-modeset-buffer-size.patch",)),
+        Backport(
+            (0, 57),
+            (0, 58),
+            ("hyprland-0.57-modeset-buffer-size.patch", "hyprland-0.57-front-buffer-recommit.patch"),
+        ),
     ],
     # FreeRDP's FFmpeg backend treats 16-bit PCM as unsigned, which garbles audio
     # both ways. Only where FreeRDP links FFmpeg, see Distro.freerdp_uses_ffmpeg.
@@ -347,6 +362,8 @@ def backport_patches(package: str, version: str) -> list[Path]:
     'mutter-viewport-in-fb.patch'
     >>> [p.name for p in backport_patches("aquamarine", "0.16.0")]
     ['aquamarine-0.11-mode-changes.patch']
+    >>> [len(backport_patches("hyprland", v)) for v in ("0.53.3+ds-4", "0.54.3", "0.57.2-1")]
+    [2, 1, 2]
     >>> [len(backport_patches("freerdp", v)) for v in ("2:3.33.0-1", "2:3.33.1-2", "2:3.35.0-1")]
     [1, 2, 1]
     >>> backport_patches("kwin", "6.9.0")  # doctest: +IGNORE_EXCEPTION_DETAIL

@@ -170,20 +170,35 @@ in
   # Hyprland tests a larger mode with the last frame's smaller buffer, which
   # dxgdrm rejects, so it could not grow. Backport of main of
   # github.com/weaselway/Hyprland, picked by Hyprland's version.
-  hyprland = prev.hyprland.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [
-      (builtins.path {
-        name = "hyprland-modeset-buffer-size.patch";
-        path =
-          if lib.versionOlder old.version "0.56" then
-            ./hyprland-0.55-modeset-buffer-size.patch
-          else if lib.versionOlder old.version "0.57" then
-            ./hyprland-0.56-modeset-buffer-size.patch
-          else
-            ./hyprland-0.57-modeset-buffer-size.patch;
-      })
-    ];
-  });
+  # The second patch commits the buffer on screen again when nothing was
+  # damaged, so a cursor move does not send a full frame to the viewer. It
+  # exists for 0.53, 0.55 and 0.57, from the fork's weaselway-0.5x branches.
+  hyprland = prev.hyprland.overrideAttrs (
+    old:
+    let
+      minor = lib.versions.majorMinor old.version;
+    in
+    {
+      patches =
+        (old.patches or [ ])
+        ++ [
+          (builtins.path {
+            name = "hyprland-modeset-buffer-size.patch";
+            path =
+              if lib.versionOlder old.version "0.56" then
+                ./hyprland-0.55-modeset-buffer-size.patch
+              else if lib.versionOlder old.version "0.57" then
+                ./hyprland-0.56-modeset-buffer-size.patch
+              else
+                ./hyprland-0.57-modeset-buffer-size.patch;
+          })
+        ]
+        ++ lib.optional (builtins.elem minor [ "0.53" "0.55" "0.57" ]) (builtins.path {
+          name = "hyprland-front-buffer-recommit.patch";
+          path = ./. + "/hyprland-${minor}-front-buffer-recommit.patch";
+        });
+    }
+  );
 
   # The userspace half of dxgdrm's virtual display.
   weaselwayd = final.stdenv.mkDerivation {
