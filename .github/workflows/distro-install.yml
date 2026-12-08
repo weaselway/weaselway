@@ -47,9 +47,13 @@ jobs:
           python3 -m doctest distro/install.py
 
   # The Flatpak GL extension builds in the Flatpak SDK, not against the
-  # distro, so one Linux runner per runtime branch builds it for all.
+  # distro, so one Linux runner per runtime branch builds it for all and
+  # pushes it to the GitHub container registry, tagged with the commit.
   flatpak:
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -64,17 +68,25 @@ jobs:
         env:
           XDG_CACHE_HOME: ${{ runner.temp }}
         run: distro/install.py --flatpak-only ${{ matrix.branch }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: flatpak-gl-${{ matrix.branch }}
-          path: ${{ runner.temp }}/weaselway-build/flatpak-gl-${{ matrix.branch }}.tar.xz
-          # Already xz-compressed.
-          compression-level: 0
+      - uses: oras-project/setup-oras@v2
+      - name: Push the extension
+        working-directory: ${{ runner.temp }}/weaselway-build
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin <<< "${TOKEN}"
+          oras push "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${{ matrix.branch }}-${GITHUB_SHA}" \
+            --annotation "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            "flatpak-gl-${{ matrix.branch }}.tar.xz"
 
   install:
     # Windows Server 2025 runners have nested virtualization, so WSL2 works.
     runs-on: windows-2025
     timeout-minutes: 180
+    # The jobs with --flatpak install the extensions the flatpak job built.
+    # The others also run when that job failed.
+    needs: flatpak
+    if: ${{ !cancelled() }}
     # actions: write to delete the job's older compiler caches.
     permissions:
       contents: read
@@ -99,6 +111,7 @@ jobs:
       CCACHE_TAR: ${{ github.workspace }}\ccache.tar
       CCACHE_PREFIX: ccache-${{ matrix.distro }}-${{ matrix.desktop }}-
       CCACHE_KEY: ccache-${{ matrix.distro }}-${{ matrix.desktop }}-${{ github.run_id }}-${{ github.run_attempt }}
+      FLATPAK_DIR: ${{ github.workspace }}\flatpak-gl
     steps:
       # dxgdrm has modules only for recent WSL kernels, and the runner image's
       # WSL can be older. The downloads sometimes fail on the runner (HTTP 403,
@@ -142,6 +155,16 @@ jobs:
           key: ${{ env.CCACHE_KEY }}
           restore-keys: ${{ env.CCACHE_PREFIX }}
 
+      # Without a login, as install.py will download it for users.
+      - uses: oras-project/setup-oras@v2
+        if: matrix.flatpak == '--flatpak'
+      - name: Pull the Flatpak GL extensions
+        if: matrix.flatpak == '--flatpak'
+        run: |
+          for BRANCH in 25.08 26.08; do
+            oras pull -o "${FLATPAK_DIR}" "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${BRANCH}-${GITHUB_SHA}"
+          done
+
       # Cloned inside the distro: a Windows checkout would have CRLF scripts.
       # The distro's ccache wrappers go ahead of the compilers in PATH.
       # ccache marks the entries it reads, so evicting what is older than
@@ -151,7 +174,7 @@ jobs:
       # (Hyprland).
       - name: Run install.py
         env:
-          WSLENV: CCACHE_TAR/p
+          WSLENV: CCACHE_TAR/p:FLATPAK_DIR/p
         run: |
           wsl -d "${DISTRO}" --cd '~' -- bash -euxs <<EOF
           git clone --quiet "https://github.com/${GITHUB_REPOSITORY}.git" weaselway
@@ -163,7 +186,8 @@ jobs:
           ccache -z
           for WRAPPERS in /usr/lib/ccache/bin /usr/lib64/ccache /usr/lib/ccache; do [ -d "\${WRAPPERS}" ] && break; done
           START=\$(date +%s)
-          PATH="\${WRAPPERS}:\${PATH}" ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.flatpak }} --no-bluetooth --quick-build
+          PATH="\${WRAPPERS}:\${PATH}" ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.flatpak }} --no-bluetooth --quick-build \\
+            ${{ matrix.flatpak == '--flatpak' && '--flatpak-tarballs "\${FLATPAK_DIR}"' || '' }}
           ccache -s
           ccache --evict-older-than "\$(( \$(date +%s) - START ))s"
           ccache -s | grep 'Cache size'

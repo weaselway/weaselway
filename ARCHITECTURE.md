@@ -732,7 +732,9 @@ yet, but it exists.
   mostly from cached objects. After the build, the job evicts what the run did not use and deletes
   its older cache entries, so each job keeps one entry of 60 MB to 0.9 GB. A separate Linux job
   per Flatpak runtime branch runs `install.py --flatpak-only <branch>`, which builds only the
-  Flatpak GL extension, and uploads it as an artifact.
+  Flatpak GL extension. It pushes the tarball to `ghcr.io/weaselway/flatpak-gl`, tagged
+  `<branch>-<commit>`. The jobs with `--flatpak` pull both tarballs without a login and pass them
+  to `install.py --flatpak-tarballs`, so they do not build the extension themselves.
 - The release workflow builds the two images in separate jobs and creates the release in a third,
   so a release is never published with only one of them.
 - The images of v1.11.1 are 1.27 GiB (GNOME) and 1.69 GiB (Plasma). GitHub limits release assets to
