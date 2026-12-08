@@ -25,6 +25,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.error
 import urllib.request
@@ -200,6 +201,12 @@ def make_parser() -> argparse.ArgumentParser:
         "--quick-build",
         action="store_true",
         help="compile without optimization, for CI: faster to build, slower to run",
+    )
+    parser.add_argument(
+        "--flatpak-only",
+        choices=FLATPAK_BRANCHES,
+        metavar="BRANCH",
+        help="only build the Flatpak GL extension for a runtime branch into a tarball, for CI; needs flatpak",
     )
     return parser
 
@@ -1089,11 +1096,11 @@ def detect_distro() -> Distro:
 # --- shared steps ---------------------------------------------------------------
 
 
-def mesa_flags(prefix: str, options: Options) -> list[str]:
+def mesa_flags(prefix: str, quick_build: bool) -> list[str]:
     flags = [
         f"--prefix={prefix}",
         "--libdir=lib",
-        "--buildtype=plain" if options.quick_build else "--buildtype=release",
+        "--buildtype=plain" if quick_build else "--buildtype=release",
         "-Db_ndebug=true",
         "-Dglvnd=enabled",
         "-Dplatforms=x11,wayland",
@@ -1161,63 +1168,19 @@ make -s -j"${JOBS}" LT_VERSION=2:0:0
 """
 
 
-def build_flatpak_extension(source: Path, options: Options) -> None:
+FLATPAK_GL_PREFIX: Final = "/usr/lib/x86_64-linux-gnu/GL/host"
+
+
+def install_flatpak_extensions(options: Options) -> None:
     step(f"Building the Flatpak GL extension for {', '.join(FLATPAK_BRANCHES)}")
     # Flatpak apps bring their own Mesa, without d3d12. This builds ours in the
     # SDK of each runtime branch, against its libraries, and installs it as an
     # unmaintained extension, which Flatpak prefers over the runtime's
     # GL.default. Apps see the one for their runtime's branch. prep-session.sh
     # gives it /dev/dxg and WSL's libraries at boot.
-    sudo("flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
+    source = fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES])
     for branch in FLATPAK_BRANCHES:
-        sudo("flatpak", "install", "-y", "--noninteractive", "--or-update", "flathub", f"org.freedesktop.Sdk//{branch}")
-
-    libedit = BUILD / "libedit.tar.gz"
-    if not libedit.exists() or sha256(libedit) != LIBEDIT_SHA256:
-        download(LIBEDIT_URL, libedit, f"{LIBEDIT_URL} is gone")
-        if sha256(libedit) != LIBEDIT_SHA256:
-            die(f"{LIBEDIT_URL} does not have the expected sha256 {LIBEDIT_SHA256}")
-
-    # Only the drivers for WSL, and without LLVM,
-    # which the SDK only has as an extension: softpipe instead of llvmpipe.
-    gl_prefix = "/usr/lib/x86_64-linux-gnu/GL/host"
-    flags = mesa_flags(gl_prefix, options) + [
-        "-Dgallium-drivers=d3d12,softpipe",
-        "-Dvulkan-drivers=microsoft-experimental",
-        "-Dllvm=disabled",
-    ]
-    for branch in FLATPAK_BRANCHES:
-        out = BUILD / f"flatpak-{branch}"
-        for directory in ("libedit", "dest", "stage"):
-            shutil.rmtree(out / directory, ignore_errors=True)
-        (out / "libedit").mkdir(parents=True)
-        run("tar", "-xzf", libedit, "-C", out / "libedit", "--strip-components=1")
-        # The SDK has libtinfo but no libncurses.so to link it by.
-        (out / "libncurses.so").unlink(missing_ok=True)
-        (out / "libncurses.so").symlink_to("/usr/lib/x86_64-linux-gnu/libtinfo.so.6")
-
-        # The SDK lacks PyYAML, hence the network.
-        run(
-            "flatpak", "run", "--share=network", f"--filesystem={BUILD}", "--command=sh",
-            f"org.freedesktop.Sdk//{branch}", "-euc", FLATPAK_BUILD_SCRIPT,
-            "sh", source, out, gl_prefix, str(options.jobs), *flags,
-        )  # fmt: skip
-
-        # The layout of a GL extension: the vendor and ICD files at the top,
-        # where Flatpak merges them with the other extensions'. wsl/ gets its
-        # binds at boot.
-        stage = out / "stage"
-        stage.mkdir()
-        dest = out / "dest" / gl_prefix.lstrip("/")
-        (dest / "lib").rename(stage / "lib")
-        (dest / "share").rename(stage / "share")
-        (stage / "share" / "glvnd").rename(stage / "glvnd")
-        (stage / "share" / "vulkan").rename(stage / "vulkan")
-        shutil.rmtree(stage / "lib" / "pkgconfig", ignore_errors=True)
-        for archive in (stage / "lib").glob("*.a"):
-            archive.unlink()
-        shutil.copy(out / "libedit" / "src" / ".libs" / "libedit.so.2.0.0", stage / "lib" / "libedit.so.2")
-
+        stage = build_flatpak_extension(source, branch, options.jobs, options.quick_build)
         # Never rm -rf the extension itself: wsl/ may hold binds of WSL's files.
         extension = f"/var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/x86_64/{branch}"
         sudo("mkdir", "-p", f"{extension}/wsl/lib", f"{extension}/wsl/drivers")
@@ -1229,6 +1192,70 @@ def build_flatpak_extension(source: Path, options: Options) -> None:
     # unmaintained extensions (flatpak#5948).
     for cache in (Path.home() / ".var" / "app").glob("*/.ld.so"):
         shutil.rmtree(cache, ignore_errors=True)
+
+
+def build_flatpak_tarball(branch: str, jobs: int, quick_build: bool) -> None:
+    """Builds the GL extension for one branch into a tarball, for CI."""
+    step(f"Building the Flatpak GL extension for {branch}")
+    if not shutil.which("flatpak"):
+        die("flatpak is not installed")
+    BUILD.mkdir(parents=True, exist_ok=True)
+    stage = build_flatpak_extension(fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES]), branch, jobs, quick_build)
+    tarball = BUILD / f"flatpak-gl-{branch}.tar.xz"
+    with tarfile.open(tarball, "w:xz") as tar:
+        tar.add(stage, arcname=".")
+    print(tarball)
+
+
+def build_flatpak_extension(source: Path, branch: str, jobs: int, quick_build: bool) -> Path:
+    """Builds Mesa in the SDK of a runtime branch; returns the extension's files."""
+    sudo("flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
+    sudo("flatpak", "install", "-y", "--noninteractive", "--or-update", "flathub", f"org.freedesktop.Sdk//{branch}")
+
+    libedit = BUILD / "libedit.tar.gz"
+    if not libedit.exists() or sha256(libedit) != LIBEDIT_SHA256:
+        download(LIBEDIT_URL, libedit, f"{LIBEDIT_URL} is gone")
+        if sha256(libedit) != LIBEDIT_SHA256:
+            die(f"{LIBEDIT_URL} does not have the expected sha256 {LIBEDIT_SHA256}")
+
+    # Only the drivers for WSL, and without LLVM,
+    # which the SDK only has as an extension: softpipe instead of llvmpipe.
+    flags = mesa_flags(FLATPAK_GL_PREFIX, quick_build) + [
+        "-Dgallium-drivers=d3d12,softpipe",
+        "-Dvulkan-drivers=microsoft-experimental",
+        "-Dllvm=disabled",
+    ]
+    out = BUILD / f"flatpak-{branch}"
+    for directory in ("libedit", "dest", "stage"):
+        shutil.rmtree(out / directory, ignore_errors=True)
+    (out / "libedit").mkdir(parents=True)
+    run("tar", "-xzf", libedit, "-C", out / "libedit", "--strip-components=1")
+    # The SDK has libtinfo but no libncurses.so to link it by.
+    (out / "libncurses.so").unlink(missing_ok=True)
+    (out / "libncurses.so").symlink_to("/usr/lib/x86_64-linux-gnu/libtinfo.so.6")
+
+    # The SDK lacks PyYAML, hence the network.
+    run(
+        "flatpak", "run", "--share=network", f"--filesystem={BUILD}", "--command=sh",
+        f"org.freedesktop.Sdk//{branch}", "-euc", FLATPAK_BUILD_SCRIPT,
+        "sh", source, out, FLATPAK_GL_PREFIX, str(jobs), *flags,
+    )  # fmt: skip
+
+    # The layout of a GL extension: the vendor and ICD files at the top,
+    # where Flatpak merges them with the other extensions'. wsl/ gets its
+    # binds at boot.
+    stage = out / "stage"
+    stage.mkdir()
+    dest = out / "dest" / FLATPAK_GL_PREFIX.lstrip("/")
+    (dest / "lib").rename(stage / "lib")
+    (dest / "share").rename(stage / "share")
+    (stage / "share" / "glvnd").rename(stage / "glvnd")
+    (stage / "share" / "vulkan").rename(stage / "vulkan")
+    shutil.rmtree(stage / "lib" / "pkgconfig", ignore_errors=True)
+    for archive in (stage / "lib").glob("*.a"):
+        archive.unlink()
+    shutil.copy(out / "libedit" / "src" / ".libs" / "libedit.so.2.0.0", stage / "lib" / "libedit.so.2")
+    return stage
 
 
 def install_weaselwayd() -> None:
@@ -1519,7 +1546,7 @@ def install(options: Options, distro: Distro) -> None:
 
     link_libedit()
     if options.flatpak:
-        build_flatpak_extension(fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES]), options)
+        install_flatpak_extensions(options)
     install_weaselwayd()
     install_releases()
     install_configuration(options)
@@ -1540,6 +1567,9 @@ def main(argv: Sequence[str]) -> int:
     parser = make_parser()
     args = parser.parse_args(argv)
     try:
+        if args.flatpak_only:
+            build_flatpak_tarball(args.flatpak_only, args.jobs, args.quick_build)
+            return 0
         check_system()
         distro = detect_distro()
         install(complete_options(parser, args), distro)

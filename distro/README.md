@@ -116,6 +116,9 @@ command line instead:
 - `--quick-build` compiles without optimization (on Fedora only without
   link-time optimization). It is for CI: the builds finish sooner, and the
   desktop runs slower.
+- `--flatpak-only BRANCH` only builds the Flatpak GL extension for one runtime
+  branch, such as `25.08`, into a tarball and installs nothing. It is for CI
+  and needs `flatpak` installed.
 
 The script asks for your password for `sudo`. You can run it again at any
 time, for example with another desktop; it rebuilds and reinstalls what
