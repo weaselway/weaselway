@@ -46,6 +46,31 @@ jobs:
           pipx run mypy --strict distro/install.py
           python3 -m doctest distro/install.py
 
+  # The Flatpak GL extension builds in the Flatpak SDK, not against the
+  # distro, so one Linux runner per runtime branch builds it for all.
+  flatpak:
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ['25.08', '26.08']
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flatpak
+        run: |
+          sudo apt-get -q update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q flatpak
+      - name: Build the extension
+        env:
+          XDG_CACHE_HOME: ${{ runner.temp }}
+        run: distro/install.py --flatpak-only ${{ matrix.branch }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-gl-${{ matrix.branch }}
+          path: ${{ runner.temp }}/weaselway-build/flatpak-gl-${{ matrix.branch }}.tar.xz
+          # Already xz-compressed.
+          compression-level: 0
+
   install:
     # Windows Server 2025 runners have nested virtualization, so WSL2 works.
     runs-on: windows-2025
