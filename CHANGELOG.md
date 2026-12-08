@@ -11,6 +11,11 @@ release they led to. Weekly nixpkgs updates are not listed.
   right of and below the pointer (#14). The cursor trails the mouse
   slightly. It needs weaselwayd from this release and a viewer with the
   option.
+- On niri, moving the pointer no longer sends a frame to the viewer on
+  every refresh. niri commits the screen again with each cursor move,
+  together with the damaged areas of its last real frame, and dxgdrm took
+  that for a new frame. dxgdrm v1.6.1 ignores such commits. In a test, 2 s
+  of pointer movement went from about 200 frames to 9.
 
 ## v1.12.2 - 2026-12-07
 
