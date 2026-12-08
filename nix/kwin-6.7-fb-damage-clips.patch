@@ -1,4 +1,4 @@
-From ba626e4a59bc07f3461a4b079f415d3baa8dc454 Mon Sep 17 00:00:00 2001
+From 703d86b0dd473c0f57c933818ce53e17f933c235 Mon Sep 17 00:00:00 2001
 From: Oliver Bestmann <oliver.bestmann@googlemail.com>
 Date: Sun, 4 Oct 2026 12:48:55 +0200
 Subject: [PATCH] backends/drm: report damage to the kernel with
@@ -15,19 +15,24 @@ can't lead to too little damage being reported.
 
 Damage isn't known for direct scanout, test buffers and rotated outputs;
 those keep reporting the whole buffer.
+
+A plane that keeps the buffer it shows and has no new damage, such as
+the cursor plane on a cursor move, gets no clips at all: the same
+framebuffer without clips means no change to dxgdrm, while a clip in a
+new blob would count as a new cursor image.
 ---
- src/backends/drm/drm_commit.cpp    | 42 +++++++++++++++++++++++++++++
- src/backends/drm/drm_commit.h      |  8 ++++++
- src/backends/drm/drm_egl_layer.cpp | 21 +++++++++++++--
- src/backends/drm/drm_layer.cpp     | 43 ++++++++++++++++++++++++++++++
- src/backends/drm/drm_layer.h       | 30 +++++++++++++++++++++
+ src/backends/drm/drm_commit.cpp    | 47 ++++++++++++++++++++++++++++++
+ src/backends/drm/drm_commit.h      |  8 +++++
+ src/backends/drm/drm_egl_layer.cpp | 21 +++++++++++--
+ src/backends/drm/drm_layer.cpp     | 43 +++++++++++++++++++++++++++
+ src/backends/drm/drm_layer.h       | 30 +++++++++++++++++++
  src/backends/drm/drm_pipeline.cpp  |  2 +-
  src/backends/drm/drm_plane.cpp     | 10 +++++++
- src/backends/drm/drm_plane.h       |  8 ++++++
- 8 files changed, 161 insertions(+), 3 deletions(-)
+ src/backends/drm/drm_plane.h       |  8 +++++
+ 8 files changed, 166 insertions(+), 3 deletions(-)
 
 diff --git a/src/backends/drm/drm_commit.cpp b/src/backends/drm/drm_commit.cpp
-index 5554af2c1f..928d31ac0e 100644
+index 5554af2c1f..1856f8d01a 100644
 --- a/src/backends/drm/drm_commit.cpp
 +++ b/src/backends/drm/drm_commit.cpp
 @@ -45,6 +45,8 @@ void DrmCommit::setDefunct()
@@ -39,7 +44,7 @@ index 5554af2c1f..928d31ac0e 100644
  DrmAtomicCommit::DrmAtomicCommit(DrmGpu *gpu)
      : DrmCommit(gpu)
  {
-@@ -91,6 +93,38 @@ void DrmAtomicCommit::addBuffer(DrmPlane *plane, const std::shared_ptr<DrmFrameb
+@@ -91,6 +93,43 @@ void DrmAtomicCommit::addBuffer(DrmPlane *plane, const std::shared_ptr<DrmFrameb
      }
  }
  
@@ -53,6 +58,11 @@ index 5554af2c1f..928d31ac0e 100644
 +        return;
 +    }
 +    const Region clipped = *damage & Rect(QPoint(), buffer->buffer()->size());
++    if (clipped.isEmpty() && buffer == plane->currentBuffer()) {
++        // weaselway: the plane keeps its buffer (a cursor move); the same
++        // framebuffer without clips tells dxgdrm that nothing changed
++        return;
++    }
 +    std::vector<drm_mode_rect> clips;
 +    const auto addClip = [&clips](const Rect &rect) {
 +        clips.push_back(drm_mode_rect{
@@ -78,7 +88,7 @@ index 5554af2c1f..928d31ac0e 100644
  void DrmAtomicCommit::setVrr(DrmCrtc *crtc, bool vrr)
  {
      addProperty(crtc->vrrEnabled, vrr ? 1 : 0);
-@@ -172,6 +206,9 @@ void DrmAtomicCommit::pageFlipped(std::chrono::nanoseconds timestamp)
+@@ -172,6 +211,9 @@ void DrmAtomicCommit::pageFlipped(std::chrono::nanoseconds timestamp)
      for (const auto &[plane, buffer] : m_buffers) {
          plane->setCurrentBuffer(buffer);
      }
@@ -88,7 +98,7 @@ index 5554af2c1f..928d31ac0e 100644
      if (m_defunct) {
          return;
      }
-@@ -235,6 +272,11 @@ void DrmAtomicCommit::merge(DrmAtomicCommit *onTop)
+@@ -235,6 +277,11 @@ void DrmAtomicCommit::merge(DrmAtomicCommit *onTop)
      for (const auto &[prop, blob] : onTop->m_blobs) {
          m_blobs[prop] = blob;
      }
@@ -355,3 +365,6 @@ index 80f5602272..1146113ba6 100644
      std::deque<std::shared_ptr<DrmFramebufferData>> m_lastBuffers;
  
      FormatModifierMap m_supportedFormats;
+-- 
+2.56.1
+

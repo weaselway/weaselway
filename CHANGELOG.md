@@ -22,6 +22,11 @@ release they led to. Weekly nixpkgs updates are not listed.
   each such commit to the viewer. A new KWin patch commits only the display
   controller (CRTC) in that case. In a test, 4 s of pointer movement went
   from about 300 frames to none.
+- On Plasma, moving the pointer no longer sends the cursor image to the
+  viewer again on every move. Our KWin damage patch sent damage for the
+  unchanged cursor buffer, so dxgdrm took each move for a new cursor
+  image. In a test, 4 s of pointer movement went from 469 cursor image
+  updates to none.
 
 ## v1.12.2 - 2026-12-07
 
