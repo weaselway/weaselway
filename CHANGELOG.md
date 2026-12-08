@@ -10,7 +10,7 @@ release they led to. Weekly nixpkgs updates are not listed.
   On niri this fixes cursors such as the resize arrows showing a few pixels
   right of and below the pointer (#14). The cursor trails the mouse
   slightly. It needs weaselwayd from this release and a viewer with the
-  option.
+  option. `distro/install.py` uses viewer v1.8.2, which has it.
 - On niri, moving the pointer no longer sends a frame to the viewer on
   every refresh. niri commits the screen again with each cursor move,
   together with the damaged areas of its last real frame, and dxgdrm took
