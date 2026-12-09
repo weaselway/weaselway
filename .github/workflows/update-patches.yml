@@ -1,0 +1,114 @@
+# Each day, ports the compositor patches in patches/ to new upstream releases
+# and to upstream main with patches/weaselway-patches.py (patches/README.md).
+# Clean ports go to one pull request from the branch patches/update, which
+# this workflow then builds. A patch that does not apply gets an issue with
+# the label patch-conflict; the issue closes once the patch applies again.
+name: Update compositor patches
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: update-patches
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  BRANCH: patches/update
+
+jobs:
+  update:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # Full clones of the upstream repositories; KWin's alone is 650 MB. A new
+      # cache each week, so the fetches stay small and old caches expire.
+      - id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/weaselway-patches/mirrors
+          key: patches-mirrors-${{ steps.week.outputs.week }}
+          restore-keys: patches-mirrors-
+
+      - name: Port the patches
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 patches/weaselway-patches.py update --report "${RUNNER_TEMP}/report.json"
+
+      # A push with GITHUB_TOKEN starts no workflow, a dispatch does.
+      - name: Open or update the pull request
+        run: |
+          if [ -z "$(git status --porcelain patches)" ]; then
+            echo "No patch changes"
+            exit 0
+          fi
+          git checkout -B "${BRANCH}"
+          git add patches
+          git commit -q -m "patches: port to upstream $(date -u +%Y-%m-%d)"
+          if git fetch -q origin "${BRANCH}" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD -- patches; then
+            echo "${BRANCH} has these changes already"
+            exit 0
+          fi
+          git push --force origin "HEAD:${BRANCH}"
+          jq -r '"`weaselway-patches.py update` ported these patches cleanly:\n",
+            (.changed[] | "- \(.project) \(.ref): \(.detail)"),
+            "\nThe workflow starts the distro install and image builds on this branch."' \
+            "${RUNNER_TEMP}/report.json" > "${RUNNER_TEMP}/pr.md"
+          number=$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[].number')
+          if [ -n "${number}" ]; then
+            gh pr edit "${number}" --body-file "${RUNNER_TEMP}/pr.md"
+          else
+            gh pr create --base main --head "${BRANCH}" --title "patches: port to new upstream versions" \
+              --body-file "${RUNNER_TEMP}/pr.md"
+          fi
+          gh workflow run distro-install.yml --ref "${BRANCH}"
+          gh workflow run build-image.yml --ref "${BRANCH}"
+
+      - name: Report conflicts
+        run: |
+          report="${RUNNER_TEMP}/report.json"
+          gh label create patch-conflict --color B60205 --force \
+            --description "A weaselway patch does not apply to upstream"
+          open=$(gh issue list --label patch-conflict --state open --limit 100 --json number,title)
+          titles=()
+          for i in $(jq -r '.conflicts | keys[]' "${report}"); do
+            title=$(jq -r --argjson i "${i}" \
+              '.conflicts[$i] | "patches: \(.project) \(if .ref == "HEAD" then "main" else .ref end) does not apply"' \
+              "${report}")
+            titles+=("${title}")
+            jq -r --argjson i "${i}" '.conflicts[$i] |
+              "\(.detail).\n",
+              "The patch **\(.patch)** conflicts in \(.files | map("`\(.)`") | join(", ")).",
+              "To port it by hand:\n",
+              "```sh",
+              "python3 patches/weaselway-patches.py port \(.project) \(.ref)",
+              "# resolve the conflict in the worktree it names, git add the files there, then",
+              "python3 patches/weaselway-patches.py continue",
+              "```\n",
+              "patches/README.md explains the steps. This issue closes when the patches apply again.\n",
+              "<details><summary>git am output</summary>\n\n```\n\(.output)\n```\n</details>"' \
+              "${report}" > "${RUNNER_TEMP}/issue.md"
+            number=$(jq -r --arg t "${title}" '.[] | select(.title == $t) | .number' <<<"${open}")
+            if [ -n "${number}" ]; then
+              gh issue edit "${number}" --body-file "${RUNNER_TEMP}/issue.md"
+            else
+              gh issue create --title "${title}" --body-file "${RUNNER_TEMP}/issue.md" \
+                --label patch-conflict --assignee oliverbestmann
+            fi
+          done
+          jq -r '.[] | "\(.number)\t\(.title)"' <<<"${open}" | while IFS=$'\t' read -r number title; do
+            if ! printf '%s\n' "${titles[@]}" | grep -Fxq "${title}"; then
+              gh issue close "${number}" --comment "The patches apply again."
+            fi
+          done
