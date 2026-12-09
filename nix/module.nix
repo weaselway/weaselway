@@ -380,6 +380,12 @@ in
         ];
       })
 
+      (lib.mkIf config.programs.hyprland.enable {
+        # Same as KWin's: with the wrapper's cap_sys_nice, Hyprland ignores
+        # LD_LIBRARY_PATH and renders with llvmpipe.
+        security.wrappers.Hyprland.enable = lib.mkForce false;
+      })
+
       (lib.mkIf (config.services.desktopManager.plasma6.enable && cfg.idle.leaveToWindows) {
         environment.etc = {
           "xdg/powerdevilrc".text =

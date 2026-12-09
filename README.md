@@ -386,6 +386,23 @@ niri 26.04 was tested with this config on the GNOME image: the viewer shows
 niri, the clipboard works, and niri follows the size of the viewer window.
 Keyboard, mouse, audio and X11 apps have not been tested.
 
+Hyprland takes the card from `AQ_DRM_DEVICES`. `programs.hyprland.enable`
+installs Hyprland and aquamarine with weaselway's patches, see
+[Compositor patches](ARCHITECTURE.md#compositor-patches). CI builds them
+into the binary cache.
+
+```nix
+programs.hyprland.enable = true;
+environment.systemPackages = [
+  pkgs.kitty # Super+Q in Hyprland's default config
+  (pkgs.writeShellScriptBin "custom-weaselway-session" ''
+    export XDG_CURRENT_DESKTOP=Hyprland
+    export AQ_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card
+    exec Hyprland "$@"
+  '')
+];
+```
+
 COSMIC runs as a custom session too. Its compositor, cosmic-comp, takes the
 GPU as a device number, and it keeps its first size when the viewer window
 changes size: it ignores new modes of a display that stays connected

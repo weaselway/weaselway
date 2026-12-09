@@ -36,6 +36,8 @@ search path on which they would be found.
   the session's unit lets KWin make its threads `SCHED_RR` without it, as the
   wrapper's `CAP_SYS_NICE` did. Any process of the user may then use realtime
   priority 1.
+- Hyprland's setcap wrapper from `programs.hyprland.enable` is disabled for
+  the same reason. With its `CAP_SYS_NICE`, Hyprland renders with llvmpipe.
 - `libedit.so.2`, a link to nixpkgs' `libedit.so.0`, is added for Intel's
   driver, whose `libLLVM-9.so` needs the Debian soname. `libz.so.1` is added
   for the same driver, for processes that do not load zlib themselves, such

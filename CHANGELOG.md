@@ -8,6 +8,11 @@ release they led to. Weekly nixpkgs updates are not listed.
 - `distro/install.py --usbip-devices VID:PID,...` keeps the listed USB
   devices attached from Windows with usbipd-win, like
   `weaselway.usbip.devices` on NixOS.
+- On NixOS, Hyprland from `programs.hyprland.enable` renders with d3d12
+  instead of llvmpipe (Mesa's CPU renderer). Its setcap wrapper made glibc
+  ignore `LD_LIBRARY_PATH`, so Mesa did not find the Windows driver. The
+  weaselway module now turns the wrapper off, as it does for KWin. The
+  README has an example configuration for Hyprland.
 - `ww-disable-touchpad-gestures` turns off Windows' three- and four-finger
   touchpad swipes and taps for the current Windows user, after asking.
 - `distro/install.py --desktop niri` installs niri on Arch Linux and

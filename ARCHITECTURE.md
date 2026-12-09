@@ -423,6 +423,8 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
   let KWin run its main and commit threads as `SCHED_RR`; `LimitRTPRIO=1` on `user@.service`
   and on the session's unit allows the same. Without it the commit thread waits behind other
   processes and misses vblanks.
+- Hyprland's setcap wrapper, which `programs.hyprland.enable` adds, is disabled for the same
+  reason. With it, Hyprland renders with llvmpipe.
 - `wslDriverCompat` adds `libedit.so.2`, a link to nixpkgs' `libedit.so.0`, to
   `/run/opengl-driver/lib`. Intel's WSL driver ships a `libLLVM-9.so` that requires the Debian
   soname. Without it the Intel user-mode driver fails to load and d3d12 cannot create a device.
