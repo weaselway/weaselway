@@ -1,4 +1,4 @@
-From 3b97bd0ae613157a2a16296c32979ce6480b5a57 Mon Sep 17 00:00:00 2001
+From 9ef98fca7aa64dfc32d217248d4a86b2034d906a Mon Sep 17 00:00:00 2001
 From: Oliver Bestmann <oliver.bestmann@googlemail.com>
 Date: Tue, 8 Dec 2026 22:50:32 +0100
 Subject: [PATCH] renderer: commit the front buffer again when nothing was
@@ -18,7 +18,7 @@ event and the frame pacing.
  1 file changed, 27 insertions(+)
 
 diff --git a/src/render/Renderer.cpp b/src/render/Renderer.cpp
-index 6a24c0d3..b8fcfbf0 100644
+index 6a24c0d3..07c40bdf 100644
 --- a/src/render/Renderer.cpp
 +++ b/src/render/Renderer.cpp
 @@ -1341,6 +1341,33 @@ void CHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
@@ -29,8 +29,8 @@ index 6a24c0d3..b8fcfbf0 100644
 +    // screen again. Rendering into the next swapchain buffer would commit a new buffer with empty damage, which
 +    // the kernel treats as a full-screen update.
 +    if (const auto FRONT = pMonitor->m_output->state->state().buffer; commit && FRONT && pMonitor->m_output->swapchain->contains(FRONT) && !pMonitor->m_damage.hasChanged() &&
-+        pMonitor->m_forceFullFrames == 0 && *PDAMAGETRACKINGMODE == DAMAGE_TRACKING_FULL && !*PDAMAGEBLINK && damageBlinkCleanup == 0 && *PDEBUGOVERLAY != 1 &&
-+        !shouldTear && ZOOMFACTOR == 1.f && pMonitor->m_zoomAnimProgress->value() == 1) {
++        pMonitor->m_forceFullFrames == 0 && *PDAMAGETRACKINGMODE == DAMAGE_TRACKING_FULL && !*PDAMAGEBLINK && damageBlinkCleanup == 0 && *PDEBUGOVERLAY != 1 && !shouldTear &&
++        ZOOMFACTOR == 1.f && pMonitor->m_zoomAnimProgress->value() == 1) {
 +        if (!pMonitor->isMirror()) {
 +            sendFrameEventsToWorkspace(pMonitor, pMonitor->m_activeWorkspace, NOW);
 +            if (pMonitor->m_activeSpecialWorkspace)
