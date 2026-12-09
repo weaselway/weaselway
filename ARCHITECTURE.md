@@ -296,7 +296,7 @@ for clean ports and an issue with the label `patch-conflict` for a patch that do
   - gfxredir with several pools, each window drawn from its own, and `/sdl-windows:<n>`, which
     shows the desktop as n monitors in n windows;
   - touchpad gestures, Alt+F4 sent to the session, and the signed 16-bit PCM fix.
-- **mutter**, **kde-kwin**, **aquamarine** and **Hyprland**: forks that weaselway no longer uses.
+- **mutter**, **kde-kwin**, **aquamarine** and **Hyprland**: archived forks, no longer used.
   The compositor patches moved to `patches/` (see [Compositor patches](#compositor-patches)).
   The `*-wslg` branches of mutter contain the retired RDP backend, from which weaselwayd's RDP and
   audio code was ported.
