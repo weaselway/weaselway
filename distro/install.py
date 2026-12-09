@@ -35,7 +35,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, NoReturn
+from typing import ClassVar, Final, NoReturn
 
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
 DXGDRM_VERSION: Final = "v1.6.1"
@@ -420,7 +420,7 @@ def substitute(
     pattern: str, replacement: str | Callable[[re.Match[str]], str], text: str, what: str, count: int = 0
 ) -> str:
     """re.sub on lines, or an error if the pattern is not in the text."""
-    text, found = re.subn(pattern, replacement, text, count=count, flags=re.M)
+    text, found = re.subn(pattern, replacement, text, count=count, flags=re.MULTILINE)
     if not found:
         die(f"{what} has changed, it has no match for {pattern!r}; update {Path(__file__).name}")
     return text
@@ -558,7 +558,7 @@ def trim_mesa_spec(spec: str) -> str:
     keep = "|".join(FEDORA_MESA_KEEP)
     spec = substitute(rf"^%global with_(?!(?:{keep})\s)\w+\s.*\n", "", spec, what)
     # The fork has the fixes the distro picked from upstream.
-    spec = re.sub(r"^Patch\d*:.*\n", "", spec, flags=re.M)
+    spec = re.sub(r"^Patch\d*:.*\n", "", spec, flags=re.MULTILINE)
     spec = meson_options(
         spec,
         {"gallium-drivers": ",".join(MESA_GALLIUM_DRIVERS), "vulkan-drivers": ",".join(MESA_VULKAN_DRIVERS)},
@@ -629,7 +629,7 @@ def rpm_release(spec: str) -> str:
     >>> rpm_release("Release:        %autorelease\n"), rpm_release("Release: 1%{?dist}\n")
     ('Release:        %{autorelease}.weaselway1\n', 'Release: 1%{?dist}.weaselway1\n')
     """
-    spec = re.sub(r"^(Release:[ \t]*)%autorelease[ \t]*$", r"\1%{autorelease}", spec, flags=re.M)
+    spec = re.sub(r"^(Release:[ \t]*)%autorelease[ \t]*$", r"\1%{autorelease}", spec, flags=re.MULTILINE)
     return substitute(r"^(Release:[ \t]*\S+)[ \t]*$", r"\1.weaselway1", spec, "the spec's Release", count=1)
 
 
@@ -644,7 +644,7 @@ def pacman_conf(conf: str, ignored: Sequence[str]) -> str:
     True
     """
     comment = f"# {MARKER}: the packages it rebuilt. Run it again to update them.\n"
-    conf = re.sub(rf"^{re.escape(comment)}IgnorePkg = .*\n", "", conf, flags=re.M)
+    conf = re.sub(rf"^{re.escape(comment)}IgnorePkg = .*\n", "", conf, flags=re.MULTILINE)
     if not ignored:
         return conf
     block = f"{comment}IgnorePkg = {' '.join(ignored)}\n"
@@ -669,7 +669,7 @@ class Distro(ABC):
     name: str
     freerdp_uses_ffmpeg: bool
     base_packages: Sequence[str]
-    desktop_packages: Mapping[Desktop, Sequence[str]]
+    desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]]
     flatpak_packages: Sequence[str] = ("flatpak",)
     bluetooth_packages: Sequence[str]
 
@@ -757,7 +757,7 @@ class Ubuntu(Distro):
         "libpng-dev", "libwayland-dev", "wayland-protocols", "libgbm-dev", "libdrm-dev", "libegl-dev",
         "libgles-dev",
     )  # fmt: skip
-    desktop_packages = {
+    desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {
         Desktop.GNOME: (
             "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
             "gnome-text-editor", "gnome-backgrounds", "xdg-desktop-portal-gnome",
@@ -821,7 +821,7 @@ class Ubuntu(Distro):
         work.mkdir(parents=True)
         run("apt-get", "source", "-q", "--download-only", package, cwd=work)
         (dsc,) = work.glob("*.dsc")
-        match = re.search(r"^Version: (\S+)$", dsc.read_text(), re.M)
+        match = re.search(r"^Version: (\S+)$", dsc.read_text(), re.MULTILINE)
         if not match:
             die(f"{dsc.name} has no version")
         version = match.group(1)
@@ -904,7 +904,7 @@ class Fedora(Distro):
     )  # fmt: skip
     # Fedora has no Hyprland. Without weak dependencies, niri's default
     # config misses the apps it starts.
-    desktop_packages = {
+    desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {
         Desktop.GNOME: (
             "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
             "gnome-text-editor", "gnome-backgrounds", "gnome-keyring", "xdg-desktop-portal-gnome",
@@ -984,7 +984,7 @@ class Fedora(Distro):
         sudo("dnf", "versionlock", "add", *packages)
 
     def release_holds(self) -> None:
-        locks = re.findall(r"^Package name: (\S+)$", output("dnf", "-q", "versionlock", "list"), re.M)
+        locks = re.findall(r"^Package name: (\S+)$", output("dnf", "-q", "versionlock", "list"), re.MULTILINE)
         held = set(locks) & self.recorded()
         if held:
             sudo("dnf", "versionlock", "delete", *sorted(held))
@@ -1002,7 +1002,7 @@ class Arch(Distro):
         "kbd", "kmod", "base-devel", "git", "curl", "unzip",
     )  # fmt: skip
     # Without a display manager: plasma-meta and the gnome group pull one.
-    desktop_packages = {
+    desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {
         Desktop.GNOME: (
             "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
             "gnome-text-editor", "gnome-backgrounds", "gnome-keyring", "xdg-desktop-portal-gnome",
@@ -1042,7 +1042,7 @@ class Arch(Distro):
         # The packaging at the version in the repositories; Arch tags it as
         # [epoch-]pkgver-pkgrel. CachyOS rebuilds have other versions: main then.
         info = output("pacman", "-Si", package)
-        repo_version = re.search(r"^Version\s*:\s*(\S+)", info, re.M)
+        repo_version = re.search(r"^Version\s*:\s*(\S+)", info, re.MULTILINE)
         tag = repo_version.group(1).replace(":", "-") if repo_version else "main"
         url = f"https://gitlab.archlinux.org/archlinux/packaging/packages/{package}.git"
         clone = ["git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1"]
