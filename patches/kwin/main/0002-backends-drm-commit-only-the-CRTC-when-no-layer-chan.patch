@@ -18,10 +18,10 @@ setting ACTIVE to its current value is not a modeset.
  1 file changed, 4 insertions(+), 6 deletions(-)
 
 diff --git a/src/backends/drm/drm_pipeline.cpp b/src/backends/drm/drm_pipeline.cpp
-index 7779edd52cf1..620c83c01431 100644
+index b00d338811ac..676cf88c0835 100644
 --- a/src/backends/drm/drm_pipeline.cpp
 +++ b/src/backends/drm/drm_pipeline.cpp
-@@ -81,12 +81,10 @@ std::expected<void, OutputError> DrmPipeline::present(const QList<OutputLayer *>
+@@ -86,12 +86,10 @@ std::expected<void, OutputError> DrmPipeline::present(const QList<OutputLayer *>
              }
          }
          if (layersToUpdate.isEmpty()) {
