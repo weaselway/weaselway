@@ -921,9 +921,8 @@ when working on the code.
   runs inside. `ww-start-session` therefore starts a hidden `wsl.exe` that loops while the session
   unit is active. It is started through PowerShell so that it is not attached to the terminal's
   console, which would take it along when closed.
-- KWin's damage patch has only been built on 6.6, 6.7 and 6.8. Its `main` series sits on an older
-  upstream commit, since upstream merged the EGL layer into `DrmPipelineLayer`; the patch needs a
-  port by hand. Rotated outputs and direct scanout are untested with it.
+- KWin's damage patch has been built on 6.6, 6.7, 6.8 and on upstream master (December 2026).
+  Rotated outputs and direct scanout are untested with it.
 - PipeWire runs without realtime scheduling. rtkit is enabled and running, but `data-loop.0` stays
   at `SCHED_OTHER`.
 - dxgdrm's udev rule is not always applied in time. On one boot the render node had mode `0666`, as

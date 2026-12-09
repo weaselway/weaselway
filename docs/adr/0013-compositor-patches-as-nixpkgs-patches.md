@@ -45,7 +45,5 @@ problems showed up there anyway:
 - The viewport patch only applies from mutter 50.4, which has the fractional
   viewport helper it builds on. `distro/install.py` leaves it out for 50.0 to
   50.3 (0036).
-- KWin's damage patch has only been compiled on releases. Its `main` series
-  sits on an older upstream commit, because upstream master merged the EGL
-  layer into `DrmPipelineLayer` and the patch needs a port by hand. Rotated
-  outputs and direct scanout are untested with it.
+- KWin's damage patch has been compiled on releases and on upstream master
+  from December 2026. Rotated outputs and direct scanout are untested with it.
