@@ -276,6 +276,9 @@ in
           final.bash
           final.coreutils
         ])
+        (script "ww-disable-touchpad-gestures" [
+          final.coreutils
+        ])
       ];
     };
 }

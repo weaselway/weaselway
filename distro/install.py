@@ -1330,7 +1330,12 @@ def install_configuration(options: Options) -> None:
     user = output("id", "-un")
     session = options.desktop.session
 
-    for script in ("ww-start-session", "ww-start-viewer", "ww-install-viewer-link"):
+    for script in (
+        "ww-start-session",
+        "ww-start-viewer",
+        "ww-install-viewer-link",
+        "ww-disable-touchpad-gestures",
+    ):
         install_file(REPO / "bin" / f"{script}.sh", f"/usr/local/bin/{script}", 0o755)
     install_file(REPO / "libexec" / "prep-session.sh", PREFIX / "libexec" / "prep-session.sh", 0o755)
 

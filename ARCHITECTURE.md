@@ -353,8 +353,8 @@ affect ([0015](docs/adr/0015-forks-fetched-with-git.md)).
   links it.
 - `weaselway-viewer`: `freerdp.packages.<build system>.sdl-freerdp`. The outputs are Windows
   binaries, so the build platform does not matter.
-- `weaselway-scripts`: `ww-start-session`, `ww-start-viewer` and `ww-install-viewer-link`, wrapped
-  with `writeShellApplication`. The wrapper for `ww-start-viewer` sets `WEASELWAY_VIEWER` to the
+- `weaselway-scripts`: `ww-start-session`, `ww-start-viewer`, `ww-install-viewer-link` and
+  `ww-disable-touchpad-gestures`, wrapped with `writeShellApplication`. The wrapper for `ww-start-viewer` sets `WEASELWAY_VIEWER` to the
   executable in the store.
 
 ### Modules and configurations

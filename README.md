@@ -241,6 +241,11 @@ and scrolling come from the desktop's touchpad settings too, not from
 Windows'. Right Ctrl+Right Shift+T switches between this and Windows handling
 one and two fingers.
 
+If Windows' own three- and four-finger swipes and taps get in the way, run
+`ww-disable-touchpad-gestures`. It asks first, then sets them to "Nothing"
+for your Windows user and restarts Windows Explorer. Turn them back on in
+Settings > Bluetooth & devices > Touchpad.
+
 On a laptop, the desktop shows the battery's charge as Windows reports it.
 
 <!-- VIDEO (short GIF, 5 s): a three-finger swipe opening the GNOME overview in

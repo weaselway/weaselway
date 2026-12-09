@@ -5,6 +5,8 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- `ww-disable-touchpad-gestures` turns off Windows' three- and four-finger
+  touchpad swipes and taps for the current Windows user, after asking.
 - `distro/install.py --desktop niri` installs niri on Arch Linux and
   Fedora (Ubuntu has no niri packages). niri needs no patched package. The
   script writes `/etc/niri/config.kdl`, niri's default configuration with
