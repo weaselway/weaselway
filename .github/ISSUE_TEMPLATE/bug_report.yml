@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in weaselway does not work as it should.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Logs and screenshots help.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install weaselway?
+      options:
+        - NixOS image (.wsl file from a release)
+        - NixOS-WSL flake (weaselway as a flake input)
+        - distro/install.py
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which weaselway version?
+      description: |
+        The release version if you know it, otherwise the date you last ran install.py or updated your flake.
+        Image: the version in the file name, for example `nixos-weaselway-gnome-v1.12.2.wsl`.
+        Flake: the `weaselway` line of `nix flake metadata /etc/nixos`.
+      placeholder: v1.12.2, or "ran install.py on 2026-12-01"
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Which distribution?
+      description: The output of `grep PRETTY_NAME /etc/os-release` inside WSL.
+      placeholder: Ubuntu 26.04 LTS
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Extra configuration
+      description: |
+        Anything you changed from the defaults: the desktop you run (GNOME, Plasma, Hyprland, niri, another one),
+        viewer options such as `/sdl-draw-cursor`, your own compositor configuration, changes to the NixOS configuration,
+        or several monitors.
