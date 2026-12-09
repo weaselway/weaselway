@@ -94,17 +94,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # patched: a package install.py rebuilds for the desktop; mesa: one
-        # of the Mesa packages it rebuilds.
+        # patched: a package install.py rebuilds for the desktop, if any; mesa:
+        # one of the Mesa packages it rebuilds.
         include:
           - { distro: Ubuntu-26.04, desktop: gnome, flatpak: --flatpak, patched: mutter-common, mesa: libgl1-mesa-dri }
           - { distro: Ubuntu-26.04, desktop: kde, flatpak: --no-flatpak, patched: kwin-wayland, mesa: libgl1-mesa-dri }
           - { distro: Ubuntu-26.04, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: libgl1-mesa-dri }
           - { distro: FedoraLinux-45, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa-dri-drivers }
           - { distro: FedoraLinux-45, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa-dri-drivers }
+          - { distro: FedoraLinux-45, desktop: niri, flatpak: --no-flatpak, patched: '', mesa: mesa-dri-drivers }
           - { distro: archlinux, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa }
           - { distro: archlinux, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa }
           - { distro: archlinux, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: mesa }
+          - { distro: archlinux, desktop: niri, flatpak: --no-flatpak, patched: '', mesa: mesa }
     env:
       DISTRO: ${{ matrix.distro }}
       # The ccache directory of the last run of this job, as a tar file.
@@ -227,7 +229,7 @@ jobs:
           EOF
           wsl -d "${DISTRO}" -- bash -euxs <<'EOF'
           # The compositor and Mesa packages are the rebuilt ones, and held.
-          for PACKAGE in "${{ matrix.patched }}" "${{ matrix.mesa }}"; do
+          for PACKAGE in ${{ matrix.patched }} "${{ matrix.mesa }}"; do
             if command -v pacman; then
               pacman -Q "${PACKAGE}" | grep -E '\.1$'
               grep "^IgnorePkg = .*\b${PACKAGE}\b" /etc/pacman.conf
@@ -240,6 +242,7 @@ jobs:
             fi
           done
           test ! -e /opt/weaselway/mesa
+          if [ "${{ matrix.desktop }}" = niri ]; then niri validate -c /etc/niri/config.kdl; fi
           EOF
 
       - name: Check the Flatpak GL extensions

@@ -5,6 +5,11 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- `distro/install.py --desktop niri` installs niri on Arch Linux and
+  Fedora (Ubuntu has no niri packages). niri needs no patched package. The
+  script writes `/etc/niri/config.kdl`, niri's default configuration with
+  dxgdrm's render node as the GPU, and starts niri through
+  `ww-start-session custom`.
 - The viewer option `/sdl-draw-cursor` draws the desktop's cursor in the
   viewer, where the compositor puts it, instead of handing it to Windows.
   On niri this fixes cursors such as the resize arrows showing a few pixels

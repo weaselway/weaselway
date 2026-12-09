@@ -137,11 +137,12 @@ class Desktop(enum.StrEnum):
     GNOME = "gnome"
     KDE = "kde"
     HYPRLAND = "hyprland"
+    NIRI = "niri"
 
     @property
     def session(self) -> str:
         """The ww-start-session argument that starts this desktop."""
-        return {Desktop.GNOME: "gnome", Desktop.KDE: "plasma", Desktop.HYPRLAND: "custom"}[self]
+        return {Desktop.GNOME: "gnome", Desktop.KDE: "plasma"}.get(self, "custom")
 
 
 @dataclass(frozen=True)
@@ -348,6 +349,8 @@ COMPOSITOR_PACKAGES: Final[Mapping[Desktop, Sequence[str]]] = {
     Desktop.GNOME: ["mutter"],
     Desktop.KDE: ["kwin"],
     Desktop.HYPRLAND: ["aquamarine", "hyprland"],
+    # niri needs no patch: dxgdrm handles its commits.
+    Desktop.NIRI: [],
 }
 
 
@@ -765,6 +768,7 @@ class Ubuntu(Distro):
             "powerdevil",
         ),
         Desktop.HYPRLAND: ("hyprland", "kitty", "xdg-desktop-portal-hyprland"),
+        # Ubuntu has no niri.
     }  # fmt: skip
     bluetooth_packages = ("bluez",)
 
@@ -898,7 +902,8 @@ class Fedora(Distro):
         # For rebuilding and holding packages.
         "rpm-build", "dnf5-command(builddep)", "dnf5-command(versionlock)",
     )  # fmt: skip
-    # Fedora has no Hyprland.
+    # Fedora has no Hyprland. Without weak dependencies, niri's default
+    # config misses the apps it starts.
     desktop_packages = {
         Desktop.GNOME: (
             "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
@@ -907,6 +912,9 @@ class Fedora(Distro):
         Desktop.KDE: (
             "plasma-desktop", "plasma-workspace", "plasma-integration", "kwin", "kglobalacceld",
             "xdg-desktop-portal", "xdg-desktop-portal-kde", "konsole", "dolphin", "powerdevil",
+        ),
+        Desktop.NIRI: (
+            "niri", "alacritty", "fuzzel", "waybar", "xdg-desktop-portal-gnome", "xdg-desktop-portal-gtk",
         ),
     }  # fmt: skip
     bluetooth_packages = ("bluez",)
@@ -1004,6 +1012,11 @@ class Arch(Distro):
             "xdg-desktop-portal-kde", "konsole", "dolphin", "powerdevil",
         ),
         Desktop.HYPRLAND: ("hyprland", "kitty", "xdg-desktop-portal-hyprland"),
+        # The apps niri's default config starts, and xwayland-satellite for X11 apps.
+        Desktop.NIRI: (
+            "niri", "alacritty", "fuzzel", "waybar", "xwayland-satellite", "xdg-desktop-portal-gnome",
+            "xdg-desktop-portal-gtk",
+        ),
     }  # fmt: skip
     bluetooth_packages = ("bluez", "bluez-utils")
 
@@ -1419,8 +1432,10 @@ def install_configuration(options: Options) -> None:
         "WantedBy=default.target\n",
     )
 
-    if options.desktop is Desktop.HYPRLAND:
-        install_hyprland_session()
+    if options.desktop in CUSTOM_SESSIONS:
+        install_custom_session(options.desktop)
+    if options.desktop is Desktop.NIRI:
+        install_niri_config()
 
     sudo("systemctl", "daemon-reload")
     sudo("udevadm", "control", "--reload")
@@ -1435,23 +1450,54 @@ def install_configuration(options: Options) -> None:
         sudo("systemctl", "mask", "tpm-udev.path")
 
 
-def install_hyprland_session() -> None:
+# What custom-weaselway-session runs for the desktops without a session of
+# their own in ww-start-session.
+CUSTOM_SESSIONS: Final[Mapping[Desktop, str]] = {
+    Desktop.HYPRLAND: (
+        "export XDG_CURRENT_DESKTOP=Hyprland\n"
+        "# dxgdrm, not card0: from kernel 6.18.54.1 on card0 is WSL's vgem.\n"
+        "export AQ_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card\n"
+        'exec Hyprland "$@"\n'
+    ),
+    # The GPU is in /etc/niri/config.kdl, see install_niri_config.
+    Desktop.NIRI: 'export XDG_CURRENT_DESKTOP=niri\nexec niri "$@"\n',
+}
+
+
+def install_custom_session(desktop: Desktop) -> None:
     # ww-start-session custom runs custom-weaselway-session. Keep one the user
     # wrote.
     path = Path("/usr/local/bin/custom-weaselway-session")
     if path.exists() and MARKER not in path.read_text(errors="replace"):
-        print(f"warning: keeping your {path}; it has to start Hyprland for `ww-start-session custom`", file=sys.stderr)
+        print(f"warning: keeping your {path}; it has to start {desktop} for `ww-start-session custom`", file=sys.stderr)
         return
     write_root(
         path,
-        "#!/bin/sh\n"
-        f"# {MARKER}: Hyprland for `ww-start-session custom`.\n"
-        "export XDG_CURRENT_DESKTOP=Hyprland\n"
-        "# dxgdrm, not card0: from kernel 6.18.54.1 on card0 is WSL's vgem.\n"
-        "export AQ_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card\n"
-        'exec Hyprland "$@"\n',
+        f"#!/bin/sh\n# {MARKER}: {desktop} for `ww-start-session custom`.\n{CUSTOM_SESSIONS[desktop]}",
         0o755,
     )
+
+
+def install_niri_config() -> None:
+    # niri reads /etc/niri/config.kdl while ~/.config/niri/config.kdl does not
+    # exist: niri's default config, with dxgdrm's render node instead of card0,
+    # which is WSL's vgem.
+    path = Path("/etc/niri/config.kdl")
+    if path.exists() and MARKER not in path.read_text(errors="replace"):
+        print(f"warning: keeping your {path}; it needs the render-drm-device of README.md", file=sys.stderr)
+        return
+    default = Path("/usr/share/doc/niri/default-config.kdl")
+    if not default.exists():
+        die(f"niri's package has no {default}")
+    write_root(
+        path,
+        f"// {MARKER}: niri's default config and the GPU for weaselway.\n"
+        f"// Copy it to ~/.config/niri/config.kdl to change it.\n{default.read_text()}\n"
+        'debug {\n    render-drm-device "/dev/dri/by-path/platform-dxgdrm-render"\n}\n',
+    )
+    user = Path.home() / ".config" / "niri" / "config.kdl"
+    if user.exists() and "render-drm-device" not in user.read_text(errors="replace"):
+        print(f"warning: niri reads your {user}, not {path}; add the debug block from {path}", file=sys.stderr)
 
 
 # Defaults that keep the desktop from locking and turning off the screen when
@@ -1594,6 +1640,7 @@ def install(options: Options, distro: Distro) -> None:
         "Then start the distro again from the Windows desktop (not over SSH) and run:\n\n"
         f"    ww-start-session          # {options.desktop.session} is the default session\n"
         "    ww-start-viewer"
+        + ("           # /sdl-draw-cursor puts cursors in the right place" if options.desktop is Desktop.NIRI else "")
     )
 
 

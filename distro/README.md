@@ -1,10 +1,11 @@
 # Weaselway on Ubuntu, Fedora, Arch Linux and CachyOS
 
 This guide installs weaselway into an Ubuntu 26.04, Fedora 45, Arch Linux or
-CachyOS WSL distro instead of the NixOS image. You get GNOME, Plasma or
-Hyprland (not on Fedora) on the virtual display, shown on Windows by the same
-viewer. It is for people who want weaselway in a distro they already know,
-and who can wait for Mesa and the compositor to compile.
+CachyOS WSL distro instead of the NixOS image. You get GNOME, Plasma,
+Hyprland (not on Fedora) or niri (not on Ubuntu) on the virtual display, shown
+on Windows by the same viewer. It is for people who want weaselway in a
+distro they already know, and who can wait for Mesa and the compositor to
+compile.
 
 [install.py](install.py) does all of the work. It takes the desktop and
 PipeWire (the audio server) from the distro. It rebuilds the distro's Mesa
@@ -51,8 +52,8 @@ printf '\n[user]\ndefault=weasel\n' >> /etc/wsl.conf
 ```
 
 Then run `wsl --terminate FedoraLinux-45` and start the distro again as that
-user. Fedora has no Hyprland packages, so the script offers GNOME and Plasma
-only.
+user. Fedora has no Hyprland packages, so the script offers GNOME, Plasma and
+niri. Ubuntu has no niri packages.
 
 **Arch Linux**, in PowerShell:
 
@@ -103,7 +104,7 @@ The script asks which desktop to install, whether to build Mesa for Flatpak
 apps and whether to set up Bluetooth. The options answer the questions on the
 command line instead:
 
-- `--desktop gnome|kde|hyprland` picks the desktop.
+- `--desktop gnome|kde|hyprland|niri` picks the desktop.
 - `--flatpak` builds Mesa for Flatpak apps, see [Flatpak apps](#flatpak-apps).
   `--no-flatpak` skips it.
 - `--bluetooth` sets up Bluetooth adapters attached with usbipd, see
@@ -222,6 +223,16 @@ run `kscreen-doctor --dpms on` and log in.
 you already have one of your own. It points Hyprland at dxgdrm's card, since
 `card0` belongs to WSL's vgem (a virtual graphics device that cannot render).
 Hyprland's default configuration opens kitty with Super+Q.
+
+**niri** starts through `ww-start-session custom` too, and needs no patched
+package. The script writes `/etc/niri/config.kdl`: niri's default
+configuration with dxgdrm's render node as the GPU. niri reads that file
+only while `~/.config/niri/config.kdl` does not exist. To change the
+configuration, copy the file there. If you have a configuration of your own,
+add the `debug` block from the end of `/etc/niri/config.kdl` to it. Super+T
+opens alacritty. Start the viewer with `ww-start-viewer /sdl-draw-cursor`, or
+some cursors, such as the resize arrows, show a few pixels off (see the
+[limitations](../README.md#limitations)).
 
 ## Patched packages
 
