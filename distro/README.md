@@ -109,6 +109,10 @@ command line instead:
   `--no-flatpak` skips it.
 - `--bluetooth` sets up Bluetooth adapters attached with usbipd, see
   [Bluetooth](#bluetooth). `--no-bluetooth` skips it.
+- `--usbip-devices 2357:0604,18d1:4eed` keeps these USB devices attached
+  from Windows, see
+  [USB devices and Bluetooth](../README.md#usb-devices-and-bluetooth). The
+  script remembers the list; `--usbip-devices ""` turns it off.
 - `--jobs N` sets the number of parallel compile jobs. The default is one per
   CPU thread, at most 8: a WSL VM with the default 8 GiB of RAM swaps with
   more during the Mesa and KWin builds, which looks like a hung build.
@@ -361,8 +365,6 @@ chooses the GPU for one session only.
 
 - The distro's Mesa and compositor are rebuilt by the script and held, so
   they get the distro's updates only when you run the script again.
-- usbipd auto-attach (`weaselway.usbip.devices`) is not set up. Attach
-  devices by hand with `usbipd attach --wsl`.
 - The viewer runs from `/opt/weaselway/viewer` over `\\wsl.localhost`.
   `weaselway.viewer.copyTo` has no counterpart here. To run a copy from a
   Windows directory, set `WEASELWAY_VIEWER` to its path in the distro.

@@ -290,6 +290,8 @@ weaselway.usbip.devices = [ "2357:0604" ];
 A service then checks every second and attaches each listed device that is
 shared but not attached, also after it is plugged in again. It runs only when
 the list is not empty, and logs to `journalctl -u weaselway-usbipd-auto-attach`.
+In a distro set up with `distro/install.py`, pass the list as
+`--usbip-devices 2357:0604`.
 
 WSL's kernel has no rfkill (the kernel's switch for radios), and GNOME hides a
 Bluetooth adapter without it. `weaselway.bluetooth.enable = true;` loads

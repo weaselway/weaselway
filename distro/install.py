@@ -154,6 +154,7 @@ class Options:
     quick_build: bool
     leave_idle_to_windows: bool
     flatpak_tarballs: Path | None
+    usbip_devices: tuple[str, ...] | None
 
 
 def ask(question: str, choices: Sequence[str], default: str) -> str:
@@ -171,6 +172,22 @@ def ask_bool(question: str) -> bool:
     return ask(question, ["yes", "no"], "no") == "yes"
 
 
+def hardware_ids(value: str) -> tuple[str, ...]:
+    """USB devices by VID:PID, comma-separated, as `usbipd list` shows them.
+
+    >>> hardware_ids("2357:0604, 18D1:4EED"), hardware_ids("")
+    (('2357:0604', '18d1:4eed'), ())
+    >>> hardware_ids("2357")  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ArgumentTypeError: 2357 is not a VID:PID such as 2357:0604
+    """
+    ids = tuple(part.strip().lower() for part in value.split(",") if part.strip())
+    for hw_id in ids:
+        if not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{4}", hw_id):
+            raise argparse.ArgumentTypeError(f"{hw_id} is not a VID:PID such as 2357:0604")
+    return ids
+
+
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Install weaselway into an Ubuntu, Fedora or Arch Linux WSL distro. See distro/README.md.",
@@ -186,6 +203,13 @@ def make_parser() -> argparse.ArgumentParser:
         "--bluetooth",
         action=argparse.BooleanOptionalAction,
         help="install bluez and Bluetooth modules with rfkill for adapters attached with usbipd",
+    )
+    parser.add_argument(
+        "--usbip-devices",
+        type=hardware_ids,
+        metavar="VID:PID,...",
+        help="keep these USB devices attached from Windows with usbipd-win; an empty list turns it off "
+        "(default: keep the current setting)",
     )
     parser.add_argument(
         "--jobs",
@@ -240,6 +264,7 @@ def complete_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         quick_build=args.quick_build,
         leave_idle_to_windows=args.leave_idle_to_windows,
         flatpak_tarballs=args.flatpak_tarballs,
+        usbip_devices=args.usbip_devices,
     )
 
 
@@ -1578,6 +1603,42 @@ def install_bluetooth(options: Options) -> None:
     sudo("systemctl", "enable", "weaselway-bluetooth.service", "bluetooth.service")
 
 
+USBIP_UNIT: Final = "weaselway-usbipd-auto-attach.service"
+
+
+def install_usbip(options: Options) -> None:
+    devices = options.usbip_devices
+    unit = Path("/etc/systemd/system") / USBIP_UNIT
+    if devices is None:
+        return
+    if not devices:
+        if unit.exists():
+            sudo("systemctl", "disable", USBIP_UNIT)
+        return
+
+    step(f"Keeping {', '.join(devices)} attached with usbipd")
+    script = PREFIX / "libexec" / "usbipd-auto-attach.py"
+    install_file(REPO / "libexec" / "usbipd-auto-attach.py", script)
+    # shortcut: expects usbipd.exe under /mnt/c, the script's default; read the
+    # automount root from /etc/wsl.conf when a user has changed it.
+    write_root(
+        unit,
+        "[Unit]\n"
+        "Description=Attach USB devices from Windows with usbipd\n"
+        "Documentation=https://github.com/weaselway/weaselway\n"
+        # weaselway-prep loads vhci_hcd.
+        "After=weaselway-prep.service\n\n"
+        "[Service]\n"
+        f"ExecStart=/usr/bin/python3 {script} --hardware-ids {','.join(devices)}\n"
+        "Restart=always\n"
+        "RestartSec=5\n\n"
+        "[Install]\n"
+        "WantedBy=multi-user.target\n",
+    )
+    sudo("systemctl", "daemon-reload")
+    sudo("systemctl", "enable", USBIP_UNIT)
+
+
 def download_releases(options: Options) -> None:
     # First, so that an unsupported kernel fails before anything is installed.
     step(f"Downloading dxgdrm {DXGDRM_VERSION} for {KERNEL}")
@@ -1637,6 +1698,7 @@ def install(options: Options, distro: Distro) -> None:
     install_configuration(options)
     install_idle_defaults(options)
     install_bluetooth(options)
+    install_usbip(options)
 
     print(
         "\nDone. Restart WSL so that the module, the groups and the environment take\n"
