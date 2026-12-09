@@ -371,6 +371,7 @@ environment.systemPackages =
     pkgs.alacritty # Super+T in niri's default config
     pkgs.fuzzel # Super+D
     pkgs.waybar # started by the default config
+    pkgs.xwayland-satellite # niri starts it for X11 apps
     (pkgs.writeShellScriptBin "custom-weaselway-session" ''
       export XDG_CURRENT_DESKTOP=niri
       exec niri --config ${niriConfig} "$@"
