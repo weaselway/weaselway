@@ -49,6 +49,30 @@ let
       "swrast"
     ];
   };
+
+  # patches/index.json, written by patches/weaselway-patches.py, lists each
+  # series and patch with the versions it applies to (since <= v < until).
+  patchIndex = builtins.fromJSON (builtins.readFile ../patches/index.json);
+  covers =
+    version: entry:
+    (entry.since == null || lib.versionAtLeast version entry.since)
+    && (entry.until == null || lib.versionOlder version entry.until);
+  seriesPatches =
+    project: version:
+    let
+      series = lib.filter (covers version) patchIndex.${project}.series;
+    in
+    if series == [ ] then
+      throw "weaselway has no ${project} patches for ${version}; port them with patches/weaselway-patches.py"
+    else
+      map (
+        patch:
+        # builtins.path, or every change to this repo would rebuild the package.
+        builtins.path {
+          name = baseNameOf patch.file;
+          path = ../patches + "/${patch.file}";
+        }
+      ) (lib.filter (covers version) (lib.head series).patches);
 in
 {
   # Not a replacement for pkgs.mesa, which would rebuild everything linking
@@ -97,113 +121,26 @@ in
     else
       prev.freerdp;
 
-  # The overview keeps its old size when the stage is resized, which the
-  # viewer does all the time. From main of github.com/weaselway/mutter.
+  # The compositors get the patch series in ../patches that covers their
+  # version (patches/README.md): mutter follows the viewer's resizes, KWin
+  # reports its damage, aquamarine and Hyprland follow mode changes, and
+  # KWin and Hyprland send no frame when only the cursor moved.
   mutter = prev.mutter.overrideAttrs (old: {
-    # builtins.path, or every change to this repo would rebuild mutter.
-    patches = (old.patches or [ ]) ++ [
-      (builtins.path {
-        name = "mutter-stage-relayout.patch";
-        path = ./mutter-stage-relayout.patch;
-      })
-      # A failed device open closed fd 0, which can be the KMS fd: GNOME hung
-      # when WSL's vgem came back through udev. Also from that main.
-      (builtins.path {
-        name = "mutter-kms-fd0.patch";
-        path = ./mutter-kms-fd0.patch;
-      })
-      # With 2+ monitors every view but the last had a viewport past its
-      # framebuffer; Intel Gen9's D3D12 driver squeezes such stencil-clipped
-      # draws, leaving trails while dragging windows.
-      (builtins.path {
-        name = "mutter-viewport-in-fb.patch";
-        path = ./mutter-viewport-in-fb.patch;
-      })
-    ];
+    patches = (old.patches or [ ]) ++ seriesPatches "mutter" old.version;
   });
-
-  # KWin reports its damage (FB_DAMAGE_CLIPS), so weaselwayd does not read
-  # back the whole screen. Backports of master of github.com/weaselway/kde-kwin,
-  # picked by KWin's version.
   kdePackages = prev.kdePackages.overrideScope (
     kfinal: kprev: {
-      kwin = kprev.kwin.overrideAttrs (
-        old:
-        let
-          series =
-            if lib.versionOlder old.version "6.7" then
-              "6.6"
-            else if lib.versionOlder old.version "6.8" then
-              "6.7"
-            else
-              "6.8";
-          patch =
-            name:
-            builtins.path {
-              name = "kwin-${name}.patch";
-              path = ./. + "/kwin-${series}-${name}.patch";
-            };
-        in
-        {
-          patches = (old.patches or [ ]) ++ [
-            (patch "fb-damage-clips")
-            # When no layer changed (a cursor move), commit only the CRTC, so
-            # dxgdrm does not send the unchanged primary plane as a frame.
-            (patch "crtc-only-commit")
-          ];
-        }
-      );
+      kwin = kprev.kwin.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ seriesPatches "kwin" old.version;
+      });
     }
   );
-
-  # Hyprland's backend ignores new modes of a connector that stays connected,
-  # so Hyprland does not follow the viewer's window size. Backport of main of
-  # github.com/weaselway/aquamarine, picked by aquamarine's version.
   aquamarine = prev.aquamarine.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [
-      (builtins.path {
-        name = "aquamarine-mode-changes.patch";
-        path =
-          if lib.versionOlder old.version "0.11" then
-            ./aquamarine-0.10-mode-changes.patch
-          else
-            ./aquamarine-0.11-mode-changes.patch;
-      })
-    ];
+    patches = (old.patches or [ ]) ++ seriesPatches "aquamarine" old.version;
   });
-
-  # Hyprland tests a larger mode with the last frame's smaller buffer, which
-  # dxgdrm rejects, so it could not grow. Backport of main of
-  # github.com/weaselway/Hyprland, picked by Hyprland's version.
-  # The second patch commits the buffer on screen again when nothing was
-  # damaged, so a cursor move does not send a full frame to the viewer. It
-  # exists for 0.53, 0.55 and 0.57, from the fork's weaselway-0.5x branches.
-  hyprland = prev.hyprland.overrideAttrs (
-    old:
-    let
-      minor = lib.versions.majorMinor old.version;
-    in
-    {
-      patches =
-        (old.patches or [ ])
-        ++ [
-          (builtins.path {
-            name = "hyprland-modeset-buffer-size.patch";
-            path =
-              if lib.versionOlder old.version "0.56" then
-                ./hyprland-0.55-modeset-buffer-size.patch
-              else if lib.versionOlder old.version "0.57" then
-                ./hyprland-0.56-modeset-buffer-size.patch
-              else
-                ./hyprland-0.57-modeset-buffer-size.patch;
-          })
-        ]
-        ++ lib.optional (builtins.elem minor [ "0.53" "0.55" "0.57" ]) (builtins.path {
-          name = "hyprland-front-buffer-recommit.patch";
-          path = ./. + "/hyprland-${minor}-front-buffer-recommit.patch";
-        });
-    }
-  );
+  hyprland = prev.hyprland.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ seriesPatches "hyprland" old.version;
+  });
 
   # The userspace half of dxgdrm's virtual display.
   weaselwayd = final.stdenv.mkDerivation {

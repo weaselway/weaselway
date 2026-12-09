@@ -11,6 +11,7 @@ on:
     paths:
       - distro/**
       - nix/*.patch
+      - patches/**
       - weaselwayd/**
       - bin/**
       - libexec/**
@@ -43,8 +44,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Type check and doctests
         run: |
-          pipx run mypy --strict distro/install.py
+          pipx run mypy --strict distro/install.py patches/*.py
           python3 -m doctest distro/install.py
+          python3 patches/weaselway-patches-test.py
 
   # The Flatpak GL extension builds in the Flatpak SDK, not against the
   # distro, so one Linux runner per runtime branch builds it for all and

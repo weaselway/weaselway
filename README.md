@@ -408,9 +408,10 @@ COSMIC runs as a custom session too. Its compositor, cosmic-comp, takes the
 GPU as a device number, and it keeps its first size when the viewer window
 changes size: it ignores new modes of a display that stays connected
 ([pop-os/cosmic-epoch#1351](https://github.com/pop-os/cosmic-epoch/issues/1351)).
-[nix/cosmic-comp-1.11-mode-changes.patch](nix/cosmic-comp-1.11-mode-changes.patch)
-fixes the resizing. weaselway does not apply it: copy it to `/etc/nixos` and
-add it in `configuration.nix`:
+The patch in [patches/cosmic-comp](patches/cosmic-comp), in the directory of
+your cosmic-comp release series (such as `1.11`), fixes the resizing.
+weaselway does not apply it: copy it to
+`/etc/nixos/cosmic-comp-mode-changes.patch` and add it in `configuration.nix`:
 
 ```nix
 services.desktopManager.cosmic.enable = true;
@@ -425,7 +426,7 @@ environment.systemPackages = [
 nixpkgs.overlays = [
   (final: prev: {
     cosmic-comp = prev.cosmic-comp.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ [ ./cosmic-comp-1.11-mode-changes.patch ];
+      patches = (old.patches or [ ]) ++ [ ./cosmic-comp-mode-changes.patch ];
       doCheck = false; # the test build needs more than 16 GB of memory
     });
   })

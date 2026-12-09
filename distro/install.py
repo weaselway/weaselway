@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import enum
 import hashlib
+import json
 import os
 import re
 import shlex
@@ -54,6 +55,9 @@ BLUETOOTH_URL: Final = "https://github.com/weaselway/weaselway/releases/latest/d
 PREFIX: Final = Path("/opt/weaselway")
 REPO: Final = Path(__file__).resolve().parent.parent
 NIX: Final = REPO / "nix"
+# The compositor patch series, with an index that weaselway-patches.py writes
+# (patches/README.md). nix/overlay.nix applies the same files.
+PATCHES: Final = REPO / "patches"
 BUILD: Final = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "weaselway-build"
 KERNEL: Final = os.uname().release
 
@@ -295,53 +299,9 @@ class Backport:
     patches: tuple[str, ...]
 
 
-# Patch files in nix/, the same ones nix/overlay.nix applies. A version outside
-# every range stops the script until a backport is added.
+# Patch files in nix/ for FreeRDP. A version outside every range stops the
+# script until a backport is added. The compositors' patches are in patches/.
 BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
-    # The overview keeps its old size when the viewer resizes the display, and a
-    # failed device open closed fd 0, which hung GNOME when WSL's vgem came back.
-    # From 50.4 on, each monitor's viewport stays inside its framebuffer, which
-    # Intel Gen9 GPUs need with several monitors; older releases lack the helper.
-    "mutter": [
-        Backport((50,), (50, 4), ("mutter-stage-relayout.patch", "mutter-kms-fd0.patch")),
-        Backport(
-            (50, 4),
-            (52,),
-            ("mutter-stage-relayout.patch", "mutter-kms-fd0.patch", "mutter-viewport-in-fb.patch"),
-        ),
-    ],
-    # KWin reports its damage (FB_DAMAGE_CLIPS), so weaselwayd does not read back
-    # the whole screen every frame.
-    "kwin": [
-        Backport((6, 6), (6, 7), ("kwin-6.6-fb-damage-clips.patch", "kwin-6.6-crtc-only-commit.patch")),
-        Backport((6, 7), (6, 8), ("kwin-6.7-fb-damage-clips.patch", "kwin-6.7-crtc-only-commit.patch")),
-        Backport((6, 8), (6, 9), ("kwin-6.8-fb-damage-clips.patch", "kwin-6.8-crtc-only-commit.patch")),
-    ],
-    # Hyprland follows the viewer's window size, and a cursor move does not send a
-    # full frame (front-buffer-recommit, for 0.53, 0.55 and 0.57 only).
-    "aquamarine": [
-        Backport((0, 10), (0, 11), ("aquamarine-0.10-mode-changes.patch",)),
-        Backport((0, 11), (0, 17), ("aquamarine-0.11-mode-changes.patch",)),
-    ],
-    "hyprland": [
-        Backport(
-            (0, 53),
-            (0, 54),
-            ("hyprland-0.55-modeset-buffer-size.patch", "hyprland-0.53-front-buffer-recommit.patch"),
-        ),
-        Backport((0, 54), (0, 55), ("hyprland-0.55-modeset-buffer-size.patch",)),
-        Backport(
-            (0, 55),
-            (0, 56),
-            ("hyprland-0.55-modeset-buffer-size.patch", "hyprland-0.55-front-buffer-recommit.patch"),
-        ),
-        Backport((0, 56), (0, 57), ("hyprland-0.56-modeset-buffer-size.patch",)),
-        Backport(
-            (0, 57),
-            (0, 58),
-            ("hyprland-0.57-modeset-buffer-size.patch", "hyprland-0.57-front-buffer-recommit.patch"),
-        ),
-    ],
     # FreeRDP's FFmpeg backend treats 16-bit PCM as unsigned, which garbles audio
     # both ways, until 3.34.2 (FreeRDP/FreeRDP#14492). Only where FreeRDP links
     # FFmpeg, see Distro.freerdp_uses_ffmpeg.
@@ -384,14 +344,12 @@ COMPOSITOR_PACKAGES: Final[Mapping[Desktop, Sequence[str]]] = {
 def backport_patches(package: str, version: str) -> list[Path]:
     """The patches for a version of a package, or an error if there are none.
 
-    >>> [p.name for p in backport_patches("kwin", "4:6.6.6-0ubuntu0.1")]
-    ['kwin-6.6-fb-damage-clips.patch', 'kwin-6.6-crtc-only-commit.patch']
-    >>> [p.name for p in backport_patches("mutter", "50.3-0ubuntu1")]
-    ['mutter-stage-relayout.patch', 'mutter-kms-fd0.patch']
-    >>> [p.name for p in backport_patches("mutter", "51.0-1")][-1]
-    'mutter-viewport-in-fb.patch'
-    >>> [p.name for p in backport_patches("aquamarine", "0.16.0")]
-    ['aquamarine-0.11-mode-changes.patch']
+    >>> [str(p.relative_to(PATCHES).parent) for p in backport_patches("kwin", "4:6.6.6-0ubuntu0.1")]
+    ['kwin/6.6', 'kwin/6.6']
+    >>> [len(backport_patches("mutter", v)) for v in ("50.3-0ubuntu1", "50.4-1", "51.0-1")]
+    [2, 3, 3]
+    >>> [p.parent.name for p in backport_patches("aquamarine", "0.16.0")]
+    ['0.16']
     >>> [len(backport_patches("hyprland", v)) for v in ("0.53.3+ds-4", "0.54.3", "0.57.2-1")]
     [2, 1, 2]
     >>> [len(backport_patches("freerdp", v)) for v in ("2:3.33.0-1", "2:3.33.1-2", "2:3.34.2-1", "2:3.35.0-1")]
@@ -401,12 +359,27 @@ def backport_patches(package: str, version: str) -> list[Path]:
     InstallError: weaselway has no patch for kwin 6.9.0 yet
     """
     upstream = upstream_version(version)
-    for backport in BACKPORTS[package]:
-        if backport.since <= upstream < backport.until:
-            return [NIX / name for name in backport.patches]
+    if package in BACKPORTS:
+        for backport in BACKPORTS[package]:
+            if backport.since <= upstream < backport.until:
+                return [NIX / name for name in backport.patches]
+        die(
+            f"weaselway has no patch for {package} {version} yet; "
+            f"add a backport to nix/ and to BACKPORTS in {Path(__file__).name}"
+        )
+
+    def covers(since: str | None, until: str | None) -> bool:
+        return (since is None or upstream_version(since) <= upstream) and (
+            until is None or upstream < upstream_version(until)
+        )
+
+    index = json.loads((PATCHES / "index.json").read_text())
+    for series in index[package]["series"]:
+        if covers(series["since"], series["until"]):
+            return [PATCHES / p["file"] for p in series["patches"] if covers(p["since"], p["until"])]
     die(
         f"weaselway has no patch for {package} {version} yet; "
-        f"add a backport to nix/ and to BACKPORTS in {Path(__file__).name}"
+        "port the patches with patches/weaselway-patches.py (patches/README.md)"
     )
 
 
