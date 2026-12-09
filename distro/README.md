@@ -252,19 +252,19 @@ distro moves to a Mesa series the fork has no branch for, the script stops
 with an error.
 
 The NixOS image patches the compositors, and the script does the same for the
-distro's packages, with the patches from [nix/](../nix):
+distro's packages, with the patches from [patches/](../patches/README.md)
+(FreeRDP's from [nix/](../nix)):
 
-- mutter (GNOME): `mutter-stage-relayout.patch` resizes the overview with the
-  viewer's window, and `mutter-kms-fd0.patch` keeps GNOME from hanging when
-  WSL's vgem device comes back. From mutter 50.4 on,
-  `mutter-viewport-in-fb.patch` keeps windows from leaving trails on Intel
+- mutter (GNOME): one patch resizes the overview with the viewer's window,
+  and one keeps GNOME from hanging when WSL's vgem device comes back. From
+  mutter 50.4 on, a third keeps windows from leaving trails on Intel
   HD/UHD 620/630 GPUs when the desktop has several monitors.
-- KWin (Plasma): the FB_DAMAGE_CLIPS backport for the KWin release. Without it
+- KWin (Plasma): a patch that reports damage with FB_DAMAGE_CLIPS. Without it
   KWin reports the whole screen as changed in every frame, and weaselwayd
   reads back all of it (`100% of the screen each` in the statistics line in
   `journalctl --user -u weaselwayd -f`). The second KWin patch keeps cursor
   moves from sending a frame to the viewer on every refresh.
-- aquamarine and Hyprland: the backports that let Hyprland follow the size of
+- aquamarine and Hyprland: the patches that let Hyprland follow the size of
   the viewer's window.
 - FreeRDP, on Arch only: `freerdp-dsp-ffmpeg-pcm-s16.patch`. Arch's FreeRDP
   uses FFmpeg for audio, which treats 16-bit PCM as unsigned, and audio and
@@ -294,8 +294,9 @@ version, since Mesa links against one LLVM version. pacman then reports a
 dependency conflict; run the script again, then the upgrade.
 
 The patches are made for specific releases. When the distro moves to a
-release that has no backport yet, the script stops with an error that names
-the package and the version.
+release that has no patch series yet, the script stops with an error that
+names the package and the version. Series for new releases are added as
+they come out; update weaselway and run the script again.
 
 ## Flatpak apps
 

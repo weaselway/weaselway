@@ -21,14 +21,16 @@ problems showed up there anyway:
 
 ## Decision
 
-- Each fix is a commit in a fork (`weaselway/mutter` `main`,
-  `weaselway/kde-kwin` `master`), kept in a form that can be submitted
-  upstream.
-- The image does not build the forks. The overlay applies the same commit as a
-  patch to nixpkgs' package: `nix/mutter-stage-relayout.patch`,
-  `nix/mutter-kms-fd0.patch` and `nix/mutter-viewport-in-fb.patch`, and for
-  KWin a backport per release (`kwin-6.6-…`, `kwin-6.7-…`, `kwin-6.8-…`),
-  picked by version. aquamarine and Hyprland follow the same rule (0030).
+- Each fix is a commit kept in a form that can be submitted upstream.
+- weaselway keeps the fixes as patch series in `patches/`: one series per
+  upstream release series (such as `kwin/6.8`) and one for upstream main,
+  managed by `patches/weaselway-patches.py` (`patches/README.md`). Until
+  2026-12 they were commits in forks (`weaselway/mutter`,
+  `weaselway/kde-kwin`), with a backport branch per release and a copy in
+  `nix/`; each new release meant a manual backport and export.
+- The image does not build upstream's main. The overlay applies the series
+  that covers nixpkgs' version, as listed in `patches/index.json`, to
+  nixpkgs' package. aquamarine and Hyprland follow the same rule (0030).
 - The patched mutter replaces `pkgs.mutter`, so gnome-shell links it. The
   patched KWin is only built when Plasma is enabled.
 
@@ -37,9 +39,13 @@ problems showed up there anyway:
 - Everything else in GNOME and Plasma comes from nixpkgs unchanged.
 - mutter, gnome-shell and KWin are not on cache.nixos.org and come from
   weaselway's cache (see 0017).
-- A nixpkgs update that moves KWin to a new release needs a new backport.
+- A nixpkgs update that moves a compositor to a new release needs a series
+  for it. A daily workflow ports the series to new upstream releases and
+  opens a pull request, or an issue when a patch conflicts.
 - The viewport patch only applies from mutter 50.4, which has the fractional
   viewport helper it builds on. `distro/install.py` leaves it out for 50.0 to
   50.3 (0036).
-- KWin's patch on `master` has only been compiled as the backports. Rotated
+- KWin's damage patch has only been compiled on releases. Its `main` series
+  sits on an older upstream commit, because upstream master merged the EGL
+  layer into `DrmPipelineLayer` and the patch needs a port by hand. Rotated
   outputs and direct scanout are untested with it.

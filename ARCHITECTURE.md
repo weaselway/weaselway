@@ -176,7 +176,7 @@ The NixOS image takes everything from the flake.
 | Mesa with the d3d12 changes | `weaselway/mesa`, the branch for nixpkgs' Mesa (see [Repositories](#repositories)) | user distro (`/run/opengl-driver`) |
 | dxgdrm kernel module | `weaselway/dxgdrm` flake | user distro kernel, loaded from the store |
 | weaselwayd | [weaselwayd/](weaselwayd) in this repo | user distro, as a unit of the user manager |
-| mutter | nixpkgs, plus three patches (`nix/mutter-*.patch`) | user distro (gnome-shell links it) |
+| mutter | nixpkgs, plus three patches (`patches/mutter`) | user distro (gnome-shell links it) |
 | KWin (optional) | nixpkgs, plus a damage patch picked by version | user distro |
 | aquamarine, Hyprland (optional) | nixpkgs, plus their patches, picked by version | user distro |
 | Windows viewer `sdl-freerdp.exe` | `weaselway/freerdp` flake, `packages.sdl-freerdp` | Windows, started from the store through interop |
@@ -219,42 +219,37 @@ mounts when the first `wsl.exe` of the other elevation starts.
 ### Compositor patches
 
 A compositor needs no patch to run on the virtual display. The patches the image carries fix
-problems that show up there but are unrelated to RDP:
+problems that show up there but are unrelated to RDP. They live in [patches/](patches/README.md)
+as one patch series per upstream release series plus one for upstream main, and the overlay
+applies the series that covers nixpkgs' version
+([0013](docs/adr/0013-compositor-patches-as-nixpkgs-patches.md)):
 
 - mutter: the overview keeps its old size when the stage is resized, which happens whenever the
   viewer's window is resized. A failed device open closed fd 0, which hung GNOME when WSL's vgem
   came back through udev. With several monitors, every view but the last had a viewport past its
-  framebuffer, which Intel Gen9's D3D12 driver draws squeezed, leaving trails. The fixes are the
-  three commits on `main` of `weaselway/mutter`, exported as `nix/mutter-stage-relayout.patch`,
-  `nix/mutter-kms-fd0.patch` and `nix/mutter-viewport-in-fb.patch`. The last one needs mutter
-  50.4 or newer.
+  framebuffer, which Intel Gen9's D3D12 driver draws squeezed, leaving trails. The viewport patch
+  needs mutter 50.4 or newer.
 - KWin: it told the kernel that the whole buffer changed, so every frame was read back in full. The
   first patch sets `FB_DAMAGE_CLIPS`, and leaves the clips out when a plane keeps its buffer, so
   dxgdrm does not take a cursor move for a new cursor image. When only the cursor moves, KWin
   still commits the primary plane again with its current buffer (upstream does this because amdgpu
   gives no valid page flip timestamp for a commit without a plane), and dxgdrm sends each such
-  commit to the viewer as a frame. The second patch commits only the CRTC in that case. Both are
-  commits on `master` of `weaselway/kde-kwin`, with backports on `weaselway-6.6.6` and
-  `weaselway-6.7.5`. The overlay picks the patches for KWin 6.6, 6.7 or
-  6.8 from `nix/kwin-*-fb-damage-clips.patch` and `nix/kwin-*-crtc-only-commit.patch`.
+  commit to the viewer as a frame. The second patch commits only the CRTC in that case.
 - aquamarine and Hyprland: Hyprland kept the size it started with, because aquamarine ignored new
   modes of a connector that stays connected, and Hyprland tested a larger mode with the last frame's
-  smaller buffer, which dxgdrm rejects. The fixes are commits on `main` of `weaselway/aquamarine`
-  and `weaselway/Hyprland` ([0030](docs/adr/0030-hyprland-follows-the-window-size.md)). The
-  overlay picks the aquamarine patch for 0.10, or for 0.11 and later, and the Hyprland patch for
-  0.55, 0.56, or 0.57 and later. No image includes Hyprland. The patches apply
-  when a configuration enables it.
+  smaller buffer, which dxgdrm rejects ([0030](docs/adr/0030-hyprland-follows-the-window-size.md)).
+  No image includes Hyprland. The patches apply when a configuration enables it.
 - Hyprland, cursor moves: when only the hardware cursor moved, Hyprland drew nothing into its next
   buffer and committed that buffer without damage clips. The kernel reads a new buffer without
   clips as a full-screen update, so dxgdrm sent a full frame to the viewer for each cursor move. A
   second Hyprland patch commits the buffer on screen again in that case; dxgdrm takes the same
-  buffer without clips for no change. The fix is a commit on `main` of `weaselway/Hyprland` and on
-  its `weaselway-0.53`, `weaselway-0.55` and `weaselway-0.57` branches; the overlay and the
-  installer have patches for these three versions. Other Hyprland versions run without it.
-  aquamarine needs no change for it.
+  buffer without clips for no change. The series for Hyprland 0.53, 0.55 and 0.57 and for main
+  have this patch; 0.54 and 0.56 run without it. aquamarine needs no change for it.
 
-[distro/install.py](distro/install.py) applies the same patch files, picked by version through
-`BACKPORTS` (see [Other distros](#other-distros)).
+[distro/install.py](distro/install.py) applies the same patch files (see
+[Other distros](#other-distros)). A daily workflow, `update-patches.yml`, ports the series to new
+upstream releases and to upstream main with `patches/weaselway-patches.py`. It opens a pull request
+for clean ports and an issue with the label `patch-conflict` for a patch that does not apply.
 
 ## Repositories
 
@@ -301,12 +296,10 @@ problems that show up there but are unrelated to RDP:
   - gfxredir with several pools, each window drawn from its own, and `/sdl-windows:<n>`, which
     shows the desktop as n monitors in n windows;
   - touchpad gestures, Alt+F4 sent to the session, and the signed 16-bit PCM fix.
-- **mutter**: `main` is upstream main plus the three fixes, kept in a form that can be submitted
-  upstream. The image does not build the fork. It applies the same commits to nixpkgs' mutter as
-  patches. The `*-wslg` branches contain the retired RDP backend, from which weaselwayd's RDP and audio
-  code was ported.
-- **kde-kwin**, **aquamarine** and **Hyprland**: see [Compositor patches](#compositor-patches). The
-  image applies the backports as patches.
+- **mutter**, **kde-kwin**, **aquamarine** and **Hyprland**: forks that weaselway no longer uses.
+  The compositor patches moved to `patches/` (see [Compositor patches](#compositor-patches)).
+  The `*-wslg` branches of mutter contain the retired RDP backend, from which weaselwayd's RDP and
+  audio code was ported.
 - **NixOS-WSL**: upstream, used unmodified as a flake input.
 
 ## Flake layout
@@ -628,9 +621,9 @@ since the fork has the upstream fixes they carry. Each edit stops the script whe
 longer matches. Mesa builds after the compositors: their build dependencies pull Mesa's `-devel`
 packages, which require the distro's Mesa of the same version.
 
-The compositor packages get the same patches from `nix/` as the overlay, picked by the upstream
-version through `BACKPORTS` in the script. On Ubuntu the script builds the source package from
-`apt-get source` with a `+weaselway1` version; on Fedora it builds the source RPM from `dnf
+The compositor packages get the same patch series as the overlay, picked by the upstream version
+from `patches/index.json`. FreeRDP's patches are in `nix/`, picked through `BACKPORTS`. On Ubuntu
+the script builds the source package from `apt-get source` with a `+weaselway1` version; on Fedora it builds the source RPM from `dnf
 download --source`, with the patches applied at the start of `%build` and `.weaselway1` appended to
 `Release`; on Arch it builds Arch's PKGBUILD at the repository's version, patches the tree after
 Arch's own `prepare()` (`makepkg --nobuild`, then `--noextract`) and appends `.1` to `pkgrel`. A
@@ -928,8 +921,9 @@ when working on the code.
   runs inside. `ww-start-session` therefore starts a hidden `wsl.exe` that loops while the session
   unit is active. It is started through PowerShell so that it is not attached to the terminal's
   console, which would take it along when closed.
-- KWin's patch on `master` has only been built as the 6.6, 6.7 and 6.8 backports. Rotated outputs
-  and direct scanout are untested with it.
+- KWin's damage patch has only been built on 6.6, 6.7 and 6.8. Its `main` series sits on an older
+  upstream commit, since upstream merged the EGL layer into `DrmPipelineLayer`; the patch needs a
+  port by hand. Rotated outputs and direct scanout are untested with it.
 - PipeWire runs without realtime scheduling. rtkit is enabled and running, but `data-loop.0` stays
   at `SCHED_OTHER`.
 - dxgdrm's udev rule is not always applied in time. On one boot the render node had mode `0666`, as

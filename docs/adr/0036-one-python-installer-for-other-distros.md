@@ -21,9 +21,10 @@ features such as the Flatpak GL extension existed on one distro only.
   Bluetooth) works on every distro, except Hyprland on Fedora, which has no
   Hyprland packages. Options not given on the command line
   are asked for; without a terminal the script stops instead.
-- The compositor packages get the patches from `nix/` that the overlay
-  applies, picked by upstream version in `BACKPORTS`. A version without a
-  backport stops the script. Ubuntu builds the source package with a
+- The compositor packages get the same patch series as the overlay, from
+  `patches/index.json`, picked by upstream version (0013). A version that no
+  series covers stops the script. FreeRDP's patches stay in `nix/`, picked
+  in `BACKPORTS`. Ubuntu builds the source package with a
   `+weaselway1` version, Arch builds its PKGBUILD with `.1` appended to
   `pkgrel` and patches the tree between `makepkg --nobuild` and
   `--noextract`, so Arch's own `prepare()` stays untouched. makepkg has no
@@ -42,8 +43,8 @@ features such as the Flatpak GL extension existed on one distro only.
 
 - The script holds the patched packages (0040), so they get the distro's
   updates only when it runs again.
-- New compositor releases need a backport in `nix/` and an entry in
-  `BACKPORTS`, as in the overlay.
+- New compositor releases need a patch series, as in the overlay; the
+  daily patch update makes it when the patches apply cleanly.
 - `--bluetooth` only works with a release that has the tarballs, the first
   one after this change.
 - Releases carry the Bluetooth tarballs besides the two images (0027).

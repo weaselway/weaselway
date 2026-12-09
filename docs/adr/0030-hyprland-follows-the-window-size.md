@@ -30,13 +30,11 @@ preferred mode.
 - Hyprland keeps the present buffer for a test only if it also has the
   swapchain's size, which is the mode's. Otherwise it attaches one from the
   swapchain.
-- Each fix is a commit on `main` of a fork (`weaselway/aquamarine`,
-  `weaselway/Hyprland`), kept in a form that can be submitted upstream. The
-  overlay applies backports to nixpkgs' packages, picked by version, as for
-  KWin (see 0013): `nix/aquamarine-0.10-mode-changes.patch` and
-  `nix/aquamarine-0.11-mode-changes.patch` (0.11 and later), and
-  `nix/hyprland-0.55-modeset-buffer-size.patch`, `0.56` and `0.57` (0.57
-  and later).
+- Each fix is a commit kept in a form that can be submitted upstream, in
+  the patch series `patches/aquamarine` and `patches/hyprland` (one per
+  release series, from aquamarine 0.10 and Hyprland 0.53, and one for
+  upstream main). The overlay applies the series that covers nixpkgs'
+  version, as for KWin (see 0013).
 - dxgdrm does not report the connector as disconnected and connected again
   instead. Every compositor would tear down and recreate its output on each
   resize. Nor does it accept a primary plane smaller than the CRTC: weaselwayd
@@ -48,4 +46,5 @@ preferred mode.
 - aquamarine and Hyprland are rebuilt. Neither is on cache.nixos.org; CI
   builds both on both channels and pushes them to weaselway's cache.
 - A nixpkgs update that moves aquamarine or Hyprland to a new release needs
-  new backports. CI fails such an update until they exist.
+  a series for it. CI fails such an update until the series exists. The
+  daily patch update adds the series when the patches apply cleanly.
