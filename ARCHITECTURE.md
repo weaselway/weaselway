@@ -611,10 +611,10 @@ CachyOS distro, with the steps in [distro/README.md](distro/README.md). It is on
 without dependencies beyond the standard library, typed and checked with `mypy --strict`. A
 `Distro` class per package manager (`Ubuntu`, `Fedora`, `Arch`) installs packages, rebuilds a
 source package with weaselway's changes, and holds the rebuilt packages; everything else is shared.
-GNOME, Plasma or Hyprland (not on Fedora) and PipeWire come from the distro. The script compiles
-weaselwayd, and downloads a dxgdrm release for the running kernel and a viewer release into
-`/opt/weaselway`. It installs the same units, environment files and PipeWire drop-in as the NixOS
-module. On Ubuntu an apt pin keeps out the packages the desktops recommend that do not work in WSL,
+GNOME, Plasma, Hyprland (not on Fedora) or niri (not on Ubuntu) and PipeWire come from the
+distro. The script compiles weaselwayd, and downloads a dxgdrm release for the running kernel and
+a viewer release into `/opt/weaselway`. It installs the same units, environment files and
+PipeWire drop-in as the NixOS module. On Ubuntu an apt pin keeps out the packages the desktops recommend that do not work in WSL,
 GDM, SDDM and NetworkManager among them.
 
 Mesa is rebuilt from the distro's source package with the upstream tarball replaced by

@@ -363,6 +363,11 @@ chooses the GPU for one session only.
   they get the distro's updates only when you run the script again.
 - usbipd auto-attach (`weaselway.usbip.devices`) is not set up. Attach
   devices by hand with `usbipd attach --wsl`.
+- The viewer runs from `/opt/weaselway/viewer` over `\\wsl.localhost`.
+  `weaselway.viewer.copyTo` has no counterpart here. To run a copy from a
+  Windows directory, set `WEASELWAY_VIEWER` to its path in the distro.
+- `--flatpak` has no counterpart in the NixOS image, whose Flatpak apps get
+  the runtime's Mesa without d3d12.
 - Other compositors work through
   [custom sessions](../README.md#other-compositors) once you install them.
 

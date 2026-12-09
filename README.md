@@ -330,13 +330,15 @@ desktop does not work in them.
 your `PATH`. It runs in the same logind session on the seat as the built-in
 sessions, so the compositor it starts gets the display and the input devices.
 The script sets the environment the compositor needs and ends by executing
-it:
+it. It points the compositor at dxgdrm's card, since from kernel 6.18.54.1 on
+`card0` belongs to WSL's vgem (a virtual graphics device that cannot render):
 
 ```nix
 environment.systemPackages = [
   pkgs.sway
   (pkgs.writeShellScriptBin "custom-weaselway-session" ''
     export XDG_CURRENT_DESKTOP=sway
+    export WLR_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card
     exec sway "$@"
   '')
 ];
@@ -348,10 +350,8 @@ the session starts.
 
 To make a custom session the default, set `weaselway.session = "custom"`.
 
-niri needs one setting for weaselway: the GPU to render on. `card0` belongs
-to WSL's vgem (a virtual graphics device that cannot render), so point niri
-at dxgdrm's render node instead. This configuration builds niri's default
-config with that setting added:
+niri takes the GPU from its config instead of the environment. This
+configuration builds niri's default config with dxgdrm's render node added:
 
 ```nix
 environment.systemPackages =
