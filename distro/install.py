@@ -343,17 +343,19 @@ BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
         ),
     ],
     # FreeRDP's FFmpeg backend treats 16-bit PCM as unsigned, which garbles audio
-    # both ways. Only where FreeRDP links FFmpeg, see Distro.freerdp_uses_ffmpeg.
+    # both ways, until 3.34.2 (FreeRDP/FreeRDP#14492). Only where FreeRDP links
+    # FFmpeg, see Distro.freerdp_uses_ffmpeg.
     # From 3.33.1 on, its SDL3 client names events that SDL 3.4.22 lacks and does
-    # not build with it; upstream's fix (not in nix/overlay.nix) is in no release yet.
+    # not build with it, until 3.34.2 (not in nix/overlay.nix). From 3.34.2 on
+    # FreeRDP needs no patch, and the script does not rebuild it.
     "freerdp": [
         Backport((3,), (3, 33, 1), ("freerdp-dsp-ffmpeg-pcm-s16.patch",)),
         Backport(
             (3, 33, 1),
-            (3, 35),
+            (3, 34, 2),
             ("freerdp-dsp-ffmpeg-pcm-s16.patch", "freerdp-sdl-3.4.22-events.patch"),
         ),
-        Backport((3, 35), (4,), ("freerdp-dsp-ffmpeg-pcm-s16.patch",)),
+        Backport((3, 34, 2), (4,), ()),
     ],
 }
 
@@ -392,8 +394,8 @@ def backport_patches(package: str, version: str) -> list[Path]:
     ['aquamarine-0.11-mode-changes.patch']
     >>> [len(backport_patches("hyprland", v)) for v in ("0.53.3+ds-4", "0.54.3", "0.57.2-1")]
     [2, 1, 2]
-    >>> [len(backport_patches("freerdp", v)) for v in ("2:3.33.0-1", "2:3.33.1-2", "2:3.35.0-1")]
-    [1, 2, 1]
+    >>> [len(backport_patches("freerdp", v)) for v in ("2:3.33.0-1", "2:3.33.1-2", "2:3.34.2-1", "2:3.35.0-1")]
+    [1, 2, 0, 0]
     >>> backport_patches("kwin", "6.9.0")  # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
     InstallError: weaselway has no patch for kwin 6.9.0 yet
@@ -1082,6 +1084,11 @@ class Arch(Distro):
             srcinfo.setdefault(key, value)
         version = srcinfo["pkgver"]
         patches, digest = weaselway_changes(package, version)
+        if not patches and package != "mesa":
+            # The repository's package then replaces an earlier rebuild.
+            print(f"{package} {version} needs no weaselway patch")
+            self.stamp(package).unlink(missing_ok=True)
+            return []
         # A sub-release above the repository's, so an upgrade does not replace
         # the patched package until Arch rebuilds or updates it.
         pkgrel = f"{srcinfo['pkgrel']}.1"

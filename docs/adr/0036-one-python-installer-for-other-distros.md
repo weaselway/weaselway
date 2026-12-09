@@ -28,7 +28,8 @@ features such as the Flatpak GL extension existed on one distro only.
   `pkgrel` and patches the tree between `makepkg --nobuild` and
   `--noextract`, so Arch's own `prepare()` stays untouched. makepkg has no
   directory for user patches.
-- FreeRDP is rebuilt only where it links FFmpeg (Arch), for the PCM fix.
+- FreeRDP is rebuilt only where it links FFmpeg (Arch), for the PCM fix,
+  and only before 3.34.2, which has the fix.
   The drdynvc patch from #10 is gone: weaselwayd has not called
   `drdynvc_server_start` since `187b0ea`.
 - The Bluetooth modules need wsl-kernel's toolchain and prepared trees, which

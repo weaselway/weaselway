@@ -87,10 +87,15 @@ in
   });
 
   # FreeRDP's FFmpeg backend treats 16-bit PCM as unsigned, which garbles
-  # audio both ways. Only weaselwayd links this one.
-  weaselway-freerdp = prev.freerdp.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./freerdp-dsp-ffmpeg-pcm-s16.patch ];
-  });
+  # audio both ways. Only weaselwayd links this one. Fixed upstream in 3.34.2
+  # (FreeRDP/FreeRDP#14492).
+  weaselway-freerdp =
+    if lib.versionOlder prev.freerdp.version "3.34.2" then
+      prev.freerdp.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./freerdp-dsp-ffmpeg-pcm-s16.patch ];
+      })
+    else
+      prev.freerdp;
 
   # The overview keeps its old size when the stage is resized, which the
   # viewer does all the time. From main of github.com/weaselway/mutter.

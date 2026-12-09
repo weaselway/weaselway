@@ -150,7 +150,8 @@ The script changes the system in these places:
   repository for Firefox. It also enables source packages (`deb-src`) in
   `/etc/apt/sources.list.d/ubuntu.sources` for the build dependencies.
 - It rebuilds the Mesa and compositor packages and holds them, see
-  [Patched packages](#patched-packages). On Arch it also rebuilds FreeRDP.
+  [Patched packages](#patched-packages). On Arch it also rebuilds FreeRDP
+  before 3.34.2.
   Mesa's packages for drivers weaselway does not build, such as OpenCL or the
   Vulkan drivers for other GPUs, are removed.
 - It removes `/opt/weaselway/mesa`, where earlier versions of the script
@@ -270,8 +271,8 @@ distro's packages, with the patches from [nix/](../nix):
   the microphone are garbled without the patch. Ubuntu's FreeRDP is built
   without FFmpeg, and so is Fedora's. From FreeRDP 3.33.1 on, `freerdp-sdl-3.4.22-events.patch`
   lets the package build with SDL 3.4.22, which lacks four events FreeRDP's
-  SDL3 client expects in that version. The patch is upstream's fix, which
-  no FreeRDP release has yet.
+  SDL3 client expects in that version. FreeRDP 3.34.2 has both fixes, and
+  the script then leaves Arch's package as it is.
 
 On Ubuntu the script downloads the source package with `apt-get source`,
 applies the patches and builds the packages with `dpkg-buildpackage`; the

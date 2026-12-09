@@ -22,7 +22,8 @@ module-rdp-source, which had a socket protocol of their own.
   (`audio.c`), and retries when PipeWire is not up or restarts.
 - weaselwayd links a FreeRDP with a patch for its FFmpeg DSP backend, which
   treated 16-bit PCM as unsigned and made speech unintelligible
-  (`weaselway-freerdp`).
+  (`weaselway-freerdp`). FreeRDP 3.34.2 has the fix, and the patch applies
+  only to older versions.
 
 ## Consequences
 

@@ -349,8 +349,8 @@ affect ([0015](docs/adr/0015-forks-fetched-with-git.md)).
   images on the clipboard, and libwayland-client for the clipboard of compositors other than
   mutter. The build runs `make check`.
 - `weaselway-freerdp`: nixpkgs' freerdp plus
-  [nix/freerdp-dsp-ffmpeg-pcm-s16.patch](nix/freerdp-dsp-ffmpeg-pcm-s16.patch). Only weaselwayd
-  links it.
+  [nix/freerdp-dsp-ffmpeg-pcm-s16.patch](nix/freerdp-dsp-ffmpeg-pcm-s16.patch) before FreeRDP
+  3.34.2, which has the fix. Only weaselwayd links it.
 - `weaselway-viewer`: `freerdp.packages.<build system>.sdl-freerdp`. The outputs are Windows
   binaries, so the build platform does not matter.
 - `weaselway-scripts`: `ww-start-session`, `ww-start-viewer`, `ww-install-viewer-link` and
@@ -639,8 +639,9 @@ the packages installed from the build, so a rerun only rebuilds when one changed
 the script holds the rebuilt packages (`apt-mark hold`, `dnf versionlock`, or a marked `IgnorePkg`
 line in `/etc/pacman.conf`), and a rerun releases the holds first. Arch's FreeRDP links FFmpeg and
 gets `freerdp-dsp-ffmpeg-pcm-s16.patch` the same way; Ubuntu's and Fedora's do not link it. FreeRDP
-3.33.1 to 3.34 also gets `freerdp-sdl-3.4.22-events.patch`: their SDL3 client names events that
-Arch's SDL 3.4.22 lacks and does not build. The overlay does not need it.
+3.33.1 to 3.34.1 also gets `freerdp-sdl-3.4.22-events.patch`: their SDL3 client names events that
+Arch's SDL 3.4.22 lacks and does not build. The overlay does not need it. FreeRDP 3.34.2 has both
+fixes, and the script does not rebuild it.
 
 With `--bluetooth` the script installs the Bluetooth modules from `nix/bluetooth-modules.nix`,
 which `release-image.yml` attaches to every release as `wsl-bluetooth-<kernel>.tar.gz`, and loads
@@ -882,7 +883,8 @@ These decisions and fixes are easy to undo by accident.
   `freerdp_dsp_encode()`, even when source and target format are identical, so every sample was
   shifted by 32768 and speech was unintelligible. The microphone (audin, in the decode direction)
   was affected in the same way. The fix is the patch in `weaselway-freerdp`, which weaselwayd links,
-  and a commit on `main` of `weaselway/freerdp`. A small C program against `libfreerdp3` reproduced
+  and a commit on `main` of `weaselway/freerdp`. Upstream has the same fix since 3.34.2
+  ([FreeRDP#14492](https://github.com/FreeRDP/FreeRDP/pull/14492)). A small C program against `libfreerdp3` reproduced
   the shift and confirmed byte-identical output with the fix.
 
 ## Known issues
