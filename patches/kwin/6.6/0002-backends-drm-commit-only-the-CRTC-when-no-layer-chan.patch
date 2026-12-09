@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Tue, 8 Dec 2026 20:43:15 +0100
+Subject: [PATCH] backends/drm: commit only the CRTC when no layer changed
+
+When nothing needs repainting, DrmPipeline::present re-commits the
+primary plane with its current buffer, as a workaround for amdgpu not
+giving a valid page flip timestamp otherwise. On dxgdrm each such commit
+sends a frame to the viewer: a pointer move over a static screen sent
+about 50 empty frames per second.
+
+Weaselway runs only on dxgdrm, which completes the page flip event on
+the next vblank without a plane update. Put the CRTC ACTIVE property
+into the commit instead: the kernel needs a CRTC for the event, and
+setting ACTIVE to its current value is not a modeset.
+---
+ src/backends/drm/drm_pipeline.cpp | 9 ++++-----
+ 1 file changed, 4 insertions(+), 5 deletions(-)
+
+diff --git a/src/backends/drm/drm_pipeline.cpp b/src/backends/drm/drm_pipeline.cpp
+index 9fec282d10a7..8384014e5334 100644
+--- a/src/backends/drm/drm_pipeline.cpp
++++ b/src/backends/drm/drm_pipeline.cpp
+@@ -78,11 +78,10 @@ DrmPipeline::Error DrmPipeline::present(const QList<OutputLayer *> &layersToUpda
+             }
+         }
+         if (layersToUpdate.isEmpty()) {
+-            // work around amdgpu not giving us a valid pageflip timestamp
+-            // if the commit doesn't contain a drm plane
+-            if (Error err = prepareAtomicPlane(partialUpdate.get(), m_pending.layers.front()->plane(), m_pending.layers.front(), frame); err != Error::None) {
+-                return err;
+-            }
++            // weaselway: re-committing the primary plane makes dxgdrm send a frame to the
++            // viewer; the page flip event only needs a CRTC in the commit, and setting
++            // ACTIVE to its current value is no modeset
++            partialUpdate->addProperty(m_pending.crtc->active, 1);
+         }
+         if (m_pending.needsModesetProperties && !prepareAtomicModeset(partialUpdate.get())) {
+             return Error::InvalidArguments;

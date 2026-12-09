@@ -1,0 +1,62 @@
+{
+  "upstream": "https://github.com/hyprwm/Hyprland.git",
+  "branch": "main",
+  "tag": "v{version}",
+  "unit": 2,
+  "series": [
+    {
+      "name": "main",
+      "base": "31a1bc95f0ea69e4346ab250964af92a0aac57e8"
+    },
+    {
+      "name": "0.57",
+      "base": "v0.57.2",
+      "since": "0.57",
+      "until": "0.58"
+    },
+    {
+      "name": "0.56",
+      "base": "v0.56.2",
+      "since": "0.56",
+      "until": "0.57"
+    },
+    {
+      "name": "0.55",
+      "base": "v0.55.4",
+      "since": "0.55",
+      "until": "0.56"
+    },
+    {
+      "name": "0.54",
+      "base": "v0.54.3",
+      "since": "0.54",
+      "until": "0.55"
+    },
+    {
+      "name": "0.53",
+      "base": "v0.53.3",
+      "since": "0.53",
+      "until": "0.54"
+    }
+  ],
+  "patches": [
+    {
+      "subject": "monitor: replace a buffer of the wrong size for a modeset test"
+    },
+    {
+      "subject": "renderer: commit the front buffer again when nothing was damaged"
+    }
+  ],
+  "skips": [
+    {
+      "series": "0.56",
+      "subject": "renderer: commit the front buffer again when nothing was damaged",
+      "why": "not ported: the render loop differs from 0.55 and 0.57; the old nix/ patches did not cover this version either"
+    },
+    {
+      "series": "0.54",
+      "subject": "renderer: commit the front buffer again when nothing was damaged",
+      "why": "not ported: the render loop differs from 0.55 and 0.57; the old nix/ patches did not cover this version either"
+    }
+  ]
+}

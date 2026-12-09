@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Tue, 8 Dec 2026 22:50:32 +0100
+Subject: [PATCH] renderer: commit the front buffer again when nothing was
+ damaged
+
+When only the hardware cursor moved, renderMonitor took the next
+swapchain buffer, drew nothing into it and committed it with empty
+damage. KMS reads a new buffer without damage clips as a full-screen
+update, so drivers that use FB_DAMAGE_CLIPS (virtual GPUs, USB displays,
+PSR2 panels) update the whole screen for every cursor move.
+
+Commit the buffer that is on screen again instead. The commit still
+carries a buffer, so it stays non-blocking and keeps its page-flip
+event and the frame pacing.
+---
+ src/render/Renderer.cpp | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/src/render/Renderer.cpp b/src/render/Renderer.cpp
+index 6a24c0d3cb12..07c40bdfa379 100644
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -1341,6 +1341,33 @@ void CHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
+         return;
+     }
+ 
++    // Nothing changed since the last frame, for example only the hardware cursor moved: commit the buffer on
++    // screen again. Rendering into the next swapchain buffer would commit a new buffer with empty damage, which
++    // the kernel treats as a full-screen update.
++    if (const auto FRONT = pMonitor->m_output->state->state().buffer; commit && FRONT && pMonitor->m_output->swapchain->contains(FRONT) && !pMonitor->m_damage.hasChanged() &&
++        pMonitor->m_forceFullFrames == 0 && *PDAMAGETRACKINGMODE == DAMAGE_TRACKING_FULL && !*PDAMAGEBLINK && damageBlinkCleanup == 0 && *PDEBUGOVERLAY != 1 && !shouldTear &&
++        ZOOMFACTOR == 1.f && pMonitor->m_zoomAnimProgress->value() == 1) {
++        if (!pMonitor->isMirror()) {
++            sendFrameEventsToWorkspace(pMonitor, pMonitor->m_activeWorkspace, NOW);
++            if (pMonitor->m_activeSpecialWorkspace)
++                sendFrameEventsToWorkspace(pMonitor, pMonitor->m_activeSpecialWorkspace, NOW);
++        }
++
++        pMonitor->m_output->state->resetExplicitFences();
++        pMonitor->m_output->state->setBuffer(FRONT);
++        pMonitor->m_output->state->setPresentationMode(Aquamarine::eOutputPresentationMode::AQ_OUTPUT_PRESENTATION_VSYNC);
++
++        // not commitPendingAndDoExplicitSync: on failure it rolls the swapchain back, but we took no buffer from it
++        const bool OK = pMonitor->m_state.commit();
++        if (!OK)
++            pMonitor->m_damage.damageEntire();
++
++        if (!OK || *PVFR == 0 || pMonitor->m_pendingFrame)
++            g_pCompositor->scheduleFrameForMonitor(pMonitor, Aquamarine::IOutput::AQ_SCHEDULE_RENDER_MONITOR);
++        pMonitor->m_pendingFrame = false;
++        return;
++    }
++
+     EMIT_HOOK_EVENT("render", RENDER_PRE);
+ 
+     pMonitor->m_renderingActive = true;

@@ -1,0 +1,60 @@
+{
+  "upstream": "https://github.com/hyprwm/aquamarine.git",
+  "branch": "main",
+  "tag": "v{version}",
+  "unit": 2,
+  "series": [
+    {
+      "name": "main",
+      "base": "409a243871a540c75d3c9be79a074469075f26fe"
+    },
+    {
+      "name": "0.16",
+      "base": "v0.16.0",
+      "since": "0.16",
+      "until": "0.17"
+    },
+    {
+      "name": "0.15",
+      "base": "v0.15.1",
+      "since": "0.15",
+      "until": "0.16"
+    },
+    {
+      "name": "0.14",
+      "base": "v0.14.0",
+      "since": "0.14",
+      "until": "0.15"
+    },
+    {
+      "name": "0.13",
+      "base": "v0.13.0",
+      "since": "0.13",
+      "until": "0.14"
+    },
+    {
+      "name": "0.12",
+      "base": "v0.12.1",
+      "since": "0.12",
+      "until": "0.13"
+    },
+    {
+      "name": "0.11",
+      "base": "v0.11.0",
+      "since": "0.11",
+      "until": "0.12"
+    },
+    {
+      "name": "0.10",
+      "base": "v0.10.0",
+      "since": "0.10",
+      "until": "0.11"
+    }
+  ],
+  "patches": [
+    {
+      "subject": "drm: pick up mode changes of connected connectors"
+    }
+  ],
+  "skips": []
+}

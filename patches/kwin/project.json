@@ -1,0 +1,40 @@
+{
+  "upstream": "https://github.com/KDE/kwin.git",
+  "branch": "master",
+  "tag": "v{version}",
+  "exclude": "\\.9\\d$",
+  "unit": 2,
+  "series": [
+    {
+      "name": "main",
+      "base": "0be32096d8af3fa47eecfa585a938f91c3a27f3a"
+    },
+    {
+      "name": "6.8",
+      "base": "v6.8.4",
+      "since": "6.8",
+      "until": "6.9"
+    },
+    {
+      "name": "6.7",
+      "base": "v6.7.6",
+      "since": "6.7",
+      "until": "6.8"
+    },
+    {
+      "name": "6.6",
+      "base": "v6.6.7",
+      "since": "6.6",
+      "until": "6.7"
+    }
+  ],
+  "patches": [
+    {
+      "subject": "backends/drm: report damage to the kernel with FB_DAMAGE_CLIPS"
+    },
+    {
+      "subject": "backends/drm: commit only the CRTC when no layer changed"
+    }
+  ],
+  "skips": []
+}

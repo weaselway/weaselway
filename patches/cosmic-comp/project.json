@@ -1,0 +1,30 @@
+{
+  "upstream": "https://github.com/pop-os/cosmic-comp.git",
+  "branch": "master",
+  "tag": "epoch-{version}",
+  "unit": 2,
+  "series": [
+    {
+      "name": "main",
+      "base": "4e0995f9a3784d5fc24401c4f5fdaf19664f9943"
+    },
+    {
+      "name": "1.12",
+      "base": "epoch-1.12.0",
+      "since": "1.12",
+      "until": "1.13"
+    },
+    {
+      "name": "1.11",
+      "base": "epoch-1.11.0",
+      "since": "1.11",
+      "until": "1.12"
+    }
+  ],
+  "patches": [
+    {
+      "subject": "kms: pick up mode changes of connected connectors"
+    }
+  ],
+  "skips": []
+}

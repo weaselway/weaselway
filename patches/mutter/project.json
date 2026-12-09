@@ -1,0 +1,38 @@
+{
+  "upstream": "https://github.com/GNOME/mutter.git",
+  "branch": "main",
+  "tag": "{version}",
+  "unit": 1,
+  "series": [
+    {
+      "name": "main",
+      "base": "fda760cace8a8bbca4ee9e0b267d406f8a7184fe"
+    },
+    {
+      "name": "51",
+      "base": "51.2",
+      "since": "51",
+      "until": "52"
+    },
+    {
+      "name": "50",
+      "base": "50.7",
+      "since": "50",
+      "until": "51"
+    }
+  ],
+  "patches": [
+    {
+      "subject": "stage: Relayout top-level actors when the stage is resized"
+    },
+    {
+      "subject": "kms/impl-device: Don't close fd 0 when init fails"
+    },
+    {
+      "subject": "clutter/stage: Keep the GL viewport inside the view's framebuffer",
+      "why": "older releases lack the fractional viewport helper it uses",
+      "since": "50.4"
+    }
+  ],
+  "skips": []
+}

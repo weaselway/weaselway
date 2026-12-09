@@ -1,0 +1,300 @@
+{
+  "aquamarine": {
+    "series": [
+      {
+        "name": "0.10",
+        "since": "0.10",
+        "until": "0.11",
+        "patches": [
+          {
+            "file": "aquamarine/0.10/0001-drm-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.11",
+        "since": "0.11",
+        "until": "0.12",
+        "patches": [
+          {
+            "file": "aquamarine/0.11/0001-drm-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.12",
+        "since": "0.12",
+        "until": "0.13",
+        "patches": [
+          {
+            "file": "aquamarine/0.12/0001-drm-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.13",
+        "since": "0.13",
+        "until": "0.14",
+        "patches": [
+          {
+            "file": "aquamarine/0.13/0001-drm-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.14",
+        "since": "0.14",
+        "until": "0.15",
+        "patches": [
+          {
+            "file": "aquamarine/0.14/0001-drm-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.15",
+        "since": "0.15",
+        "until": "0.16",
+        "patches": [
+          {
+            "file": "aquamarine/0.15/0001-drm-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.16",
+        "since": "0.16",
+        "until": "0.17",
+        "patches": [
+          {
+            "file": "aquamarine/0.16/0001-drm-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      }
+    ]
+  },
+  "cosmic-comp": {
+    "series": [
+      {
+        "name": "1.11",
+        "since": "1.11",
+        "until": "1.12",
+        "patches": [
+          {
+            "file": "cosmic-comp/1.11/0001-kms-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "1.12",
+        "since": "1.12",
+        "until": "1.13",
+        "patches": [
+          {
+            "file": "cosmic-comp/1.12/0001-kms-pick-up-mode-changes-of-connected-connectors.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      }
+    ]
+  },
+  "hyprland": {
+    "series": [
+      {
+        "name": "0.53",
+        "since": "0.53",
+        "until": "0.54",
+        "patches": [
+          {
+            "file": "hyprland/0.53/0001-monitor-replace-a-buffer-of-the-wrong-size-for-a-mod.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "hyprland/0.53/0002-renderer-commit-the-front-buffer-again-when-nothing-.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.54",
+        "since": "0.54",
+        "until": "0.55",
+        "patches": [
+          {
+            "file": "hyprland/0.54/0001-monitor-replace-a-buffer-of-the-wrong-size-for-a-mod.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.55",
+        "since": "0.55",
+        "until": "0.56",
+        "patches": [
+          {
+            "file": "hyprland/0.55/0001-monitor-replace-a-buffer-of-the-wrong-size-for-a-mod.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "hyprland/0.55/0002-renderer-commit-the-front-buffer-again-when-nothing-.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.56",
+        "since": "0.56",
+        "until": "0.57",
+        "patches": [
+          {
+            "file": "hyprland/0.56/0001-monitor-replace-a-buffer-of-the-wrong-size-for-a-mod.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "0.57",
+        "since": "0.57",
+        "until": "0.58",
+        "patches": [
+          {
+            "file": "hyprland/0.57/0001-monitor-replace-a-buffer-of-the-wrong-size-for-a-mod.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "hyprland/0.57/0002-renderer-commit-the-front-buffer-again-when-nothing-.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      }
+    ]
+  },
+  "kwin": {
+    "series": [
+      {
+        "name": "6.6",
+        "since": "6.6",
+        "until": "6.7",
+        "patches": [
+          {
+            "file": "kwin/6.6/0001-backends-drm-report-damage-to-the-kernel-with-FB_DAM.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "kwin/6.6/0002-backends-drm-commit-only-the-CRTC-when-no-layer-chan.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "6.7",
+        "since": "6.7",
+        "until": "6.8",
+        "patches": [
+          {
+            "file": "kwin/6.7/0001-backends-drm-report-damage-to-the-kernel-with-FB_DAM.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "kwin/6.7/0002-backends-drm-commit-only-the-CRTC-when-no-layer-chan.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "6.8",
+        "since": "6.8",
+        "until": "6.9",
+        "patches": [
+          {
+            "file": "kwin/6.8/0001-backends-drm-report-damage-to-the-kernel-with-FB_DAM.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "kwin/6.8/0002-backends-drm-commit-only-the-CRTC-when-no-layer-chan.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      }
+    ]
+  },
+  "mutter": {
+    "series": [
+      {
+        "name": "50",
+        "since": "50",
+        "until": "51",
+        "patches": [
+          {
+            "file": "mutter/50/0001-stage-Relayout-top-level-actors-when-the-stage-is-re.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "mutter/50/0002-kms-impl-device-Don-t-close-fd-0-when-init-fails.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "mutter/50/0003-clutter-stage-Keep-the-GL-viewport-inside-the-view-s.patch",
+            "since": "50.4",
+            "until": null
+          }
+        ]
+      },
+      {
+        "name": "51",
+        "since": "51",
+        "until": "52",
+        "patches": [
+          {
+            "file": "mutter/51/0001-stage-Relayout-top-level-actors-when-the-stage-is-re.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "mutter/51/0002-kms-impl-device-Don-t-close-fd-0-when-init-fails.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "mutter/51/0003-clutter-stage-Keep-the-GL-viewport-inside-the-view-s.patch",
+            "since": "50.4",
+            "until": null
+          }
+        ]
+      }
+    ]
+  }
+}
