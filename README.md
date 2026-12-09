@@ -206,6 +206,11 @@ HD 630. It needs no installation and no administrator rights, but it relies
 on undocumented parts of Windows
 ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
 
+https://github.com/user-attachments/assets/c2fdf430-20aa-44d1-a933-d45aed222576
+
+Chromium on the GNOME desktop runs a WebGL demo, while Windows' Task Manager
+shows the GPU at work.
+
 When the viewer starts, a note in its window names the path the frames take.
 Green means they stay on the GPU. Yellow means they go through system memory:
 through shared memory, or across GPUs when the desktop renders on another GPU
@@ -493,6 +498,9 @@ ones you are most likely to need:
 | `/sdl-allow-screensaver:off` | Keep the monitor on while the viewer runs |
 | `/hotkey-mod:<keys>` | Keys to hold for the hotkeys, like `lctrl+lalt` |
 | `-sdl-vail` | Do not share GPU textures with the VM, see [How the frames reach the viewer](#how-the-frames-reach-the-viewer) |
+
+[docs/VIEWER.md](docs/VIEWER.md) explains each option and why you might use
+it, and lists the hotkeys.
 
 The desktop takes the size of the window, also when you resize it later.
 The sections below and [Keyboard, touchpad and audio](#keyboard-touchpad-and-audio)
