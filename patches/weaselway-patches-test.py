@@ -38,6 +38,8 @@ class PatchesTest(unittest.TestCase):
             "WEASELWAY_PATCHES_ROOT": str(self.root),
             "WEASELWAY_PATCHES_CACHE": str(self.tmp / "cache"),
         }
+        # the tests fetch from their local upstream
+        self.env.pop("WEASELWAY_PATCHES_OFFLINE", None)
         self.git("init", "-q", "-b", "main", str(self.up), cwd=self.tmp)
         self.write_lines({})
         self.commit("base")
