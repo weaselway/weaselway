@@ -216,6 +216,8 @@ class Project:
     series: list[Series]
     patches: list[Patch] = field(default_factory=list)
     skips: list[Skip] = field(default_factory=list)
+    # Release-looking tags that are pre-releases, like KDE's 6.7.90 beta of 6.8.
+    exclude: str | None = None
 
     @property
     def dir(self) -> Path:
@@ -236,6 +238,7 @@ class Project:
             series=[Series(**s) for s in data["series"]],
             patches=[Patch(**p) for p in data.get("patches", [])],
             skips=[Skip(**s) for s in data.get("skips", [])],
+            exclude=data.get("exclude"),
         )
         project.validate()
         return project
@@ -248,6 +251,7 @@ class Project:
             "upstream": self.upstream,
             "branch": self.branch,
             "tag": self.tag,
+            **({"exclude": self.exclude} if self.exclude else {}),
             "unit": self.unit,
             "series": [clean(s) for s in self.ordered()],
             "patches": [clean(p) for p in self.patches],
@@ -332,7 +336,7 @@ class Project:
         pattern = self.tag_re()
         result = []
         for tag in out(["tag", "-l"], mirror(self)).splitlines():
-            if match := pattern.fullmatch(tag):
+            if (match := pattern.fullmatch(tag)) and not (self.exclude and re.search(self.exclude, tag)):
                 result.append((parse_version(match.group(1)), tag))
         return sorted(result)
 
@@ -370,7 +374,7 @@ def mirror(project: Project) -> Path:
     path = cache_dir() / "mirrors" / f"{project.name}.git"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        git(["clone", "--bare", "--filter=blob:none", project.upstream, str(path)], path.parent)
+        git(["clone", "--bare", project.upstream, str(path)], path.parent)
         # Upstream's branches go to origin/*, so a fetch never prunes ww/* branches.
         git(["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"], path)
         git(["config", "core.logAllRefUpdates", "false"], path)
@@ -559,21 +563,19 @@ def port(project: Project, ref: str) -> None:
         git(["rev-parse", "--verify", f"refs/tags/{ref}^{{commit}}"], m)
         name = project.unit_of(version)
         cover = project.covering(version)
+        newer = [s for s in project.releases() if parse_version(s.since or "0") > version]
+        mains = [s for s in project.series if s.is_main]
+        # Newer series lead: their patches are the closest to the new release.
+        closest = next(iter(newer or mains or project.releases()[-1:]), None)
         if cover is not None and cover.name == name:
             source, target = cover, Series(name, ref, cover.since, cover.until)
         elif cover is not None:
             # The series covers several units, and this one needs its own files.
-            source, target, split = cover, Series(name, ref, name, cover.until), cover.name
+            source, target, split = closest or cover, Series(name, ref, name, cover.until), cover.name
         else:
-            newer = [s for s in project.releases() if parse_version(s.since or "0") > version]
-            if newer:
-                source, until = newer[0], newer[0].since
-            else:
-                mains = [s for s in project.series if s.is_main]
-                releases = project.releases()
-                if not mains and not releases:
-                    die(f"{project.name} has no series to port from")
-                source, until = (mains or releases[-1:])[0], project.next_unit(version)
+            if closest is None:
+                die(f"{project.name} has no series to port from")
+            source, until = closest, newer[0].since if newer else project.next_unit(version)
             target = Series(name, ref, name, until)
     files = [f for f in project.files(source) if (p := project.patch(subject_of(f))) is None or p.wants(target)]
     print(f"{project.name}: porting {source.name} to {ref} as {target.name}")
@@ -728,28 +730,37 @@ def update(names: Sequence[str], report_path: Path | None) -> int:
     """check, then port each finding; conflicts are reported, not left behind."""
     report: dict[str, list[dict[str, Any]]] = {"changed": [], "conflicts": []}
     for name in names or project_names():
-        for finding in check(Project.load(name)):
-            project = Project.load(name)
-            if finding.kind == "released":
-                p = project.patch(finding.subject or "")
-                if p is not None:
-                    p.until = version_text(project.tag_version(finding.ref))
-                    p.why = p.why or f"upstream has it from {finding.ref}"
-                    project.save()
-                    write_index()
-                report["changed"].append(asdict(finding))
-                continue
-            try:
-                port(project, finding.ref)
-                report["changed"].append(asdict(finding))
-            except Stopped as e:
-                print(f"{e}", file=sys.stderr)
-                report["conflicts"].append({**asdict(finding), **e.details})
-                abort()
+        # A port can uncover the next finding (a split series fails on an older
+        # release), so check again until a round brings nothing new.
+        seen: set[tuple[str, str]] = set()
+        while todo := [f for f in check(Project.load(name)) if (f.kind, f.ref) not in seen]:
+            seen |= {(f.kind, f.ref) for f in todo}
+            update_findings(todo, report)
     print(json.dumps(report, indent=2))
     if report_path:
         report_path.write_text(json.dumps(report, indent=2) + "\n")
     return 0
+
+
+def update_findings(findings: list[Finding], report: dict[str, list[dict[str, Any]]]) -> None:
+    for finding in findings:
+        project = Project.load(finding.project)
+        if finding.kind == "released":
+            p = project.patch(finding.subject or "")
+            if p is not None:
+                p.until = version_text(project.tag_version(finding.ref))
+                p.why = p.why or f"upstream has it from {finding.ref}"
+                project.save()
+                write_index()
+            report["changed"].append(asdict(finding))
+            continue
+        try:
+            port(project, finding.ref)
+            report["changed"].append(asdict(finding))
+        except Stopped as e:
+            print(f"{e}", file=sys.stderr)
+            report["conflicts"].append({**asdict(finding), **e.details})
+            abort()
 
 
 def abort() -> None:

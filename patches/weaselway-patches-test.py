@@ -204,6 +204,36 @@ class PatchesTest(unittest.TestCase):
         self.assertEqual(self.subjects("1.1"), ["fix three"])
         self.run_script("check")
 
+    def test_exclude_ignores_beta_tags(self) -> None:
+        self.git("tag", "v1.2.90")
+        r = self.run_script("check", rc=1)
+        self.assertIn("no series covers 1.2", r.stdout)
+        project = self.project()
+        project["exclude"] = r"\.9\d$"
+        (self.root / "demo" / "project.json").write_text(json.dumps(project))
+        self.run_script("check")
+
+    def test_update_splits_a_wide_series_from_the_newer_side(self) -> None:
+        self.run_script("import", "demo", str(self.make_patch("main", {5: "five ours"}, "fix five")))
+        project = self.project()
+        project["series"][1]["until"] = "1.4"  # type: ignore[index]
+        (self.root / "demo" / "project.json").write_text(json.dumps(project))
+        patch = self.make_patch("v1.1", {5: "five ours"}, "fix five")
+        self.run_script("import", "demo", str(patch), "--series", "1.1")
+        # 1.2 and 1.3 have main's line five, which the 1.1 patch does not apply to.
+        self.git("tag", "v1.2.0")
+        self.write_lines({15: "fifteen 1.1", 5: "five main", 8: "eight 1.3"})
+        self.commit("upstream 1.3")
+        self.git("tag", "v1.3.0")
+        self.run_script("update")
+        series = {s["name"]: (s["base"], s.get("until")) for s in self.project()["series"]}  # type: ignore[attr-defined]
+        self.assertEqual(series["1.3"], ("v1.3.0", "1.4"))
+        self.assertEqual(series["1.2"], ("v1.2.0", "1.3"))
+        self.assertEqual(series["1.1"], ("v1.1", "1.2"))
+        for name in ("1.1", "1.2", "1.3"):
+            self.assertEqual(self.subjects(name), ["fix five"])
+        self.run_script("check")
+
     def test_update_reports_conflicts(self) -> None:
         patch = self.make_patch("main", {5: "five ours"}, "fix five")
         self.run_script("import", "demo", str(patch))
