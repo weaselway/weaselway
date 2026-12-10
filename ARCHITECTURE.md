@@ -234,7 +234,10 @@ applies the series that covers nixpkgs' version
   dxgdrm does not take a cursor move for a new cursor image. When only the cursor moves, KWin
   still commits the primary plane again with its current buffer (upstream does this because amdgpu
   gives no valid page flip timestamp for a commit without a plane), and dxgdrm sends each such
-  commit to the viewer as a frame. The second patch commits only the CRTC in that case.
+  commit to the viewer as a frame. The second patch commits only the CRTC in that case. KWin also
+  drew the unchanged cursor again for most moves: its frame loop often ran before the cursor-only
+  update, cancelled it, and rendered the cursor layer into a new buffer, which dxgdrm took for a new
+  cursor image. The third patch commits the cursor plane at its new position with the buffer it has.
 - aquamarine and Hyprland: Hyprland kept the size it started with, because aquamarine ignored new
   modes of a connector that stays connected, and Hyprland tested a larger mode with the last frame's
   smaller buffer, which dxgdrm rejects ([0030](docs/adr/0030-hyprland-follows-the-window-size.md)).

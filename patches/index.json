@@ -210,6 +210,11 @@
             "file": "kwin/6.6/0002-backends-drm-commit-only-the-CRTC-when-no-layer-chan.patch",
             "since": null,
             "until": null
+          },
+          {
+            "file": "kwin/6.6/0003-compositor-don-t-re-render-an-overlay-layer-that-onl.patch",
+            "since": null,
+            "until": null
           }
         ]
       },
@@ -227,6 +232,11 @@
             "file": "kwin/6.7/0002-backends-drm-commit-only-the-CRTC-when-no-layer-chan.patch",
             "since": null,
             "until": null
+          },
+          {
+            "file": "kwin/6.7/0003-compositor-don-t-re-render-an-overlay-layer-that-onl.patch",
+            "since": null,
+            "until": null
           }
         ]
       },
@@ -242,6 +252,11 @@
           },
           {
             "file": "kwin/6.8/0002-backends-drm-commit-only-the-CRTC-when-no-layer-chan.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "kwin/6.8/0003-compositor-don-t-re-render-an-overlay-layer-that-onl.patch",
             "since": null,
             "until": null
           }

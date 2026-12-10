@@ -34,6 +34,9 @@
     },
     {
       "subject": "backends/drm: commit only the CRTC when no layer changed"
+    },
+    {
+      "subject": "compositor: don't re-render an overlay layer that only moved"
     }
   ],
   "skips": []

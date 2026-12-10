@@ -42,6 +42,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   unchanged cursor buffer, so dxgdrm took each move for a new cursor
   image. In a test, 4 s of pointer movement went from 469 cursor image
   updates to none.
+- On Plasma, KWin no longer draws the cursor again for each pointer move.
+  Its frame loop often ran before the cursor-only update, cancelled it, and
+  drew the unchanged cursor into a new buffer, which went to the viewer as
+  a new cursor image. A new KWin patch moves the cursor with the buffer it
+  has. In a test on Arch Linux, 4 s of pointer movement went from about 350
+  cursor image updates to none.
 - On Hyprland 0.53, 0.55 and 0.57, moving the pointer no longer sends the
   whole screen to the viewer on every refresh. Hyprland committed a new,
   unchanged buffer for each cursor move; a new patch commits the buffer on
