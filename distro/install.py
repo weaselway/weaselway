@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import ClassVar, Final, NoReturn
 
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
-DXGDRM_VERSION: Final = "v1.6.1"
+DXGDRM_VERSION: Final = "v1.6.2"
 VIEWER_VERSION: Final = "v1.8.2"
 
 # The runtime branches the Flatpak GL extension is built for; apps on other
