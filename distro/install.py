@@ -345,7 +345,7 @@ def backport_patches(package: str, version: str) -> list[Path]:
     """The patches for a version of a package, or an error if there are none.
 
     >>> [str(p.relative_to(PATCHES).parent) for p in backport_patches("kwin", "4:6.6.6-0ubuntu0.1")]
-    ['kwin/6.6', 'kwin/6.6']
+    ['kwin/6.6', 'kwin/6.6', 'kwin/6.6']
     >>> [len(backport_patches("mutter", v)) for v in ("50.3-0ubuntu1", "50.4-1", "51.0-1")]
     [2, 3, 3]
     >>> [p.parent.name for p in backport_patches("aquamarine", "0.16.0")]
