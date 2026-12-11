@@ -1416,6 +1416,49 @@ def install_releases(options: Options) -> None:
     sudo("unzip", "-q", viewer, "-d", PREFIX / "viewer")
 
 
+# Whether Mesa's d3d12 Gallium driver can create a GBM device on this
+# machine's GPU, as weaselwayd does at startup. Some Windows GPU drivers
+# refuse D3D12 device creation from WSL (seen with AMD integrated graphics),
+# and environment.d's GALLIUM_DRIVER=d3d12 then breaks weaselwayd and every
+# GL client instead of falling back. True also when no dxgdrm node shows up
+# to try: the module load is then left to weaselway-prep at boot, and the
+# d3d12 default stands.
+def d3d12_gbm_works() -> bool:
+    module = PREFIX / "dxgdrm" / "lib" / "modules" / os.uname().release / "extra" / "dxgdrm.ko"
+    if not module.exists():
+        return True
+    loaded = Path("/proc/modules").read_text().splitlines()
+    if not any(line.startswith("dxgdrm ") for line in loaded):
+        sudo("modprobe", "-d", str(PREFIX / "dxgdrm"), "dxgdrm")
+    probe = (
+        "import ctypes, glob, os, sys, time\n"
+        "node = None\n"
+        "for attempt in range(50):\n"
+        "    for dev in glob.glob('/sys/class/drm/renderD*'):\n"
+        "        try:\n"
+        "            driver = os.path.basename(os.readlink(os.path.join(dev, 'device', 'driver')))\n"
+        "        except OSError:\n"
+        "            continue\n"
+        "        if driver == 'dxgdrm':\n"
+        "            node = '/dev/dri/' + os.path.basename(dev)\n"
+        "            break\n"
+        "    if node or attempt == 49:\n"
+        "        break\n"
+        "    time.sleep(0.2)\n"
+        "if not node:\n"
+        "    sys.exit(2)\n"
+        "gbm = ctypes.CDLL('libgbm.so.1')\n"
+        "gbm.gbm_create_device.argtypes = [ctypes.c_int]\n"
+        "gbm.gbm_create_device.restype = ctypes.c_void_p\n"
+        "fd = os.open(node, os.O_RDWR)\n"
+        "sys.exit(0 if gbm.gbm_create_device(fd) else 1)\n"
+    )
+    # As root, so that the node's permissions (udev may not have applied
+    # its rules yet) do not decide the probe; driver creation is tested.
+    result = run("sudo", "env", "GALLIUM_DRIVER=d3d12", "python3", "-c", probe, check=False, capture=True)
+    return result.returncode != 1
+
+
 def install_configuration(options: Options) -> None:
     step("Installing the scripts and the configuration")
     user = output("id", "-un")
@@ -1433,10 +1476,21 @@ def install_configuration(options: Options) -> None:
     # The systemd user manager's environment: what weaselwayd and the session's
     # services read, and the default session.
     install_file(REPO / "environment.d" / "10-weaselway.conf", "/etc/environment.d/10-weaselway.conf")
-    write_root(
-        "/etc/environment.d/11-weaselway-distro.conf",
-        f"# {MARKER}.\nWEASELWAY_DEFAULT_SESSION={session}\n",
-    )
+    distro_conf = f"# {MARKER}.\nWEASELWAY_DEFAULT_SESSION={session}\n"
+    if not d3d12_gbm_works():
+        step("d3d12 cannot create a device on this machine's GPU driver; using llvmpipe (CPU rendering)")
+        distro_conf += (
+            "# install.py's probe: the d3d12 driver cannot create a GBM\n"
+            "# device on this GPU driver, so fall back to software rendering.\n"
+            "# Remove these lines (and restart WSL) to try d3d12 again, e.g.\n"
+            "# after a GPU driver update.\n"
+            "GALLIUM_DRIVER=llvmpipe\n"
+        )
+        if list(Path("/usr").glob("lib*/dri/swrast_drv_video.so")) or list(
+            Path("/usr").glob("lib/*/dri/swrast_drv_video.so")
+        ):
+            distro_conf += "LIBVA_DRIVER_NAME=swrast\n"
+    write_root("/etc/environment.d/11-weaselway-distro.conf", distro_conf)
     # From ubuntu/install.sh and arch/install.sh.
     sudo(
         "rm", "-f", "/etc/environment.d/11-weaselway-ubuntu.conf", "/etc/environment.d/11-weaselway-arch.conf",
