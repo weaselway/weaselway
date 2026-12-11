@@ -51,10 +51,12 @@ done
 # weaselwayd creates the input devices through uinput and the compositor reads
 # them as evdev. vhci_hcd is the USB/IP client usbipd-win attaches devices
 # through; usbipd runs modprobe itself, but NixOS has none on root's PATH.
-# All are modules in WSL's /lib/modules that nothing else loads.
+# All are modules in WSL's /lib/modules that nothing else loads, except evdev
+# on arm64: those kernels lack it, and the dxgdrm package brings it.
 # Not fatal: without evdev and uinput the session just has no input.
 for MODULE in evdev uinput vhci_hcd; do
-    modprobe "${MODULE}" || echo "warning: loading ${MODULE} failed" >&2
+    modprobe "${MODULE}" || modprobe -d "${DXGDRM_ROOT}" "${MODULE}" ||
+        echo "warning: loading ${MODULE} failed" >&2
 done
 
 # WSL's kernel boots with voluntary preemption. Full preemption lets the
