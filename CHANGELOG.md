@@ -47,8 +47,14 @@ release they led to. Weekly nixpkgs updates are not listed.
   built for the checkout from `ghcr.io/weaselway/flatpak-gl`, instead of
   building it for about 15 minutes. It still builds it if `install.py` has
   local changes or CI has no build for it. `--flatpak-tarballs` is gone.
+- The desktop shortcut now opens its console window visibly instead of
+  minimized, so the sudo password prompt from `ww-start-session` is not
+  hidden.
 - The installer uses viewer v1.8.3, which has a native arm64 build and is
   built with clang from llvm-mingw, and dxgdrm v1.6.4.
+- `distro/install.py` on Fedora disables an already-enabled display manager
+  (the WSL image ships GDM enabled). A greeter competing for seat0 could
+  leave the user desktop visible but unresponsive to pointer input.
 - The images carry the architecture in their names:
   `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
   `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.

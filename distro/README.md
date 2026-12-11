@@ -399,6 +399,11 @@ specific to this setup:
   creation fails; its journal says so.
 - `systemctl status weaselway-prep` reports when no module exists for the
   running kernel.
+- Keeping GDM or another display manager enabled can leave a greeter on
+  seat0 that steals input focus from the Weaselway session (the desktop
+  shows but ignores clicks). The Fedora installer now disables it; on an
+  existing install run `systemctl disable --now gdm.service` and restart
+  WSL.
 - The patched packages have `+weaselway1` (Ubuntu), `.weaselway1` (Fedora)
   or a `pkgrel` ending in `.1` (Arch) in their version: check with
   `dpkg -l | grep weaselway`, `rpm -qa | grep weaselway` or
