@@ -221,7 +221,10 @@ jobs:
             while read -r ID; do gh cache delete -R "${GITHUB_REPOSITORY}" "${ID}"; done
 
       # Not a login shell: Ubuntu's byobu profile script fails under set -u.
+      # It takes 10 to 20 seconds, but has hung on Arch until the runner was
+      # lost, 44 minutes later.
       - name: Check after a WSL restart
+        timeout-minutes: 5
         run: |
           wsl --shutdown
           wsl -d "${DISTRO}" -- bash -euxs <<'EOF'
