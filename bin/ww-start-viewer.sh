@@ -8,6 +8,12 @@
 set -eu -o pipefail
 
 # The NixOS image ships the client in the store and points this at it.
+# distro/install.py puts it in /opt/weaselway/viewer instead; login shells
+# get WEASELWAY_VIEWER from /etc/profile.d, other callers (a bare
+# `ww-start-viewer` from a script or service) do not, so look there too.
+if [ -z "${WEASELWAY_VIEWER:-}" ] && [ -x /opt/weaselway/viewer/sdl-freerdp.exe ]; then
+    WEASELWAY_VIEWER=/opt/weaselway/viewer/sdl-freerdp.exe
+fi
 VIEWER="${WEASELWAY_VIEWER:-/mnt/c/Weaselway/sdl-freerdp.exe}"
 
 # WEASELWAY_VIEWER_COPY_TO=/mnt/c/some/dir runs a copy from a Windows directory
