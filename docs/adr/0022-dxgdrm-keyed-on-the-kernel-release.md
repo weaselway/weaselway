@@ -25,7 +25,9 @@ package brings what is missing along as modules (see dxgdrm 0017).
   systemd-logind starts. logind's `DeviceAllow=char-drm` covers only device
   classes that are registered at that moment, and otherwise logind refuses the
   compositor `/dev/dri/card0` (`1a4c1a2`).
-- `evdev` and `uinput` are loaded from WSL's own `/lib/modules`.
+- `evdev` and `uinput` are loaded from WSL's own `/lib/modules`. The arm64
+  WSL kernels have no `evdev`; dxgdrm ships one for them, and
+  `weaselway-prep.service` loads it from the package.
 
 ## Consequences
 

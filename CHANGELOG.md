@@ -5,6 +5,13 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- On the arm64 WSL kernels, dxgdrm loads and the session gets input.
+  dxgdrm v1.6.4 removes the BTF type data from its modules: the arm64
+  kernels reject modules whose BTF does not match their own, and
+  `modprobe` failed with "Invalid argument". The arm64 kernels also lack
+  `evdev`, the module that passes input devices to the compositor, so
+  dxgdrm now ships it, and the NixOS images and the installer load it
+  from there.
 - weaselwayd shares the clipboard again after you log out of GNOME and
   log back in. GNOME stops the user's D-Bus (the message bus desktop
   programs talk over) at logout, and weaselwayd kept its connection to
@@ -32,7 +39,7 @@ release they led to. Weekly nixpkgs updates are not listed.
   building it for about 15 minutes. It still builds it if `install.py` has
   local changes or CI has no build for it. `--flatpak-tarballs` is gone.
 - The installer uses viewer v1.8.3, which has a native arm64 build and is
-  built with clang from llvm-mingw, and dxgdrm v1.6.3.
+  built with clang from llvm-mingw, and dxgdrm v1.6.4.
 - The images carry the architecture in their names:
   `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
   `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.

@@ -460,7 +460,8 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
   - loads dxgdrm with `modprobe -d "$DXGDRM_ROOT"`, because WSL's `/lib/modules` is an overlay
     that does not contain it;
   - loads `evdev` and `uinput` from WSL's own `/lib/modules`, where both are modules that nothing
-    else loads;
+    else loads. The arm64 WSL kernels have no `evdev`, so the script loads the one dxgdrm ships
+    for them from `$DXGDRM_ROOT`;
   - loads `vhci_hcd`, the USB/IP client that `usbipd attach --wsl` needs. usbipd would run
     `modprobe` itself, but NixOS has none on root's `PATH`;
   - sets the scheduler's preemption mode to `full` through debugfs;
