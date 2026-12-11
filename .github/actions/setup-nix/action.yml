@@ -29,6 +29,7 @@ runs:
       with:
         name: weaselway
         authToken: ${{ inputs.cachix-auth-token }}
-        # Separate debuginfo outputs nothing refers to: about 800 MB of the
-        # cache's 5 GB, which would otherwise evict paths installs need.
-        pushFilter: '-debug$'
+        # Skip separate debuginfo outputs nothing refers to, and downloads
+        # (source tarballs, llvm-mingw, SDL zips) any machine can fetch again.
+        # Together about 2.4 GB, which the 5 GB cache needs for built paths.
+        pushFilter: '(-debug|-source|\.tar\.(xz|gz|zst)|\.zip)$'
