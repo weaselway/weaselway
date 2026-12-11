@@ -5,6 +5,15 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- Machines whose GPU driver refuses D3D12 device creation from WSL (seen
+  with AMD integrated graphics) now fall back to llvmpipe instead of
+  failing to start: weaselwayd retries its GBM device with llvmpipe, and
+  `distro/install.py` probes d3d12 device creation and writes the fallback
+  to `/etc/environment.d/11-weaselway-distro.conf` when it fails.
+- `ww-start-viewer` finds the viewer in `/opt/weaselway/viewer` on distro
+  installs without relying on a login shell's `WEASELWAY_VIEWER`.
+- `prep-session.sh` triggers DRM uevents again at the end of preparation,
+  so the render node gets its udev permissions on the first boot too.
 - On the arm64 WSL kernels, dxgdrm loads and the session gets input.
   dxgdrm v1.6.4 removes the BTF type data from its modules: the arm64
   kernels reject modules whose BTF does not match their own, and
