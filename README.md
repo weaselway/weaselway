@@ -66,8 +66,9 @@ ww-start-viewer
   that provides GPU access to other WSL distros).
 - One of the WSL kernels `6.18.40.1-microsoft-standard-WSL2` (WSL 3.0.1),
   `6.18.54.1-microsoft-standard-WSL2` (WSL 3.0.3),
-  `6.18.58.1-microsoft-standard-WSL2` (WSL 3.0.5) or
-  `6.18.64.1-microsoft-standard-WSL2` (not in a WSL release yet). The `dxgdrm` module is built
+  `6.18.58.1-microsoft-standard-WSL2` (WSL 3.0.5),
+  `6.18.64.1-microsoft-standard-WSL2` or
+  `6.18.64.2-microsoft-standard-WSL2` (both not in a WSL release yet). The `dxgdrm` module is built
   for these kernel releases, and another release cannot load it. Check yours
   with `uname -r` inside any WSL distro. [Updating](#updating) explains what
   to do when WSL updates its kernel.
@@ -629,8 +630,8 @@ whichever one the system uses, so they stay cached. The kernel modules are
 built with a nixpkgs pinned in
 [wsl-kernel](https://github.com/weaselway/wsl-kernel). Do not set
 `inputs.weaselway.inputs.nixpkgs.follows`: it would move the viewer and
-NixOS-WSL to your nixpkgs as well, and then the viewer's mingw toolchain (the
-compiler for Windows programs) compiles on your machine.
+NixOS-WSL to your nixpkgs as well, so that the viewer and NixOS-WSL are no
+longer cached and compile on your machine.
 
 ## Updating
 

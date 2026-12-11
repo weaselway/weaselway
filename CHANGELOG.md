@@ -5,6 +5,10 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- The NixOS images load dxgdrm on WSL kernel 6.18.64.2. No WSL release
+  ships it yet. The installer gets it with the next dxgdrm release.
+- The viewer in the NixOS images is built with clang from llvm-mingw
+  instead of gcc.
 - `distro/install.py --usbip-devices VID:PID,...` keeps the listed USB
   devices attached from Windows with usbipd-win, like
   `weaselway.usbip.devices` on NixOS.

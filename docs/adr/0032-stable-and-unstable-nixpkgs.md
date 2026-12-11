@@ -7,7 +7,7 @@ Status: Accepted
 The image ran on the stable NixOS release only. Users who want newer
 desktops had no cached way to get them: everything weaselway patches (Mesa,
 mutter, KWin and what links them), plus dxgdrm's kernel trees and the
-viewer's mingw toolchain, is missing from cache.nixos.org.
+viewer, is missing from cache.nixos.org.
 
 ## Decision
 
@@ -15,7 +15,7 @@ viewer's mingw toolchain, is missing from cache.nixos.org.
   (`nixos-unstable`), in the same lock. `nixosConfigurations.wsl-gnome-unstable`
   and `wsl-plasma-unstable` build the image configurations with it.
 - freerdp (the viewer) and NixOS-WSL follow the stable `nixpkgs`, so the
-  mingw toolchain is the same path on both and is built once. dxgdrm does
+  viewer is the same path on both and is built once. dxgdrm does
   not follow it: its kernel trees come from wsl-kernel, which pins its own
   nixpkgs (dxgdrm 0022), so they are shared too and nixpkgs updates do not
   rebuild them.

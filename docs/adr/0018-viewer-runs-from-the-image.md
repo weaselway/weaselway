@@ -12,7 +12,7 @@ which had to be kept in step with the session.
 
 - The image contains the viewer, `sdl-freerdp.exe` with `SDL3.dll` and
   `SDL3_ttf.dll`, from the `weaselway/freerdp` flake (`44d5ad0`). It is
-  cross-compiled with mingw.
+  cross-compiled with llvm-mingw.
 - `ww-start-viewer` runs it from the Nix store through `\\wsl.localhost` and
   WSL interop, and passes its own arguments on to it. `WEASELWAY_VIEWER`
   selects another build.

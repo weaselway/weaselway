@@ -436,7 +436,7 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
 - The module is keyed on the kernel release. `weaselway-prep` loads
   `dxgdrm-all/lib/modules/$(uname -r)/extra/dxgdrm.ko`, and dxgdrm is built for every release the
   `wsl-kernel` flake lists in its `kernels` attribute, currently `6.18.40.1`, `6.18.54.1`,
-  `6.18.58.1` and `6.18.64.1` (`-microsoft-standard-WSL2`). On any other kernel the file does not exist, the unit
+  `6.18.58.1`, `6.18.64.1` and `6.18.64.2` (`-microsoft-standard-WSL2`). On any other kernel the file does not exist, the unit
   logs that, and `ww-start-session` refuses to start for lack of the KMS node. Supporting a new WSL
   kernel means running wsl-kernel's `add-kernel.sh`, then updating dxgdrm's and weaselway's locks.
 - `6.18.40.1` has no DRM core, and `6.18.54.1` and later have it but no KMS helpers. For
@@ -667,7 +667,7 @@ Images are also available from CI runs and releases, see [CI](#ci).
 
 Several packages are not on cache.nixos.org and take time to build: the kernel trees for dxgdrm,
 mesa, mutter, gnome-shell (which is relinked against mutter), KWin and what links it, and the
-viewer's mingw cross toolchain. CI pushes them to weaselway.cachix.org. A machine that uses it as a
+viewer. CI pushes them to weaselway.cachix.org. A machine that uses it as a
 substituter (`extra-substituters`; the key is in [nix/module.nix](nix/module.nix)) downloads them
 for any commit that CI has built.
 
@@ -724,9 +724,9 @@ yet, but it exists.
 
 - Before the images, build-image.yml builds what cache.nixos.org lacks in one job per part: the
   kernel trees with dxgdrm, the Windows viewer, mesa with weaselwayd's freerdp, and the patched
-  GNOME and Plasma packages. Each pushes to Cachix, and the image jobs only download them. Hydra
-  does not build the mingw cross toolchain the viewer needs, so a nixpkgs bump that changes stdenv
-  (the November glibc update did) compiles it again, which takes about an hour.
+  GNOME and Plasma packages. Each pushes to Cachix, and the image jobs only download them. The
+  viewer is built with llvm-mingw, a prebuilt toolchain the freerdp flake downloads, so no job
+  compiles a compiler.
 - The images of a build run are kept as artifacts for one day, the shortest GitHub allows.
 - The `unstable` jobs build the same two systems on `nixpkgs-unstable`
   (`nixosConfigurations.wsl-*-unstable`), only to fill the cache: they are not packed, kept or
