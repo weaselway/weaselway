@@ -1,7 +1,8 @@
 name: Set up nix with the weaselway cache
 description: >
-  Frees disk space, installs nix and points it at weaselway.cachix.org, pushing
-  every path the job builds there.
+  Installs nix and points it at weaselway.cachix.org, pushing every path the
+  job builds there. The runners have over 80 GB free, enough without removing
+  their preinstalled SDKs.
 
 inputs:
   cachix-auth-token:
@@ -14,18 +15,6 @@ inputs:
 runs:
   using: composite
   steps:
-    # The closure is a whole desktop, and the builds that are not in the
-    # binary cache (dxgdrm's kernel tree, mesa, mutter, gnome-shell, KWin and
-    # what links it) need room of their own. The runner image ships far more
-    # preinstalled SDKs than it has free space.
-    - name: Free disk space
-      shell: bash
-      run: |
-        df -h /
-        sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
-            /usr/local/.ghcup /opt/hostedtoolcache /usr/local/share/boost
-        df -h /
-
     - uses: cachix/install-nix-action@v31.11.1
       with:
         extra_nix_config: |
