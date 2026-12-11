@@ -60,7 +60,6 @@ NIX: Final = REPO / "nix"
 # (patches/README.md). nix/overlay.nix applies the same files.
 PATCHES: Final = REPO / "patches"
 BUILD: Final = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "weaselway-build"
-KERNEL: Final = os.uname().release
 # x86_64 or aarch64, as Linux, Flatpak and the multiarch library paths name it.
 MACHINE: Final = os.uname().machine
 ARM64: Final = MACHINE == "aarch64"
@@ -163,6 +162,8 @@ class Options:
     leave_idle_to_windows: bool
     flatpak_tarballs: Path | None
     usbip_devices: tuple[str, ...] | None
+    # The WSL kernel release the modules are for.
+    kernel: str
 
 
 def ask(question: str, choices: Sequence[str], default: str) -> str:
@@ -248,6 +249,12 @@ def make_parser() -> argparse.ArgumentParser:
         metavar="DIR",
         help="with --flatpak, install the extensions from the --flatpak-only tarballs in DIR, for CI",
     )
+    parser.add_argument(
+        "--ci-kernel",
+        metavar="RELEASE",
+        help="for CI on Linux without WSL: skip the check for WSL and install the modules for this WSL kernel "
+        "release instead of the running kernel's",
+    )
     return parser
 
 
@@ -273,6 +280,7 @@ def complete_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         leave_idle_to_windows=args.leave_idle_to_windows,
         flatpak_tarballs=args.flatpak_tarballs,
         usbip_devices=args.usbip_devices,
+        kernel=args.ci_kernel or os.uname().release,
     )
 
 
@@ -1325,9 +1333,9 @@ def install_weaselwayd() -> None:
     sudo("make", "-C", REPO / "weaselwayd", "PREFIX=/usr/local", "install")
 
 
-def install_releases() -> None:
+def install_releases(options: Options) -> None:
     step("Installing dxgdrm and the viewer")
-    sudo("rm", "-rf", PREFIX / "dxgdrm" / "lib" / "modules" / KERNEL)
+    sudo("rm", "-rf", PREFIX / "dxgdrm" / "lib" / "modules" / options.kernel)
     sudo("mkdir", "-p", PREFIX / "dxgdrm")
     sudo("tar", "-C", PREFIX / "dxgdrm", "-xzf", BUILD / "dxgdrm.tar.gz")
     sudo("install", "-m644", PREFIX / "dxgdrm/lib/udev/rules.d/99-dxgdrm.rules", "/etc/udev/rules.d/")
@@ -1633,15 +1641,16 @@ def install_usbip(options: Options) -> None:
 
 def download_releases(options: Options) -> None:
     # First, so that an unsupported kernel fails before anything is installed.
-    step(f"Downloading dxgdrm {DXGDRM_VERSION} for {KERNEL}")
+    kernel = options.kernel
+    step(f"Downloading dxgdrm {DXGDRM_VERSION} for {kernel}")
     base = f"https://github.com/weaselway/dxgdrm/releases/download/{DXGDRM_VERSION}"
     # v1.6.2 names the x86_64 tarballs without the architecture; later
     # releases name them dxgdrm-amd64-<kernel>.
-    tarball = f"dxgdrm-arm64-{KERNEL}.tar.gz" if ARM64 else f"dxgdrm-{KERNEL}.tar.gz"
+    tarball = f"dxgdrm-arm64-{kernel}.tar.gz" if ARM64 else f"dxgdrm-{kernel}.tar.gz"
     download(
         f"{base}/{tarball}",
         BUILD / "dxgdrm.tar.gz",
-        f"dxgdrm {DXGDRM_VERSION} has no module for the kernel {KERNEL}",
+        f"dxgdrm {DXGDRM_VERSION} has no module for the kernel {kernel}",
     )
     download(
         f"https://raw.githubusercontent.com/weaselway/dxgdrm/{DXGDRM_VERSION}/dxgdrm_drm.h",
@@ -1650,16 +1659,16 @@ def download_releases(options: Options) -> None:
     )
     if options.bluetooth and not ARM64:
         download(
-            BLUETOOTH_URL.format(kernel=KERNEL),
+            BLUETOOTH_URL.format(kernel=kernel),
             BUILD / "bluetooth.tar.gz",
-            f"the latest weaselway release has no Bluetooth modules for the kernel {KERNEL}",
+            f"the latest weaselway release has no Bluetooth modules for the kernel {kernel}",
         )
 
 
-def check_system() -> None:
+def check_system(ci: bool) -> None:
     if os.getuid() == 0:
         die("run this as your user, not as root; it uses sudo where needed")
-    if not os.environ.get("WSL_DISTRO_NAME"):
+    if not ci and not os.environ.get("WSL_DISTRO_NAME"):
         die("this is not a WSL distro")
     if MACHINE not in ("x86_64", "aarch64"):
         die(f"{MACHINE} is not supported, only x86_64 and aarch64")
@@ -1691,7 +1700,7 @@ def install(options: Options, distro: Distro) -> None:
     if options.flatpak:
         install_flatpak_extensions(options)
     install_weaselwayd()
-    install_releases()
+    install_releases(options)
     install_configuration(options)
     install_idle_defaults(options)
     install_bluetooth(options)
@@ -1715,7 +1724,7 @@ def main(argv: Sequence[str]) -> int:
         if args.flatpak_only:
             build_flatpak_tarball(args.flatpak_only, args.jobs, args.quick_build)
             return 0
-        check_system()
+        check_system(ci=bool(args.ci_kernel))
         distro = detect_distro()
         install(complete_options(parser, args), distro)
     except InstallError as error:

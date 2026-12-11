@@ -761,10 +761,16 @@ yet, but it exists.
   are the same) in the GitHub Actions cache, so the packages are still rebuilt on every run, but
   mostly from cached objects. After the build, the job evicts what the run did not use and deletes
   its older cache entries, so each job keeps one entry of 60 MB to 0.9 GB. A separate Linux job
-  per Flatpak runtime branch runs `install.py --flatpak-only <branch>`, which builds only the
-  Flatpak GL extension. It pushes the tarball to `ghcr.io/weaselway/flatpak-gl`, tagged
-  `<branch>-<commit>`. The jobs with `--flatpak` pull both tarballs without a login and pass them
-  to `install.py --flatpak-tarballs`, so they do not build the extension themselves.
+  per Flatpak runtime branch and architecture runs `install.py --flatpak-only <branch>`, which
+  builds only the Flatpak GL extension. It pushes the tarball to `ghcr.io/weaselway/flatpak-gl`,
+  tagged `<branch>-<arch>-<commit>`. The jobs with `--flatpak` pull both tarballs of their
+  architecture without a login and pass them to `install.py --flatpak-tarballs`, so they do not
+  build the extension themselves.
+- Windows on Arm runners have no WSL2, so the `install-arm64` job in the same workflow runs
+  `install.py` for GNOME with `--flatpak` directly on the `ubuntu-26.04-arm` runner. Its
+  `--ci-kernel` option skips the check for WSL and installs dxgdrm for a WSL kernel instead of the
+  runner's kernel. Nothing can load the module or start a session there, so the job checks only
+  that the rebuilt packages, the arm64 module and the Flatpak extension are installed.
 - The release workflow builds the two images in separate jobs and creates the release in a third,
   so a release is never published with only one of them.
 - The images of v1.11.1 are 1.27 GiB (GNOME) and 1.69 GiB (Plasma). GitHub limits release assets to

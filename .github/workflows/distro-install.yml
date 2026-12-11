@@ -1,7 +1,9 @@
 # Runs distro/install.py in fresh Ubuntu 26.04, Fedora 45 and Arch Linux WSL distros, with
 # each desktop, restarts WSL and checks what the script set up. The runner has
 # no GPU, so this covers the install and the boot-time preparation, not a
-# session on the viewer.
+# session on the viewer. Windows on Arm runners have no WSL2, so the arm64 job
+# runs install.py on a Linux runner without WSL and checks only what it
+# installed.
 name: Distro install script
 
 on:
@@ -49,10 +51,11 @@ jobs:
           python3 patches/weaselway-patches-test.py
 
   # The Flatpak GL extension builds in the Flatpak SDK, not against the
-  # distro, so one Linux runner per runtime branch builds it for all and
-  # pushes it to the GitHub container registry, tagged with the commit.
+  # distro, so one Linux runner per runtime branch and architecture builds it
+  # for all and pushes it to the GitHub container registry, tagged with the
+  # commit.
   flatpak:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.platform.runner }}
     permissions:
       contents: read
       packages: write
@@ -60,6 +63,9 @@ jobs:
       fail-fast: false
       matrix:
         branch: ['25.08', '26.08']
+        platform:
+          - { runner: ubuntu-26.04, arch: amd64 }
+          - { runner: ubuntu-26.04-arm, arch: arm64 }
     steps:
       - uses: actions/checkout@v7
       - name: Install Flatpak
@@ -77,7 +83,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin <<< "${TOKEN}"
-          oras push "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${{ matrix.branch }}-${GITHUB_SHA}" \
+          oras push "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${{ matrix.branch }}-${{ matrix.platform.arch }}-${GITHUB_SHA}" \
             --annotation "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
             "flatpak-gl-${{ matrix.branch }}.tar.xz"
 
@@ -166,7 +172,7 @@ jobs:
         if: matrix.flatpak == '--flatpak'
         run: |
           for BRANCH in 25.08 26.08; do
-            oras pull -o "${FLATPAK_DIR}" "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${BRANCH}-${GITHUB_SHA}"
+            oras pull -o "${FLATPAK_DIR}" "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${BRANCH}-amd64-${GITHUB_SHA}"
           done
 
       # Cloned inside the distro: a Windows checkout would have CRLF scripts.
@@ -257,3 +263,83 @@ jobs:
             sudo nsenter -t 1 -m mountpoint "${EXT}/wsl/lib"
           done
           EOF
+
+  # install.py on the arm64 runner itself, which is Ubuntu 26.04 too, with
+  # --ci-kernel: the runner has no WSL, so nothing can load dxgdrm or boot
+  # the session. This checks that the arm64 packages, modules and the Flatpak
+  # extension build and install.
+  install-arm64:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 180
+    needs: flatpak
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: write
+    env:
+      # A WSL kernel dxgdrm has an arm64 module for; the runner's is Azure's.
+      KERNEL: 6.18.58.1-microsoft-standard-WSL2
+      # Not CCACHE_*: ccache reads CCACHE_PREFIX as a compiler wrapper.
+      CACHE_PREFIX: ccache-ubuntu-arm64-gnome-
+      CACHE_KEY: ccache-ubuntu-arm64-gnome-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ env.CACHE_KEY }}
+          restore-keys: ${{ env.CACHE_PREFIX }}
+
+      - uses: oras-project/setup-oras@v2
+      - name: Pull the Flatpak GL extensions
+        run: |
+          for BRANCH in 25.08 26.08; do
+            oras pull -o ~/flatpak-gl "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${BRANCH}-arm64-${GITHUB_SHA}"
+          done
+
+      # The same ccache settings as the install job.
+      - name: Run install.py
+        run: |
+          sudo apt-get -o DPkg::Lock::Timeout=900 update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 install -y -q ccache
+          export CCACHE_DIR=~/.cache/ccache
+          ccache -o max_size=2G -o compression_level=6 -o sloppiness=pch_defines,time_macros
+          ccache -z
+          START=$(date +%s)
+          PATH="/usr/lib/ccache:${PATH}" distro/install.py --desktop gnome --flatpak --flatpak-tarballs ~/flatpak-gl \
+            --no-bluetooth --quick-build --ci-kernel "${KERNEL}"
+          ccache -s
+          ccache --evict-older-than "$(( $(date +%s) - START ))s"
+
+      - name: Save the compiler cache
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ env.CACHE_KEY }}
+
+      - name: Delete the older compiler caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list -R "${GITHUB_REPOSITORY}" --ref "${GITHUB_REF}" --key "${CACHE_PREFIX}" --json id,key \
+            --jq '.[] | select(.key != env.CACHE_KEY) | .id' |
+            while read -r ID; do gh cache delete -R "${GITHUB_REPOSITORY}" "${ID}"; done
+
+      - name: Check what install.py set up
+        run: |
+          set -x
+          systemctl is-enabled weaselway-prep.service
+          systemctl --global is-enabled weaselwayd.service
+          file "/opt/weaselway/dxgdrm/lib/modules/${KERNEL}/extra/dxgdrm.ko" | grep aarch64
+          # llvmpipe, from the Mesa install.py built.
+          eglinfo -B -p surfaceless | grep -i 'renderer'
+          for PACKAGE in mutter-common libgl1-mesa-dri; do
+            dpkg-query -W -f '${Version}\n' "${PACKAGE}" | grep '+weaselway1$'
+            apt-mark showhold | grep -x "${PACKAGE}"
+          done
+          test ! -e /opt/weaselway/mesa
+          for EXT in /var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/aarch64/{25.08,26.08}; do
+            ls "${EXT}"/lib/libgallium-*.so "${EXT}/vulkan/icd.d/dzn_icd.aarch64.json"
+          done
