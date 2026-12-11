@@ -151,8 +151,10 @@ PROPERTIES=(
     --property="Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${SESSION_UID}/bus"
     --property="Environment=PATH=${SESSION_PATH}"
     # The d3d12 driver's own needs, as in environment.d/10-weaselway.conf.
-    --property=Environment=GALLIUM_DRIVER=d3d12
-    --property=Environment=LIBVA_DRIVER_NAME=d3d12
+    # A value the caller set wins, so `GALLIUM_DRIVER=llvmpipe ww-start-session`
+    # tries the session on Mesa's CPU renderer.
+    --property="Environment=GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}"
+    --property="Environment=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME:-d3d12}"
     --property=Environment=GSK_RENDERER=gl
     --property=Environment=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
     # As on user@.service: bare KWin runs in this unit, and makes its main and
