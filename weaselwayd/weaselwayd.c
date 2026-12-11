@@ -985,6 +985,11 @@ main(int argc, char **argv)
         G_OPTION_ENTRY_NULL,
     };
     g_autoptr(GOptionContext) options = g_option_context_new(NULL);
+
+    /* GVfs would open GLib's shared session bus connection, which raises
+     * SIGTERM when the bus stops at logout. weaselwayd only watches local
+     * files. */
+    g_setenv("GIO_USE_VFS", "local", TRUE);
     g_autoptr(GError) error = NULL;
     const char *env;
     gint64 port;

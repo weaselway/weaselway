@@ -7,6 +7,7 @@
 
 #include <gio/gio.h>
 
+#include "bus-watch.h"
 #include "wwdisplay.h"
 
 /* gnome-session's GsmInhibitorFlag. */
@@ -34,6 +35,9 @@ static const struct {
 struct source {
     struct inhibit *inhibit;
     enum source_id id;
+    struct bus_watch *bus;
+    /* The bus watch's current connection; NULL while there is none. */
+    GDBusConnection *connection;
     GDBusProxy *proxy;
     bool idle, sleep;
 };
@@ -175,6 +179,11 @@ on_proxy(GObject *object, GAsyncResult *result, gpointer data)
         g_warning("cannot watch %s: %s", source_info[source->id].name, error->message);
         return;
     }
+    /* Made on a connection that has closed since. */
+    if (g_dbus_proxy_get_connection(proxy) != source->connection) {
+        g_object_unref(proxy);
+        return;
+    }
 
     source->proxy = proxy;
     g_signal_connect_swapped(proxy, "g-properties-changed", G_CALLBACK(on_changed), source);
@@ -185,26 +194,42 @@ on_proxy(GObject *object, GAsyncResult *result, gpointer data)
 }
 
 static void
-on_bus(GObject *object, GAsyncResult *result, gpointer data)
+drop_proxy(struct source *source)
 {
-    g_autoptr(GError) error = NULL;
-    g_autoptr(GDBusConnection) connection = g_bus_get_finish(result, &error);
+    if (!source->proxy)
+        return;
+    g_signal_handlers_disconnect_by_data(source->proxy, source);
+    g_clear_object(&source->proxy);
+}
+
+/* What the service said went with its bus. */
+static void
+on_bus_lost(void *data)
+{
     struct source *source = data;
 
-    if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
-        return;
-    if (!connection) {
-        g_warning("cannot watch %s: %s", source_info[source->id].name, error->message);
-        return;
-    }
+    drop_proxy(source);
+    source->connection = NULL;
+    source->idle = source->sleep = false;
+    update(source->inhibit);
+}
 
-    /* weaselwayd is not to exit because a bus went. */
-    g_dbus_connection_set_exit_on_close(connection, FALSE);
+static void
+on_bus(void *data, GDBusConnection *connection)
+{
+    struct source *source = data;
+
+    source->connection = connection;
     g_dbus_proxy_new(connection, G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START, NULL,
                      source_info[source->id].name, source_info[source->id].path,
                      source_info[source->id].interface, source->inhibit->cancellable, on_proxy,
                      source);
 }
+
+static const struct bus_watch_handler bus_handler = {
+    .connected = on_bus,
+    .lost = on_bus_lost,
+};
 
 struct inhibit *
 inhibit_new(void (*changed)(void *data, uint32_t flags), void *data)
@@ -215,8 +240,10 @@ inhibit_new(void (*changed)(void *data, uint32_t flags), void *data)
     inhibit->changed = changed;
     inhibit->data = data;
     for (int i = 0; i < N_SOURCES; i++) {
-        inhibit->sources[i] = (struct source){ .inhibit = inhibit, .id = i };
-        g_bus_get(source_info[i].bus, inhibit->cancellable, on_bus, &inhibit->sources[i]);
+        struct source *source = &inhibit->sources[i];
+
+        *source = (struct source){ .inhibit = inhibit, .id = i };
+        source->bus = bus_watch_new(source_info[i].bus, source_info[i].name, &bus_handler, source);
     }
     return inhibit;
 }
@@ -229,10 +256,8 @@ inhibit_free(struct inhibit *inhibit)
 
     g_cancellable_cancel(inhibit->cancellable);
     for (int i = 0; i < N_SOURCES; i++) {
-        if (!inhibit->sources[i].proxy)
-            continue;
-        g_signal_handlers_disconnect_by_data(inhibit->sources[i].proxy, &inhibit->sources[i]);
-        g_object_unref(inhibit->sources[i].proxy);
+        drop_proxy(&inhibit->sources[i]);
+        bus_watch_free(inhibit->sources[i].bus);
     }
     g_object_unref(inhibit->cancellable);
     g_free(inhibit);

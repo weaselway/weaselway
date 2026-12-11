@@ -5,6 +5,11 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- weaselwayd shares the clipboard again after you log out of GNOME and
+  log back in. GNOME stops the user's D-Bus (the message bus desktop
+  programs talk over) at logout, and weaselwayd kept its connection to
+  the stopped bus. It now connects to the new bus, so the session's
+  requests to keep Windows awake reach it again too.
 - `distro/install.py` installs packages it rebuilt without a version
   change, such as Mesa after a new commit of the Mesa fork. apt and dnf
   skipped them as installed already, so the old build stayed.

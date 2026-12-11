@@ -10,7 +10,8 @@
  *
  * mutter may not be there yet when we start, goes away when the session ends,
  * and closes its remote desktop sessions when it sees fit, so the session
- * object is set up again whenever it is lost.
+ * object is set up again whenever it is lost. The session bus itself can go
+ * too, see bus-watch.h.
  */
 
 #define G_LOG_DOMAIN "clipboard"
@@ -22,6 +23,8 @@
 #include <gio/gunixfdlist.h>
 #include <gio/gunixoutputstream.h>
 #include <glib-unix.h>
+
+#include "bus-watch.h"
 
 #define MUTTER_NAME "org.gnome.Mutter.RemoteDesktop"
 #define MUTTER_PATH "/org/gnome/Mutter/RemoteDesktop"
@@ -36,6 +39,8 @@ struct mutter_selection {
      * operation cancelled must not touch the selection. */
     GCancellable *cancellable;
 
+    struct bus_watch *bus;
+    /* The bus watch's current connection; NULL while there is none. */
     GDBusConnection *connection;
     guint watch_id;
     bool name_owned;
@@ -251,8 +256,9 @@ on_session_proxy(GObject *source, GAsyncResult *result, gpointer data)
         session_failed(selection, error);
         return;
     }
-    /* mutter went and came back meanwhile, and this is the older attempt. */
-    if (selection->session) {
+    /* mutter or the bus went and came back meanwhile, and this is the older
+     * attempt. */
+    if (selection->session || g_dbus_proxy_get_connection(session) != selection->connection) {
         g_object_unref(session);
         return;
     }
@@ -276,6 +282,9 @@ on_session_created(GObject *source, GAsyncResult *result, gpointer data)
     const char *path;
 
     if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+        return;
+    /* Sent on a connection that has closed since. */
+    if (G_DBUS_CONNECTION(source) != selection->connection)
         return;
     if (!reply) {
         session_failed(selection, error);
@@ -325,27 +334,36 @@ on_name_vanished(GDBusConnection *connection, const char *name, gpointer data)
     selection->complained = true;
 }
 
+/* The session's clipboard went with the bus. */
 static void
-on_bus(GObject *source, GAsyncResult *result, gpointer data)
+on_bus_lost(void *data)
 {
-    g_autoptr(GError) error = NULL;
-    GDBusConnection *connection = g_bus_get_finish(result, &error);
     struct mutter_selection *selection = data;
 
-    if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
-        return;
-    if (!connection) {
-        g_warning("no session bus, and so no clipboard: %s", error->message);
-        return;
-    }
+    g_clear_handle_id(&selection->watch_id, g_bus_unwatch_name);
+    g_clear_handle_id(&selection->retry_id, g_source_remove);
+    selection->name_owned = false;
+    drop_session(selection, false);
+    selection->connection = NULL;
+    /* Say again what becomes of the clipboard on the next bus. */
+    selection->complained = false;
+}
 
-    /* Ours to outlive: weaselwayd is not to exit because the bus went. */
-    g_dbus_connection_set_exit_on_close(connection, FALSE);
+static void
+on_bus(void *data, GDBusConnection *connection)
+{
+    struct mutter_selection *selection = data;
+
     selection->connection = connection;
     selection->watch_id =
         g_bus_watch_name_on_connection(connection, MUTTER_NAME, G_BUS_NAME_WATCHER_FLAGS_NONE,
                                        on_name_appeared, on_name_vanished, selection, NULL);
 }
+
+static const struct bus_watch_handler bus_handler = {
+    .connected = on_bus,
+    .lost = on_bus_lost,
+};
 
 struct mutter_selection *
 mutter_selection_new(void)
@@ -354,7 +372,7 @@ mutter_selection_new(void)
 
     selection->cancellable = g_cancellable_new();
     selection->mime_types = g_new0(char *, 1);
-    g_bus_get(G_BUS_TYPE_SESSION, selection->cancellable, on_bus, selection);
+    selection->bus = bus_watch_new(G_BUS_TYPE_SESSION, "clipboard", &bus_handler, selection);
     return selection;
 }
 
@@ -372,7 +390,7 @@ mutter_selection_free(struct mutter_selection *selection)
 
     /* mutter closes the session when we leave the bus. */
     g_clear_object(&selection->session);
-    g_clear_object(&selection->connection);
+    bus_watch_free(selection->bus);
     g_clear_object(&selection->cancellable);
     g_strfreev(selection->mime_types);
     g_strfreev(selection->offer);
