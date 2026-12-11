@@ -1831,6 +1831,13 @@ def install(options: Options, distro: Distro) -> None:
     install_bluetooth(options)
     install_usbip(options)
 
+    # A double-clickable way in: the shortcut starts the distro, the session
+    # and the viewer. Best-effort, as it needs powershell.exe on the host.
+    step("Creating the Windows desktop shortcut")
+    result = run("/usr/local/bin/ww-install-viewer-link", check=False, capture=True)
+    if result.returncode != 0:
+        step("could not create the shortcut; run ww-install-viewer-link yourself")
+
     print(
         "\nDone. Restart WSL so that the module, the groups and the environment take\n"
         "effect, in PowerShell:\n\n"

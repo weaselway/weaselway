@@ -49,7 +49,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   local changes or CI has no build for it. `--flatpak-tarballs` is gone.
 - The desktop shortcut now opens its console window visibly instead of
   minimized, so the sudo password prompt from `ww-start-session` is not
-  hidden.
+  hidden, and `distro/install.py` creates the shortcut at the end of an
+  install.
 - The installer uses viewer v1.8.3, which has a native arm64 build and is
   built with clang from llvm-mingw, and dxgdrm v1.6.4.
 - `distro/install.py` on Fedora disables an already-enabled display manager
