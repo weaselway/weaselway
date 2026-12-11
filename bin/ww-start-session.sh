@@ -151,8 +151,11 @@ PROPERTIES=(
     --property="Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${SESSION_UID}/bus"
     --property="Environment=PATH=${SESSION_PATH}"
     # The d3d12 driver's own needs, as in environment.d/10-weaselway.conf.
-    --property=Environment=GALLIUM_DRIVER=d3d12
-    --property=Environment=LIBVA_DRIVER_NAME=d3d12
+    # An already-set value wins: the session environment's environment.d
+    # (e.g. the llvmpipe fallback distro/install.py writes where d3d12
+    # device creation fails) must not be overridden back to d3d12 here.
+    --property="Environment=GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}"
+    --property="Environment=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME:-d3d12}"
     --property=Environment=GSK_RENDERER=gl
     --property=Environment=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
     # As on user@.service: bare KWin runs in this unit, and makes its main and
