@@ -15,9 +15,11 @@ GitHub limits a release asset to 2 GiB.
 
 ## Decision
 
-- Two images are built and released, `nixos-weaselway-gnome-<tag>.wsl` and
-  `nixos-weaselway-plasma-<tag>.wsl` (`569d373`). They differ only in
-  `configuration.nix`. The Plasma one sets
+- Two images are built and released per architecture,
+  `nixos-weaselway-gnome-<arch>-<tag>.wsl` and
+  `nixos-weaselway-plasma-<arch>-<tag>.wsl`, with `<arch>` `amd64` or
+  `arm64`. They differ only in `configuration.nix`. Releases up to v1.12.2
+  name them without the architecture. The Plasma one sets
   `services.desktopManager.plasma6.enable` and `weaselway.session = "plasma"`,
   and does not install GNOME.
 - A system runs one desktop, turned on with its stock NixOS option. The module

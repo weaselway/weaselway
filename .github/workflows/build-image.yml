@@ -1,4 +1,5 @@
 # Builds the NixOS-WSL images (nixos.wsl) from flake.nix, see ARCHITECTURE.md.
+# amd64 builds on x86_64 runners, arm64 on arm runners, each natively.
 name: Build NixOS-WSL image
 
 # Pushes to main and pull requests; other branches can be built with
@@ -27,12 +28,14 @@ jobs:
   # What cache.nixos.org lacks, each part on a runner of its own and pushed to
   # weaselway.cachix.org, so that the images below only download it. Usually
   # all cached; after a nixpkgs bump that changes stdenv, everything here is
-  # compiled again, the mingw toolchain under the viewer taking the longest.
+  # compiled again. The flake's packages are those of the runner's arch.
   packages:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
       matrix:
+        arch: [amd64, arm64]
+        name: [kernel, viewer, mesa-freerdp, gnome, plasma]
         include:
           - name: kernel
             attrs: .#dxgdrm-all
@@ -44,7 +47,7 @@ jobs:
             attrs: .#gnome-shell .#gnome-control-center
           - name: plasma
             attrs: .#kwin .#plasma-workspace .#plasma-desktop
-    name: packages (${{ matrix.name }})
+    name: packages (${{ matrix.name }}, ${{ matrix.arch }})
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
@@ -67,12 +70,14 @@ jobs:
 
   build:
     needs: packages
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     strategy:
-      # One image failing to build says nothing about the other.
+      # One image failing to build says nothing about the others.
       fail-fast: false
       matrix:
         desktop: [gnome, plasma]
+        arch: [amd64, arm64]
+    name: build (${{ matrix.desktop }}, ${{ matrix.arch }})
     # Whatever the packages job did not cover is compiled here; the rest comes
     # from weaselway.cachix.org.
     timeout-minutes: 360
@@ -91,7 +96,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: nixos-wsl-${{ matrix.desktop }}-${{ github.sha }}
+          name: nixos-weaselway-${{ matrix.desktop }}-${{ matrix.arch }}-${{ github.sha }}
           path: nixos.wsl
           # The shortest GitHub keeps an artifact for.
           retention-days: 1
@@ -101,6 +106,7 @@ jobs:
 
   # The images on nixos-unstable, built for the cache only: they are neither
   # kept nor released. dxgdrm and the viewer are the stable ones from above.
+  # amd64 only, like the Hyprland check below.
   unstable:
     needs: packages
     runs-on: ubuntu-26.04

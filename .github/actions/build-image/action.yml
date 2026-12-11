@@ -1,8 +1,8 @@
 name: Build the NixOS-WSL image
 description: >
   Builds one of the image configurations (nixosConfigurations.wsl-gnome or
-  wsl-plasma) and packs it with NixOS-WSL's tarball builder, leaving nixos.wsl
-  in the workspace root.
+  wsl-plasma, or their -arm64 twins on an arm runner) and packs it with
+  NixOS-WSL's tarball builder, leaving nixos.wsl in the workspace root.
 
 inputs:
   desktop:
@@ -22,8 +22,7 @@ runs:
       with:
         cachix-auth-token: ${{ inputs.cachix-auth-token }}
 
-    # The builder is x86_64 like the runner, so everything is native here --
-    # unlike on aarch64 machines, see ARCHITECTURE.md.
+    # tarballBuilder-* is the image of the runner's arch, built natively.
     - name: Build the system and the tarball builder
       shell: bash
       env:

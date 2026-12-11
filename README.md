@@ -48,7 +48,7 @@ Download an image from the
 then import and start it in PowerShell:
 
 ```powershell
-wsl --install --from-file nixos-weaselway-<desktop>-<version>.wsl --name Weaselway
+wsl --install --from-file nixos-weaselway-<desktop>-<arch>-<version>.wsl --name Weaselway
 wsl -d Weaselway
 ```
 
@@ -61,11 +61,8 @@ ww-start-viewer
 
 ## Requirements
 
-- Windows with WSL2, on an x86_64 machine. The released images and the
-  installer are x86_64 only. An arm64 image for Windows on ARM builds from
-  source on an aarch64 Linux machine (see
-  [Building on aarch64](ARCHITECTURE.md#building-on-aarch64)); it is
-  untested on Windows on ARM so far.
+- Windows with WSL2. The installer is x86_64 only. The `arm64` images for
+  Windows on ARM are untested so far.
 - A GPU with a Windows driver that supports WSL GPU compute (the same driver
   that provides GPU access to other WSL distros).
 - One of the WSL kernels `6.18.40.1-microsoft-standard-WSL2` (WSL 3.0.1),
@@ -97,17 +94,18 @@ Linux or CachyOS distro instead.
 
 ### From the image
 
-1. Download `nixos-weaselway-gnome-<version>.wsl` or
-   `nixos-weaselway-plasma-<version>.wsl` from the
+1. Download `nixos-weaselway-gnome-amd64-<version>.wsl` or
+   `nixos-weaselway-plasma-amd64-<version>.wsl` from the
    [latest release](https://github.com/weaselway/weaselway/releases/latest).
-   The two differ only in the desktop they carry. Each CI run also uploads
-   both as the artifacts `nixos-wsl-<desktop>-<commit>`, which are kept for a
-   day. To build one yourself, see [Building](ARCHITECTURE.md#building).
+   The two differ only in the desktop they carry. The `arm64` images are for
+   Windows on ARM. Releases up to v1.12.2 name the images without the
+   architecture. Each CI run also uploads all four as the artifacts
+   `nixos-weaselway-<desktop>-<arch>-<commit>`, which are kept for a day. To build one yourself, see [Building](ARCHITECTURE.md#building).
 
 2. Import it in PowerShell:
 
    ```powershell
-   wsl --install --from-file nixos-weaselway-<desktop>-<version>.wsl --name Weaselway
+   wsl --install --from-file nixos-weaselway-<desktop>-<arch>-<version>.wsl --name Weaselway
    ```
 
 3. Start the distro:

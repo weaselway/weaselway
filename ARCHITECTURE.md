@@ -685,8 +685,8 @@ On an aarch64 machine, the commands above build the arm64 image for Windows on A
 `packages.aarch64-linux` takes its packages from `nixosConfigurations.wsl-gnome-arm64` and
 `wsl-plasma-arm64`. That image has the arm64 viewer (`sdl-freerdp-arm64` from the freerdp flake)
 and dxgdrm built for the arm64 WSL kernels (`dxgdrm-all-arm64`). The arm64 WSL kernel has rfkill
-built in, so `weaselway.bluetooth` loads its stock Bluetooth modules there. CI builds only
-x86_64, so nothing of it is cached, and the first build takes a while.
+built in, so `weaselway.bluetooth` loads its stock Bluetooth modules there. CI builds and caches
+the arm64 images on arm runners.
 
 Do not build the x86_64 image under qemu-user emulation on an aarch64 machine. On Apple
 silicon, with its 16K pages, the emulated build crashes while loading `libavcodec`, which breaks
@@ -725,25 +725,27 @@ The shell tests are not part of the build. They need mutter or KWin, D-Bus and, 
 
 [build-image.yml](.github/workflows/build-image.yml) runs on pushes to `main` and on pull requests.
 [release-image.yml](.github/workflows/release-image.yml) runs on `v*` tags and attaches
-`nixos-weaselway-gnome-<tag>.wsl` and `nixos-weaselway-plasma-<tag>.wsl` to the release. Both use
-the composite action [.github/actions/build-image](.github/actions/build-image) on the
-`ubuntu-26.04` runner, once per desktop, and set up Nix and Cachix with
+`nixos-weaselway-<desktop>-<arch>-<tag>.wsl` to the release, for the desktops `gnome` and `plasma`
+and the architectures `amd64` and `arm64`. Both use the composite action
+[.github/actions/build-image](.github/actions/build-image) once per desktop and architecture:
+amd64 on the `ubuntu-26.04` runner, arm64 natively on `ubuntu-26.04-arm`. They set up Nix and Cachix with
 [.github/actions/setup-nix](.github/actions/setup-nix). actionlint does not know the runner label
 yet, but it exists.
 
-- Before the images, build-image.yml builds what cache.nixos.org lacks in one job per part: the
+- Before the images, build-image.yml builds what cache.nixos.org lacks in one job per part and
+  architecture: the
   kernel trees with dxgdrm, the Windows viewer, mesa with weaselwayd's freerdp, and the patched
   GNOME and Plasma packages. Each pushes to Cachix, and the image jobs only download them. The
   viewer is built with llvm-mingw, a prebuilt toolchain the freerdp flake downloads, so no job
   compiles a compiler.
 - The images of a build run are kept as artifacts for one day, the shortest GitHub allows.
-- The `unstable` jobs build the same two systems on `nixpkgs-unstable`
+- The `unstable` jobs build the same two amd64 systems on `nixpkgs-unstable`
   (`nixosConfigurations.wsl-*-unstable`), only to fill the cache: they are not packed, kept or
   released. The viewer and NixOS-WSL follow the stable `nixpkgs`, and dxgdrm's kernel trees come
   from wsl-kernel with a nixpkgs of their own, so both channels share them
   ([ADR 0032](docs/adr/0032-stable-and-unstable-nixpkgs.md)). Updating `nixpkgs` does not rebuild
   the kernel trees.
-- The `hyprland` jobs build Hyprland with the patched aquamarine on both channels. No image has
+- The `hyprland` jobs build Hyprland with the patched aquamarine on both channels, for amd64. No image has
   Hyprland, so these jobs are what notices when a nixpkgs update breaks those patches
   ([ADR 0030](docs/adr/0030-hyprland-follows-the-window-size.md)).
 - [update-nixpkgs.yml](.github/workflows/update-nixpkgs.yml) runs `nix flake update nixpkgs` on

@@ -32,8 +32,8 @@ runs:
           max-jobs = auto
 
     # weaselway.cachix.org holds what cache.nixos.org doesn't: dxgdrm's kernel
-    # tree, mesa, mutter, gnome-shell, KWin and the viewer with its mingw
-    # toolchain. Every path this job builds is pushed, so a run only compiles
+    # trees, mesa, mutter, gnome-shell, KWin and the viewer, for amd64 and
+    # arm64. Every path this job builds is pushed, so a run only compiles
     # what changed since the last one. The image points nix at the same cache
     # (nix/module.nix), so nixos-rebuild on a WSL machine downloads these too.
     - uses: cachix/cachix-action@v17

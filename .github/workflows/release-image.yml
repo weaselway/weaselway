@@ -9,10 +9,14 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     strategy:
       matrix:
         desktop: [gnome, plasma]
+        arch: [amd64, arm64]
+    name: build (${{ matrix.desktop }}, ${{ matrix.arch }})
+    env:
+      IMAGE: nixos-weaselway-${{ matrix.desktop }}-${{ matrix.arch }}-${{ github.ref_name }}.wsl
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
@@ -23,19 +27,20 @@ jobs:
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Name the image after the release
-        run: mv nixos.wsl "nixos-weaselway-${{ matrix.desktop }}-${GITHUB_REF_NAME}.wsl"
+        run: mv nixos.wsl "${IMAGE}"
 
       # Only to hand the image to the release job.
       - uses: actions/upload-artifact@v7
         with:
-          name: image-${{ matrix.desktop }}
-          path: nixos-weaselway-${{ matrix.desktop }}-${{ github.ref_name }}.wsl
+          name: image-${{ matrix.desktop }}-${{ matrix.arch }}
+          path: ${{ env.IMAGE }}
           retention-days: 1
           if-no-files-found: error
           # nixos.wsl is already a gzipped tar.
           compression-level: 0
 
   # The Bluetooth modules distro/install.py downloads, one tarball per kernel.
+  # amd64 only: the arm64 kernel has rfkill built in (nix/bluetooth.nix).
   bluetooth:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
@@ -59,8 +64,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  # One job creates the release with both images, so that it is never
-  # published with only one of them.
+  # One job creates the release with all images, so that it is never
+  # published with only some of them.
   release:
     needs: [build, bluetooth]
     runs-on: ubuntu-26.04

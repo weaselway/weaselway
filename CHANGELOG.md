@@ -8,8 +8,12 @@ release they led to. Weekly nixpkgs updates are not listed.
 - The flake builds an arm64 NixOS image for Windows on ARM:
   `nixosConfigurations.wsl-gnome-arm64` and `wsl-plasma-arm64`, and on
   aarch64 machines `nix run .#tarballBuilder-gnome`. It has an arm64
-  viewer and dxgdrm for the arm64 WSL kernels. There are no prebuilt arm64
-  images yet, and the image is untested on Windows on ARM.
+  viewer and dxgdrm for the arm64 WSL kernels. CI builds the arm64 images
+  on arm runners, and releases attach them. They are untested on Windows
+  on ARM.
+- The images carry the architecture in their names:
+  `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
+  `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.
 - The image's `/etc/nixos/configuration.nix` no longer sets
   `nixpkgs.hostPlatform`. A `hardware-configuration.nix` written on first
   boot sets it. Existing installs keep their files.
