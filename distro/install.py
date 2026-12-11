@@ -337,6 +337,9 @@ MESA_REVS: Final[Mapping[Version, str]] = {
     (26, 2): "152d007f95d9cd948482dac70f2aa8b432b43d10",  # branch mesa-26.2.8-wsl
     (26, 3): "01638bc28d3a0df7b1de751aa26307c19074e97d",  # branch mesa-26.3.1-wsl
 }
+# Bump when the changes to the distros' Mesa packaging change, so that
+# existing installs rebuild Mesa.
+MESA_PACKAGING: Final = 2
 # The series the Flatpak GL extension is built from, for every runtime branch.
 FLATPAK_MESA_SERIES: Final = (26, 2)
 # The drivers of the NixOS image: d3d12 on the GPU, llvmpipe without one.
@@ -422,7 +425,7 @@ def weaselway_changes(package: str, version: str) -> tuple[list[Path], str]:
     Mesa gets no patches: its source is replaced with the fork's.
     """
     if package == "mesa":
-        return [], mesa_rev(version)[:16]
+        return [], f"{mesa_rev(version)[:16]}.{MESA_PACKAGING}"
     patches = backport_patches(package, version)
     return patches, patch_digest(patches)
 
@@ -465,8 +468,9 @@ def trim_debian_rules(rules: str) -> str:
     The rules move each driver's drirc file in a loop that only fails on the
     last one, so the last of each list must exist.
 
-    >>> print(trim_debian_rules("GALLIUM_DRIVERS = softpipe\nempty:=\n  -Dbuild-tests=true \\\n"))
+    >>> print(trim_debian_rules("GALLIUM_DRIVERS = softpipe\nconfflags_GLES = -Dgles1=disabled\nempty:=\n  -Dbuild-tests=true \\\n"))
     GALLIUM_DRIVERS = softpipe
+    confflags_GLES = -Dgles1=enabled
     # weaselway: only the drivers for WSL.
     GALLIUM_DRIVERS = d3d12 llvmpipe softpipe zink
     GALLIUM_DEFAULTS = d3d12 zink
@@ -490,6 +494,10 @@ def trim_debian_rules(rules: str) -> str:
     )
     what = "Mesa's debian/rules"
     rules = substitute(r"^empty:=\n", lambda match: drivers + match.group(), rules, what, count=1)
+    # Ubuntu builds without GLES 1. Then no EGL config has EGL_OPENGL_ES_BIT,
+    # the default EGL_RENDERABLE_TYPE, and GTK 4 asks for none: its GL renderer
+    # finds "No EGL configuration available" and it falls back to Vulkan on dzn.
+    rules = re.sub(r"-Dgles1=disabled\b", "-Dgles1=enabled", rules)
     return substitute(r"-Dbuild-tests=true", "-Dbuild-tests=false", rules, what)
 
 

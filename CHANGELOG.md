@@ -5,6 +5,11 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- `distro/install.py` builds Mesa on Ubuntu with OpenGL ES 1, which
+  Ubuntu leaves out. Without it, Mesa offered no EGL config (the pixel
+  formats an app can draw into) that GTK 4 accepts, so GTK's GL renderer
+  failed with "No EGL configuration available" and GTK fell back to
+  another renderer. Existing installs rebuild Mesa on the next run.
 - The flake builds an arm64 NixOS image for Windows on ARM:
   `nixosConfigurations.wsl-gnome-arm64` and `wsl-plasma-arm64`, and on
   aarch64 machines `nix run .#tarballBuilder-gnome`. It has an arm64
