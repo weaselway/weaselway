@@ -128,6 +128,9 @@ command line instead:
   and needs `flatpak` installed.
 - `--flatpak-tarballs DIR`, with `--flatpak`, installs the extensions from
   those tarballs in `DIR` instead of building them. It is for CI.
+- `--ci-kernel RELEASE` runs the script outside WSL and installs the modules
+  for the WSL kernel `RELEASE` instead of the running kernel. It is for CI on
+  Linux runners, where nothing can load them.
 
 The script asks for your password for `sudo`. You can run it again at any
 time, for example with another desktop; it rebuilds and reinstalls what
