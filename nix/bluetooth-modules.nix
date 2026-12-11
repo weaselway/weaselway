@@ -38,7 +38,12 @@ rec {
 
   # lib/modules/<release>/ for every release, modprobe -d picks `uname -r`.
   modules =
-    wsl-kernel.legacyPackages.${pkgs.stdenv.hostPlatform.system}.mkModulesAll
+    (
+      let
+        kernels = wsl-kernel.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      in
+      if pkgs.stdenv.hostPlatform.isAarch64 then kernels.arm64 else kernels
+    ).mkModulesAll
       "wsl-bluetooth-modules-all"
       (release: {
         pname = "wsl-bluetooth-modules";

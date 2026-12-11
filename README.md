@@ -61,7 +61,11 @@ ww-start-viewer
 
 ## Requirements
 
-- Windows with WSL2, on an x86_64 machine. The image is x86_64 only.
+- Windows with WSL2, on an x86_64 machine. The released images and the
+  installer are x86_64 only. An arm64 image for Windows on ARM builds from
+  source on an aarch64 Linux machine (see
+  [Building on aarch64](ARCHITECTURE.md#building-on-aarch64)); it is
+  untested on Windows on ARM so far.
 - A GPU with a Windows driver that supports WSL GPU compute (the same driver
   that provides GPU access to other WSL distros).
 - One of the WSL kernels `6.18.40.1-microsoft-standard-WSL2` (WSL 3.0.1),

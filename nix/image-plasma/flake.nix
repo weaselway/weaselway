@@ -15,6 +15,8 @@
           weaselway.nixosModules.weaselway
           weaselway.nixosModules.image
           ./configuration.nix
+          # nixpkgs.hostPlatform, written on first boot.
+          ./hardware-configuration.nix
         ];
       };
     };

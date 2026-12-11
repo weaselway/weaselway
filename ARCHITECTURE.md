@@ -361,7 +361,9 @@ affect ([0015](docs/adr/0015-forks-fetched-with-git.md)).
 - [nix/image-gnome/](nix/image-gnome) and [nix/image-plasma/](nix/image-plasma) each contain a
   `configuration.nix` and a `flake.nix`, which the image ships as its `/etc/nixos`. The image flake
   takes nixpkgs and NixOS-WSL from weaselway's lock and builds the same toplevel as
-  `nixosConfigurations.wsl-gnome` or `wsl-plasma`. The hostname is `nixos`, so `nixos-rebuild`
+  `nixosConfigurations.wsl-gnome` or `wsl-plasma`, or their arm64 twins `wsl-gnome-arm64` and
+  `wsl-plasma-arm64`. On first boot `nix/image-lock.nix` writes a `hardware-configuration.nix`
+  next to them that sets `nixpkgs.hostPlatform`. The hostname is `nixos`, so `nixos-rebuild`
   builds `#nixos`. Switching the image flake to `weaselway.inputs.nixpkgs-unstable` is a one-line
   change, and `wsl-gnome-unstable` and `wsl-plasma-unstable` build the same systems on it.
 - The two `flake.nix` files are identical, and the desktop is selected in `configuration.nix`. The
@@ -679,7 +681,14 @@ example `builtins.fetchGit { url = "/path/to/mesa"; ref = "mesa-26.2.8-wsl"; }`,
 
 ### Building on aarch64
 
-The image is x86_64. Do not build it under qemu-user emulation on an aarch64 machine. On Apple
+On an aarch64 machine, the commands above build the arm64 image for Windows on ARM, natively:
+`packages.aarch64-linux` takes its packages from `nixosConfigurations.wsl-gnome-arm64` and
+`wsl-plasma-arm64`. That image has the arm64 viewer (`sdl-freerdp-arm64` from the freerdp flake)
+and dxgdrm built for the arm64 WSL kernels (`dxgdrm-all-arm64`). The arm64 WSL kernel has rfkill
+built in, so `weaselway.bluetooth` loads its stock Bluetooth modules there. CI builds only
+x86_64, so nothing of it is cached, and the first build takes a while.
+
+Do not build the x86_64 image under qemu-user emulation on an aarch64 machine. On Apple
 silicon, with its 16K pages, the emulated build crashes while loading `libavcodec`, which breaks
 mutter's g-ir-scanner, and gcc segfaults partway through mesa. Use an x86_64 machine as a remote
 store instead:

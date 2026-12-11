@@ -17,6 +17,9 @@ let
 
   bluetooth = import ./bluetooth-modules.nix { inherit wsl-kernel pkgs; };
   inherit (bluetooth) modules;
+  # The arm64 WSL kernel has rfkill built in (CONFIG_RFKILL=y), so its stock
+  # Bluetooth modules need no rebuild.
+  rebuilt = !pkgs.stdenv.hostPlatform.isAarch64;
   realtekFirmware = bluetooth.firmware;
 
   # udev passes FIRMWARE (the file name) and DEVPATH (the sysfs request).
@@ -71,18 +74,26 @@ in
           echo "stock bluetooth.ko is already loaded, run wsl --shutdown and attach the adapter after boot" >&2
           exit 1
         fi
-        if [ ! -d ${modules}/lib/modules/$(uname -r) ]; then
-          echo "no Bluetooth modules for kernel $(uname -r), supported: ${toString wsl-kernel.lib.releases}" >&2
-          exit 1
-        fi
         # The kernel loads firmware from the WSL VM's root, which has no
         # /nix/store; let it ask udev for it instead (rule below).
         echo 1 > /proc/sys/kernel/firmware_config/force_sysfs_fallback
-
-        # Stock dependencies first, -d only sees the modules from this package.
-        modprobe -a ecdh_generic usbcore hid
-        modprobe -d ${modules} -a rfkill btusb bcm203x rfcomm bnep hidp
-      '';
+      ''
+      + (
+        if rebuilt then
+          ''
+            if [ ! -d ${modules}/lib/modules/$(uname -r) ]; then
+              echo "no Bluetooth modules for kernel $(uname -r), supported: ${toString wsl-kernel.lib.releases}" >&2
+              exit 1
+            fi
+            # Stock dependencies first, -d only sees the modules from this package.
+            modprobe -a ecdh_generic usbcore hid
+            modprobe -d ${modules} -a rfkill btusb bcm203x rfcomm bnep hidp
+          ''
+        else
+          ''
+            modprobe -a btusb bcm203x rfcomm bnep hidp
+          ''
+      );
     };
 
     # Answers the kernel's sysfs firmware requests from hardware.firmware.

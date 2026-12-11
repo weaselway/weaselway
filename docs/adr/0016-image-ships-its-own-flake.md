@@ -18,9 +18,15 @@ then, and a one-line change could rebuild Mesa, mutter and gnome-shell.
   activation if there is none (`505935b`). It pins weaselway to `self.rev` and
   `self.narHash`, with weaselway's own lock nested under it, the same file
   `nix flake lock` writes for that commit.
-- The lock is written on activation, not put in the tarball:
+- The same module writes `/etc/nixos/hardware-configuration.nix` with
+  `nixpkgs.hostPlatform` (`x86_64-linux` or `aarch64-linux`) if there is none
+  and the `flake.nix` imports it. One image directory thus serves both
+  architectures. The flake's `image` function sets `nixpkgs.hostPlatform`
+  itself, as the file does not exist at build time.
+- Both files are written on activation, not put in the tarball:
   `wsl.tarball.configPath` goes through `lib.cleanSource`, where a generated
-  directory would be an import-from-derivation.
+  directory would be an import-from-derivation (a build that the evaluation
+  has to wait for).
 - There are two image directories with identical `flake.nix` files, because
   `wsl.tarball.configPath` takes a whole directory. The desktop is selected in
   `configuration.nix`.

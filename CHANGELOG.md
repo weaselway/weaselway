@@ -5,6 +5,14 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- The flake builds an arm64 NixOS image for Windows on ARM:
+  `nixosConfigurations.wsl-gnome-arm64` and `wsl-plasma-arm64`, and on
+  aarch64 machines `nix run .#tarballBuilder-gnome`. It has an arm64
+  viewer and dxgdrm for the arm64 WSL kernels. There are no prebuilt arm64
+  images yet, and the image is untested on Windows on ARM.
+- The image's `/etc/nixos/configuration.nix` no longer sets
+  `nixpkgs.hostPlatform`. A `hardware-configuration.nix` written on first
+  boot sets it. Existing installs keep their files.
 - The NixOS images load dxgdrm on WSL kernel 6.18.64.2. No WSL release
   ships it yet. The installer gets it with the next dxgdrm release.
 - The viewer in the NixOS images is built with clang from llvm-mingw

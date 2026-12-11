@@ -173,8 +173,18 @@ in
     ];
   };
 
-  # sdl-freerdp.exe and its DLLs, cross-compiled by the freerdp flake.
-  weaselway-viewer = freerdp.packages.${final.stdenv.buildPlatform.system}.sdl-freerdp;
+  # dxgdrm.ko for every WSL kernel the dxgdrm flake knows, plus its udev rules.
+  weaselway-dxgdrm =
+    dxgdrm.packages.${final.stdenv.buildPlatform.system}.${
+      if final.stdenv.hostPlatform.isAarch64 then "dxgdrm-all-arm64" else "dxgdrm-all"
+    };
+
+  # sdl-freerdp.exe and its DLLs, cross-compiled by the freerdp flake for the
+  # Windows that runs this distro: the same architecture.
+  weaselway-viewer =
+    freerdp.packages.${final.stdenv.buildPlatform.system}.${
+      if final.stdenv.hostPlatform.isAarch64 then "sdl-freerdp-arm64" else "sdl-freerdp"
+    };
 
   weaselway-scripts =
     let
