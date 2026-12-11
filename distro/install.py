@@ -44,6 +44,9 @@ VIEWER_VERSION: Final = "v1.8.3"
 # The runtime branches the Flatpak GL extension is built for; apps on other
 # branches get the runtime's own Mesa.
 FLATPAK_BRANCHES: Final = ("25.08", "26.08")
+# CI builds the extension on pushes to main and pushes it here, tagged
+# <branch>-<amd64|arm64>-<commit> (.github/workflows/distro-install.yml).
+FLATPAK_GL_IMAGE: Final = "weaselway/flatpak-gl"
 # Intel's Windows driver needs libedit.so.2, which the Flatpak runtimes lack.
 LIBEDIT_URL: Final = "https://thrysoee.dk/editline/libedit-20260512-3.1.tar.gz"
 LIBEDIT_SHA256: Final = "432d5e7ea8b0116dd39f2eca7bc11d0eed77faa6b77ea526ace89907c23ea4a0"
@@ -163,7 +166,6 @@ class Options:
     jobs: int
     quick_build: bool
     leave_idle_to_windows: bool
-    flatpak_tarballs: Path | None
     usbip_devices: tuple[str, ...] | None
     # The WSL kernel release the modules are for.
     kernel: str
@@ -209,7 +211,8 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--flatpak",
         action=argparse.BooleanOptionalAction,
-        help="install Flatpak and build Mesa for Flatpak apps (about 4 GB and 15 minutes more)",
+        help="install Flatpak and Mesa for Flatpak apps, downloaded from CI; built here (about 4 GB and 15 minutes more) "
+        "if CI has no build for this checkout",
     )
     parser.add_argument(
         "--bluetooth",
@@ -247,12 +250,6 @@ def make_parser() -> argparse.ArgumentParser:
         help="only build the Flatpak GL extension for a runtime branch into a tarball, for CI; needs flatpak",
     )
     parser.add_argument(
-        "--flatpak-tarballs",
-        type=Path,
-        metavar="DIR",
-        help="with --flatpak, install the extensions from the --flatpak-only tarballs in DIR, for CI",
-    )
-    parser.add_argument(
         "--ci-kernel",
         metavar="RELEASE",
         help="for CI on Linux without WSL: skip the check for WSL and install the modules for this WSL kernel "
@@ -268,7 +265,7 @@ def complete_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
     if args.desktop is None:
         args.desktop = ask("Desktop?", [d.value for d in Desktop], Desktop.GNOME.value)
     if args.flatpak is None:
-        args.flatpak = ask_bool("Build Mesa for Flatpak apps (about 4 GB and 15 minutes more)?")
+        args.flatpak = ask_bool("Install Mesa for Flatpak apps?")
     if args.bluetooth is None:
         args.bluetooth = ask_bool("Install Bluetooth support for adapters attached with usbipd?")
     if args.jobs < 1:
@@ -281,7 +278,6 @@ def complete_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         jobs=args.jobs,
         quick_build=args.quick_build,
         leave_idle_to_windows=args.leave_idle_to_windows,
-        flatpak_tarballs=args.flatpak_tarballs,
         usbip_devices=args.usbip_devices,
         kernel=args.ci_kernel or os.uname().release,
     )
@@ -1235,7 +1231,7 @@ FLATPAK_GL_PREFIX: Final = f"/usr/lib/{MACHINE}-linux-gnu/GL/host"
 
 
 def install_flatpak_extensions(options: Options) -> None:
-    tarballs = options.flatpak_tarballs
+    tarballs = download_flatpak_tarballs()
     step(f"{'Installing' if tarballs else 'Building'} the Flatpak GL extension for {', '.join(FLATPAK_BRANCHES)}")
     # Flatpak apps bring their own Mesa, without d3d12. This builds ours in the
     # SDK of each runtime branch, against its libraries, and installs it as an
@@ -1264,6 +1260,58 @@ def install_flatpak_extensions(options: Options) -> None:
     # unmaintained extensions (flatpak#5948).
     for cache in (Path.home() / ".var" / "app").glob("*/.ld.so"):
         shutil.rmtree(cache, ignore_errors=True)
+
+
+def flatpak_commits() -> list[str]:
+    """The commits whose CI build of the extension matches this checkout, newest first.
+
+    The extension depends only on this file (the Mesa revision, libedit and
+    the build script), so every commit back to its last change qualifies.
+    None if this file has local changes or the checkout is not a git one.
+    """
+    git = ("git", "-C", REPO)
+    if run(*git, "diff", "--quiet", "HEAD", "--", "distro/install.py", check=False, capture=True).returncode:
+        return []
+    last = output(*git, "rev-list", "-n1", "--first-parent", "HEAD", "--", "distro/install.py")
+    commits = output(*git, "rev-list", "--first-parent", "HEAD").split()
+    return commits[: commits.index(last) + 1]
+
+
+def download_flatpak_tarballs() -> Path | None:
+    """Downloads the extension CI built for this checkout; None if there is none."""
+    registry = f"https://ghcr.io/v2/{FLATPAK_GL_IMAGE}"
+    accept = {"Accept": "application/vnd.oci.image.manifest.v1+json"}
+    try:
+        with urllib.request.urlopen(f"https://ghcr.io/token?scope=repository:{FLATPAK_GL_IMAGE}:pull") as response:
+            auth = {"Authorization": f"Bearer {json.load(response)['token']}"}
+        for commit in flatpak_commits():
+            layers = {}
+            for branch in FLATPAK_BRANCHES:
+                tag = f"{branch}-{ASSET_ARCH}-{commit}"
+                request = urllib.request.Request(f"{registry}/manifests/{tag}", headers=auth | accept)
+                try:
+                    with urllib.request.urlopen(request) as response:
+                        layers[branch] = json.load(response)["layers"][0]["digest"]
+                except urllib.error.HTTPError as error:
+                    if error.code != 404:
+                        raise
+                    break
+            else:
+                step(f"Downloading the Flatpak GL extension built for {commit[:12]}")
+                directory = BUILD / "flatpak-gl"
+                directory.mkdir(parents=True, exist_ok=True)
+                for branch, digest in layers.items():
+                    request = urllib.request.Request(f"{registry}/blobs/{digest}", headers=auth)
+                    with urllib.request.urlopen(request) as response:
+                        data = response.read()
+                    if f"sha256:{hashlib.sha256(data).hexdigest()}" != digest:
+                        die(f"the Flatpak GL extension for {branch} does not match its digest {digest}")
+                    (directory / f"flatpak-gl-{branch}.tar.xz").write_bytes(data)
+                return directory
+        print("CI has no Flatpak GL extension for this checkout, building it here", flush=True)
+    except urllib.error.URLError as error:
+        print(f"cannot download the Flatpak GL extension ({error}), building it here", flush=True)
+    return None
 
 
 def build_flatpak_tarball(branch: str, jobs: int, quick_build: bool) -> None:

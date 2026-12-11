@@ -14,6 +14,10 @@ release they led to. Weekly nixpkgs updates are not listed.
 - `distro/install.py` runs in arm64 Ubuntu and Fedora distros on Windows
   on ARM. It installs the arm64 dxgdrm module, the arm64 viewer and the
   stock Bluetooth modules. It is untested on Windows on ARM.
+- `distro/install.py --flatpak` downloads the Flatpak GL extension that CI
+  built for the checkout from `ghcr.io/weaselway/flatpak-gl`, instead of
+  building it for about 15 minutes. It still builds it if `install.py` has
+  local changes or CI has no build for it. `--flatpak-tarballs` is gone.
 - The installer uses viewer v1.8.3, which has a native arm64 build and is
   built with clang from llvm-mingw, and dxgdrm v1.6.3.
 - The images carry the architecture in their names:

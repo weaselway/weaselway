@@ -91,7 +91,8 @@ jobs:
     # Windows Server 2025 runners have nested virtualization, so WSL2 works.
     runs-on: windows-2025
     timeout-minutes: 180
-    # The jobs with --flatpak install the extensions the flatpak job built.
+    # The jobs with --flatpak download the extensions the flatpak job built,
+    # as install.py does for users.
     # The others also run when that job failed.
     needs: flatpak
     if: ${{ !cancelled() }}
@@ -121,7 +122,6 @@ jobs:
       CCACHE_TAR: ${{ github.workspace }}\ccache.tar
       CCACHE_PREFIX: ccache-${{ matrix.distro }}-${{ matrix.desktop }}-
       CCACHE_KEY: ccache-${{ matrix.distro }}-${{ matrix.desktop }}-${{ github.run_id }}-${{ github.run_attempt }}
-      FLATPAK_DIR: ${{ github.workspace }}\flatpak-gl
     steps:
       # dxgdrm has modules only for recent WSL kernels, and the runner image's
       # WSL can be older. The downloads sometimes fail on the runner (HTTP 403,
@@ -165,16 +165,6 @@ jobs:
           key: ${{ env.CCACHE_KEY }}
           restore-keys: ${{ env.CCACHE_PREFIX }}
 
-      # Without a login, as install.py will download it for users.
-      - uses: oras-project/setup-oras@v2
-        if: matrix.flatpak == '--flatpak'
-      - name: Pull the Flatpak GL extensions
-        if: matrix.flatpak == '--flatpak'
-        run: |
-          for BRANCH in 25.08 26.08; do
-            oras pull -o "${FLATPAK_DIR}" "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${BRANCH}-amd64-${GITHUB_SHA}"
-          done
-
       # Cloned inside the distro: a Windows checkout would have CRLF scripts.
       # The distro's ccache wrappers go ahead of the compilers in PATH.
       # ccache marks the entries it reads, so evicting what is older than
@@ -184,7 +174,7 @@ jobs:
       # (Hyprland).
       - name: Run install.py
         env:
-          WSLENV: CCACHE_TAR/p:FLATPAK_DIR/p
+          WSLENV: CCACHE_TAR/p
         run: |
           wsl -d "${DISTRO}" --cd '~' -- bash -euxs <<EOF
           git clone --quiet "https://github.com/${GITHUB_REPOSITORY}.git" weaselway
@@ -196,8 +186,7 @@ jobs:
           ccache -z
           for WRAPPERS in /usr/lib/ccache/bin /usr/lib64/ccache /usr/lib/ccache; do [ -d "\${WRAPPERS}" ] && break; done
           START=\$(date +%s)
-          PATH="\${WRAPPERS}:\${PATH}" ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.flatpak }} --no-bluetooth --quick-build \\
-            ${{ matrix.flatpak == '--flatpak' && '--flatpak-tarballs "\${FLATPAK_DIR}"' || '' }}
+          PATH="\${WRAPPERS}:\${PATH}" ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.flatpak }} --no-bluetooth --quick-build
           ccache -s
           ccache --evict-older-than "\$(( \$(date +%s) - START ))s"
           ccache -s | grep 'Cache size'
@@ -260,6 +249,8 @@ jobs:
         if: matrix.flatpak == '--flatpak'
         run: |
           wsl -d "${DISTRO}" -- bash -euxs <<'EOF'
+          # Downloaded, not built here.
+          ls ~/.cache/weaselway-build/flatpak-gl/flatpak-gl-{25.08,26.08}.tar.xz
           # The extensions and the binds prep-session.sh makes for them.
           for EXT in /var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/x86_64/{25.08,26.08}; do
             ls "${EXT}"/lib/libgallium-*.so "${EXT}/vulkan/icd.d/dzn_icd.x86_64.json"
@@ -295,13 +286,6 @@ jobs:
           key: ${{ env.CACHE_KEY }}
           restore-keys: ${{ env.CACHE_PREFIX }}
 
-      - uses: oras-project/setup-oras@v2
-      - name: Pull the Flatpak GL extensions
-        run: |
-          for BRANCH in 25.08 26.08; do
-            oras pull -o ~/flatpak-gl "ghcr.io/${GITHUB_REPOSITORY_OWNER}/flatpak-gl:${BRANCH}-arm64-${GITHUB_SHA}"
-          done
-
       # The same ccache settings as the install job.
       - name: Run install.py
         run: |
@@ -311,8 +295,7 @@ jobs:
           ccache -o max_size=2G -o compression_level=6 -o sloppiness=pch_defines,time_macros
           ccache -z
           START=$(date +%s)
-          PATH="/usr/lib/ccache:${PATH}" distro/install.py --desktop gnome --flatpak --flatpak-tarballs ~/flatpak-gl \
-            --no-bluetooth --quick-build --ci-kernel "${KERNEL}"
+          PATH="/usr/lib/ccache:${PATH}" distro/install.py --desktop gnome --flatpak --no-bluetooth --quick-build --ci-kernel "${KERNEL}"
           ccache -s
           ccache --evict-older-than "$(( $(date +%s) - START ))s"
 
@@ -343,6 +326,7 @@ jobs:
             apt-mark showhold | grep -x "${PACKAGE}"
           done
           test ! -e /opt/weaselway/mesa
+          ls ~/.cache/weaselway-build/flatpak-gl/flatpak-gl-{25.08,26.08}.tar.xz
           for EXT in /var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/aarch64/{25.08,26.08}; do
             ls "${EXT}"/lib/libgallium-*.so "${EXT}/vulkan/icd.d/dzn_icd.aarch64.json"
           done

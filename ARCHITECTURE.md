@@ -763,9 +763,12 @@ yet, but it exists.
   its older cache entries, so each job keeps one entry of 60 MB to 0.9 GB. A separate Linux job
   per Flatpak runtime branch and architecture runs `install.py --flatpak-only <branch>`, which
   builds only the Flatpak GL extension. It pushes the tarball to `ghcr.io/weaselway/flatpak-gl`,
-  tagged `<branch>-<arch>-<commit>`. The jobs with `--flatpak` pull both tarballs of their
-  architecture without a login and pass them to `install.py --flatpak-tarballs`, so they do not
-  build the extension themselves.
+  tagged `<branch>-<arch>-<commit>`. With `--flatpak`, `install.py` downloads both tarballs of
+  its architecture from there without a login, for users and for the CI jobs alike. The extension
+  depends only on `install.py`, so the script takes the newest commit with a build, from its
+  checkout's HEAD back to the last change of `install.py`. It builds the extension itself if
+  `install.py` has local changes or no such build exists. The CI jobs check that they downloaded
+  it.
 - Windows on Arm runners have no WSL2, so the `install-arm64` job in the same workflow runs
   `install.py` for GNOME with `--flatpak` directly on the `ubuntu-26.04-arm` runner. Its
   `--ci-kernel` option skips the check for WSL and installs dxgdrm for a WSL kernel instead of the

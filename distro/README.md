@@ -22,10 +22,12 @@ before and after it.
   support, WSLg enabled and one of the supported WSL kernels.
 - On Windows on ARM: Ubuntu or Fedora. Arch Linux and CachyOS have no arm64
   WSL images. This setup is untested on Windows on ARM so far.
-- About 8 GB of disk space in the distro for the packages and the builds, and
-  about 4 GB more with `--flatpak`.
+- About 8 GB of disk space in the distro for the packages and the builds.
+  If `--flatpak` has to build the Flatpak extension (see
+  [Flatpak apps](#flatpak-apps)), it needs about 4 GB more.
 - About 30 to 60 minutes on a laptop with 8 CPU threads, most of it for the
-  package manager, Mesa and the compositor. `--flatpak` adds about 15 minutes.
+  package manager, Mesa and the compositor. Building the Flatpak extension
+  adds about 15 minutes.
 
 ## 1. Install the distro
 
@@ -102,12 +104,12 @@ cd weaselway
 ./distro/install.py
 ```
 
-The script asks which desktop to install, whether to build Mesa for Flatpak
+The script asks which desktop to install, whether to install Mesa for Flatpak
 apps and whether to set up Bluetooth. The options answer the questions on the
 command line instead:
 
 - `--desktop gnome|kde|hyprland|niri` picks the desktop.
-- `--flatpak` builds Mesa for Flatpak apps, see [Flatpak apps](#flatpak-apps).
+- `--flatpak` installs Mesa for Flatpak apps, see [Flatpak apps](#flatpak-apps).
   `--no-flatpak` skips it.
 - `--bluetooth` sets up Bluetooth adapters attached with usbipd, see
   [Bluetooth](#bluetooth). `--no-bluetooth` skips it.
@@ -126,8 +128,6 @@ command line instead:
 - `--flatpak-only BRANCH` only builds the Flatpak GL extension for one runtime
   branch, such as `25.08`, into a tarball and installs nothing. It is for CI
   and needs `flatpak` installed.
-- `--flatpak-tarballs DIR`, with `--flatpak`, installs the extensions from
-  those tarballs in `DIR` instead of building them. It is for CI.
 - `--ci-kernel RELEASE` runs the script outside WSL and installs the modules
   for the WSL kernel `RELEASE` instead of the running kernel. It is for CI on
   Linux runners, where nothing can load them.
@@ -307,9 +307,12 @@ they come out; update weaselway and run the script again.
 
 Flatpak apps run on a runtime with its own Mesa, which has no d3d12 driver,
 and in a sandbox without `/dev/dxg` and WSL's libraries. With `--flatpak`,
-the script builds weaselway's Mesa against the freedesktop runtimes `25.08`
-and `26.08`, which most current apps are based on. It installs the result as
-the local GL extension `org.freedesktop.Platform.GL.host`, which Flatpak
+the script installs weaselway's Mesa built against the freedesktop runtimes
+`25.08` and `26.08`, which most current apps are based on. CI builds it for
+each push to `main` that changes the script, and the script downloads that
+build from `ghcr.io/weaselway/flatpak-gl`. If the script has local changes or
+CI has no build for it, the script builds Mesa itself. It installs the result
+as the local GL extension `org.freedesktop.Platform.GL.host`, which Flatpak
 prefers over the runtime's Mesa. At boot, `weaselway-prep.service` creates
 `/dev/dri/dxg`, a copy of `/dev/dxg` that apps with GPU access see, and binds
 `/usr/lib/wsl` into the extension.
