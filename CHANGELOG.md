@@ -69,6 +69,11 @@ release they led to. Weekly nixpkgs updates are not listed.
   unchanged buffer for each cursor move; a new patch commits the buffer on
   screen again instead. In a test with 0.55, 4 s of pointer movement went
   from about 440 frames to 19, the ones where something on screen changed.
+- Flatpak apps from `distro/install.py --flatpak` render on the GPU with
+  Intel's Xe2 driver (tested on an Arc 140V). They fell back to softpipe,
+  Mesa's CPU renderer, because that driver loads its own libraries from
+  `/usr/lib/wsl/drivers`, a path that does not exist in the sandbox. The
+  Mesa fork now redirects those loads into the GL extension too.
 
 ## v1.12.2 - 2026-12-07
 

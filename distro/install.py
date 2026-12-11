@@ -323,8 +323,8 @@ BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
 # upstream release with weaselway's fixes on top (WEASELWAY.md in the fork),
 # and replaces the source of the distro's Mesa package of that series.
 MESA_REVS: Final[Mapping[Version, str]] = {
-    (26, 2): "f51d677c478468854ce79a60e0cf62d96c0f71d7",  # branch mesa-26.2.8-wsl
-    (26, 3): "cece573ac17f705736205decb30e471c4e4601dd",  # branch mesa-26.3.1-wsl
+    (26, 2): "152d007f95d9cd948482dac70f2aa8b432b43d10",  # branch mesa-26.2.8-wsl
+    (26, 3): "01638bc28d3a0df7b1de751aa26307c19074e97d",  # branch mesa-26.3.1-wsl
 }
 # The series the Flatpak GL extension is built from, for every runtime branch.
 FLATPAK_MESA_SERIES: Final = (26, 2)
@@ -391,7 +391,7 @@ def mesa_rev(version: str) -> str:
     """The Mesa fork's commit for the release series of a package version.
 
     >>> mesa_rev("26.2.4-1ubuntu1~26.04.1")[:8], mesa_rev("1:26.3.1-3")[:8]
-    ('f51d677c', 'cece573a')
+    ('152d007f', '01638bc2')
     >>> mesa_rev("26.4.0-1")  # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
     InstallError: weaselway has no Mesa branch for 26.4.0-1 yet
