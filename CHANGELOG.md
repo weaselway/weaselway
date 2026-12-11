@@ -12,9 +12,10 @@ release they led to. Weekly nixpkgs updates are not listed.
   on arm runners, and releases attach them. They are untested on Windows
   on ARM.
 - `distro/install.py` runs in arm64 Ubuntu and Fedora distros on Windows
-  on ARM. It installs the arm64 dxgdrm module, the stock Bluetooth modules
-  and, until a viewer release has an arm64 build, the x64 viewer. It is
-  untested on Windows on ARM.
+  on ARM. It installs the arm64 dxgdrm module, the arm64 viewer and the
+  stock Bluetooth modules. It is untested on Windows on ARM.
+- The installer uses viewer v1.8.3, which has a native arm64 build and is
+  built with clang from llvm-mingw, and dxgdrm v1.6.3.
 - The images carry the architecture in their names:
   `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
   `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.
@@ -22,7 +23,7 @@ release they led to. Weekly nixpkgs updates are not listed.
   `nixpkgs.hostPlatform`. A `hardware-configuration.nix` written on first
   boot sets it. Existing installs keep their files.
 - The NixOS images load dxgdrm on WSL kernel 6.18.64.2. No WSL release
-  ships it yet. The installer gets it with the next dxgdrm release.
+  ships it yet. The installer supports it too, with dxgdrm v1.6.3.
 - The viewer in the NixOS images is built with clang from llvm-mingw
   instead of gcc.
 - `distro/install.py --usbip-devices VID:PID,...` keeps the listed USB

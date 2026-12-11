@@ -38,8 +38,8 @@ from pathlib import Path
 from typing import ClassVar, Final, NoReturn
 
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
-DXGDRM_VERSION: Final = "v1.6.2"
-VIEWER_VERSION: Final = "v1.8.2"
+DXGDRM_VERSION: Final = "v1.6.3"
+VIEWER_VERSION: Final = "v1.8.3"
 
 # The runtime branches the Flatpak GL extension is built for; apps on other
 # branches get the runtime's own Mesa.
@@ -63,6 +63,9 @@ BUILD: Final = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") 
 # x86_64 or aarch64, as Linux, Flatpak and the multiarch library paths name it.
 MACHINE: Final = os.uname().machine
 ARM64: Final = MACHINE == "aarch64"
+# The architecture in the names of the dxgdrm and viewer release assets. WSL
+# runs the same architecture as Windows, so it picks the viewer too.
+ASSET_ARCH: Final = "arm64" if ARM64 else "amd64"
 
 # Marks files this script writes, so it does not overwrite a user's own.
 MARKER: Final = "Installed by weaselway (distro/install.py)"
@@ -1341,9 +1344,10 @@ def install_releases(options: Options) -> None:
     sudo("install", "-m644", PREFIX / "dxgdrm/lib/udev/rules.d/99-dxgdrm.rules", "/etc/udev/rules.d/")
 
     viewer = BUILD / "viewer.zip"
-    # shortcut: v1.8.2 has only the x64 viewer, which Windows on ARM runs
-    # emulated; take freerdp-arm64-<tag>.zip from the next viewer release on.
-    url = f"https://github.com/weaselway/freerdp/releases/download/{VIEWER_VERSION}/freerdp-{VIEWER_VERSION}.zip"
+    url = (
+        f"https://github.com/weaselway/freerdp/releases/download/{VIEWER_VERSION}/"
+        f"freerdp-{ASSET_ARCH}-{VIEWER_VERSION}.zip"
+    )
     download(url, viewer, f"the viewer {VIEWER_VERSION} is gone from {url}")
     sudo("rm", "-rf", PREFIX / "viewer")
     sudo("unzip", "-q", viewer, "-d", PREFIX / "viewer")
@@ -1644,11 +1648,8 @@ def download_releases(options: Options) -> None:
     kernel = options.kernel
     step(f"Downloading dxgdrm {DXGDRM_VERSION} for {kernel}")
     base = f"https://github.com/weaselway/dxgdrm/releases/download/{DXGDRM_VERSION}"
-    # v1.6.2 names the x86_64 tarballs without the architecture; later
-    # releases name them dxgdrm-amd64-<kernel>.
-    tarball = f"dxgdrm-arm64-{kernel}.tar.gz" if ARM64 else f"dxgdrm-{kernel}.tar.gz"
     download(
-        f"{base}/{tarball}",
+        f"{base}/dxgdrm-{ASSET_ARCH}-{kernel}.tar.gz",
         BUILD / "dxgdrm.tar.gz",
         f"dxgdrm {DXGDRM_VERSION} has no module for the kernel {kernel}",
     )

@@ -21,9 +21,7 @@ before and after it.
   main README: a Windows machine with WSL2, a GPU driver with WSL
   support, WSLg enabled and one of the supported WSL kernels.
 - On Windows on ARM: Ubuntu or Fedora. Arch Linux and CachyOS have no arm64
-  WSL images. The script installs the x64 viewer there, which Windows runs
-  emulated, until a viewer release has an arm64 build. This setup is untested
-  on Windows on ARM so far.
+  WSL images. This setup is untested on Windows on ARM so far.
 - About 8 GB of disk space in the distro for the packages and the builds, and
   about 4 GB more with `--flatpak`.
 - About 30 to 60 minutes on a laptop with 8 CPU threads, most of it for the
