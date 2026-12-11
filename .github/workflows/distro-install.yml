@@ -132,6 +132,7 @@ jobs:
           wsl --version
 
       - name: Install the distro
+        timeout-minutes: 10
         run: |
           for i in 1 2 3 4; do wsl --install "${DISTRO}" --no-launch --web-download && break; [ $i = 4 ] && exit 1; sleep $((i * 30)); done
           # The first start would ask for a user; the script needs one with
