@@ -404,6 +404,11 @@ specific to this setup:
   shows but ignores clicks). The Fedora installer now disables it; on an
   existing install run `systemctl disable --now gdm.service` and restart
   WSL.
+- If weaselwayd logs `clipboard: the clipboard channel failed (0xd)` right
+  after a viewer connects, the Windows clipboard's format list (rich HTML or
+  file formats from a browser, say) has tripped FreeRDP's channel reassembly.
+  Copy some plain text on Windows and reconnect the viewer; clipboard sharing
+  then works in both directions.
 - The patched packages have `+weaselway1` (Ubuntu), `.weaselway1` (Fedora)
   or a `pkgrel` ending in `.1` (Arch) in their version: check with
   `dpkg -l | grep weaselway`, `rpm -qa | grep weaselway` or
