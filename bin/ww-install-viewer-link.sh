@@ -44,14 +44,16 @@ quote() {
 }
 
 # The window is wsl.exe's console, which has to stay for as long as the viewer
-# runs; 7 starts it minimized. The icon is wsl.exe's own.
+# runs. It starts visible (not minimized) because ww-start-session may need
+# a sudo password; minimizing it would hide that prompt and the double click
+# would appear to do nothing. The icon is wsl.exe's own.
 SCRIPT="
 \$ErrorActionPreference = 'Stop'
 \$path = Join-Path ([Environment]::GetFolderPath('Desktop')) ($(quote "${NAME}") + '.lnk')
 \$link = (New-Object -ComObject WScript.Shell).CreateShortcut(\$path)
 \$link.TargetPath = Join-Path \$env:SystemRoot 'System32\\wsl.exe'
 \$link.Arguments = '-d ' + $(quote "${WSL_DISTRO_NAME}") + ' --cd ~ -- ' + $(quote "${BASH_PATH}") + ' -lc ' + $(quote "\"${COMMAND}\"")
-\$link.WindowStyle = 7
+\$link.WindowStyle = 1
 \$link.Description = 'The ' + $(quote "${WSL_DISTRO_NAME}") + ' desktop'
 \$link.Save()
 Write-Output \$path
