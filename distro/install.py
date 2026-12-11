@@ -48,8 +48,9 @@ FLATPAK_BRANCHES: Final = ("25.08", "26.08")
 LIBEDIT_URL: Final = "https://thrysoee.dk/editline/libedit-20260512-3.1.tar.gz"
 LIBEDIT_SHA256: Final = "432d5e7ea8b0116dd39f2eca7bc11d0eed77faa6b77ea526ace89907c23ea4a0"
 
-# Built for every supported kernel by release-image.yml. Not pinned: the
-# modules depend on the kernel release only.
+# Built for every supported x86_64 kernel by release-image.yml. Not pinned: the
+# modules depend on the kernel release only. The arm64 kernel has rfkill built
+# in and needs none.
 BLUETOOTH_URL: Final = "https://github.com/weaselway/weaselway/releases/latest/download/wsl-bluetooth-{kernel}.tar.gz"
 
 PREFIX: Final = Path("/opt/weaselway")
@@ -60,6 +61,9 @@ NIX: Final = REPO / "nix"
 PATCHES: Final = REPO / "patches"
 BUILD: Final = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "weaselway-build"
 KERNEL: Final = os.uname().release
+# x86_64 or aarch64, as Linux, Flatpak and the multiarch library paths name it.
+MACHINE: Final = os.uname().machine
+ARM64: Final = MACHINE == "aarch64"
 
 # Marks files this script writes, so it does not overwrite a user's own.
 MARKER: Final = "Installed by weaselway (distro/install.py)"
@@ -462,6 +466,7 @@ def trim_debian_rules(rules: str) -> str:
     VULKAN_DRIVERS = microsoft-experimental swrast
     VULKAN_DEFAULTS = lavapipe dzn
     confflags_GALLIUM := $(filter-out -Dgallium-rusticl=true,$(confflags_GALLIUM))
+    confflags_TEFLON = -Dteflon=false
     empty:=
       -Dbuild-tests=false \
     <BLANKLINE>
@@ -473,6 +478,8 @@ def trim_debian_rules(rules: str) -> str:
         f"VULKAN_DRIVERS = {' '.join(MESA_VULKAN_DRIVERS)}\n"
         "VULKAN_DEFAULTS = lavapipe dzn\n"
         "confflags_GALLIUM := $(filter-out -Dgallium-rusticl=true,$(confflags_GALLIUM))\n"
+        # arm64 turns it on, for NPU drivers that are not built.
+        "confflags_TEFLON = -Dteflon=false\n"
     )
     what = "Mesa's debian/rules"
     rules = substitute(r"^empty:=\n", lambda match: drivers + match.group(), rules, what, count=1)
@@ -810,7 +817,7 @@ class Ubuntu(Distro):
             series.write_text("")
         # Packages of what is not built stay empty; dh_install fails on files
         # that are missing, and dh_missing on files no package takes.
-        for package in ("mesa-opencl-icd", "mesa-drm-shim"):
+        for package in ("mesa-opencl-icd", "mesa-drm-shim", "mesa-teflon-delegate"):
             (debian / f"{package}.install").write_text("")
         with (debian / "mesa-vulkan-drivers.install").open("a") as install:
             install.write("usr/bin/spirv2dxil\nusr/lib/*/libspirv_to_dxil.*\n")
@@ -1132,6 +1139,8 @@ def detect_distro() -> Distro:
     if "fedora" in ids:
         return Fedora()
     if "arch" in ids:
+        if ARM64:
+            die("Arch Linux and CachyOS are x86_64 only; on Windows on ARM use Ubuntu or Fedora")
         return Arch()
     die(f"{release.get('PRETTY_NAME', 'this distro')} is not supported, only Ubuntu, Fedora and Arch Linux (CachyOS)")
 
@@ -1211,7 +1220,7 @@ make -s -j"${JOBS}" LT_VERSION=2:0:0
 """
 
 
-FLATPAK_GL_PREFIX: Final = "/usr/lib/x86_64-linux-gnu/GL/host"
+FLATPAK_GL_PREFIX: Final = f"/usr/lib/{MACHINE}-linux-gnu/GL/host"
 
 
 def install_flatpak_extensions(options: Options) -> None:
@@ -1234,7 +1243,7 @@ def install_flatpak_extensions(options: Options) -> None:
             with tarfile.open(tarballs / f"flatpak-gl-{branch}.tar.xz") as tar:
                 tar.extractall(stage, filter="data")
         # Never rm -rf the extension itself: wsl/ may hold binds of WSL's files.
-        extension = f"/var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/x86_64/{branch}"
+        extension = f"/var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/{MACHINE}/{branch}"
         sudo("mkdir", "-p", f"{extension}/wsl/lib", f"{extension}/wsl/drivers")
         for directory in ("lib", "share", "glvnd", "vulkan"):
             sudo("rm", "-rf", f"{extension}/{directory}")
@@ -1284,7 +1293,7 @@ def build_flatpak_extension(source: Path, branch: str, jobs: int, quick_build: b
     run("tar", "-xzf", libedit, "-C", out / "libedit", "--strip-components=1")
     # The SDK has libtinfo but no libncurses.so to link it by.
     (out / "libncurses.so").unlink(missing_ok=True)
-    (out / "libncurses.so").symlink_to("/usr/lib/x86_64-linux-gnu/libtinfo.so.6")
+    (out / "libncurses.so").symlink_to(f"/usr/lib/{MACHINE}-linux-gnu/libtinfo.so.6")
 
     # The SDK lacks PyYAML, hence the network.
     run(
@@ -1324,6 +1333,8 @@ def install_releases() -> None:
     sudo("install", "-m644", PREFIX / "dxgdrm/lib/udev/rules.d/99-dxgdrm.rules", "/etc/udev/rules.d/")
 
     viewer = BUILD / "viewer.zip"
+    # shortcut: v1.8.2 has only the x64 viewer, which Windows on ARM runs
+    # emulated; take freerdp-arm64-<tag>.zip from the next viewer release on.
     url = f"https://github.com/weaselway/freerdp/releases/download/{VIEWER_VERSION}/freerdp-{VIEWER_VERSION}.zip"
     download(url, viewer, f"the viewer {VIEWER_VERSION} is gone from {url}")
     sudo("rm", "-rf", PREFIX / "viewer")
@@ -1554,8 +1565,9 @@ def install_bluetooth(options: Options) -> None:
 
     step("Installing the Bluetooth modules")
     sudo("rm", "-rf", PREFIX / "bluetooth")
-    sudo("mkdir", "-p", PREFIX / "bluetooth")
-    sudo("tar", "-C", PREFIX / "bluetooth", "-xzf", BUILD / "bluetooth.tar.gz")
+    if not ARM64:
+        sudo("mkdir", "-p", PREFIX / "bluetooth")
+        sudo("tar", "-C", PREFIX / "bluetooth", "-xzf", BUILD / "bluetooth.tar.gz")
     install_file(REPO / "distro" / "bluetooth-modules.sh", PREFIX / "libexec" / "bluetooth-modules.sh", 0o755)
     install_file(REPO / "distro" / "load-firmware.sh", PREFIX / "libexec" / "load-firmware.sh", 0o755)
     # Before anything loads the stock bluetooth.ko, which can't be swapped out
@@ -1623,8 +1635,11 @@ def download_releases(options: Options) -> None:
     # First, so that an unsupported kernel fails before anything is installed.
     step(f"Downloading dxgdrm {DXGDRM_VERSION} for {KERNEL}")
     base = f"https://github.com/weaselway/dxgdrm/releases/download/{DXGDRM_VERSION}"
+    # v1.6.2 names the x86_64 tarballs without the architecture; later
+    # releases name them dxgdrm-amd64-<kernel>.
+    tarball = f"dxgdrm-arm64-{KERNEL}.tar.gz" if ARM64 else f"dxgdrm-{KERNEL}.tar.gz"
     download(
-        f"{base}/dxgdrm-{KERNEL}.tar.gz",
+        f"{base}/{tarball}",
         BUILD / "dxgdrm.tar.gz",
         f"dxgdrm {DXGDRM_VERSION} has no module for the kernel {KERNEL}",
     )
@@ -1633,7 +1648,7 @@ def download_releases(options: Options) -> None:
         BUILD / "dxgdrm_drm.h",
         f"dxgdrm {DXGDRM_VERSION} has no dxgdrm_drm.h",
     )
-    if options.bluetooth:
+    if options.bluetooth and not ARM64:
         download(
             BLUETOOTH_URL.format(kernel=KERNEL),
             BUILD / "bluetooth.tar.gz",
@@ -1646,6 +1661,8 @@ def check_system() -> None:
         die("run this as your user, not as root; it uses sudo where needed")
     if not os.environ.get("WSL_DISTRO_NAME"):
         die("this is not a WSL distro")
+    if MACHINE not in ("x86_64", "aarch64"):
+        die(f"{MACHINE} is not supported, only x86_64 and aarch64")
     if not Path("/run/systemd/system").is_dir():
         die("systemd is not running; set systemd=true under [boot] in /etc/wsl.conf and run wsl --shutdown")
     if not shutil.which("sudo"):

@@ -11,6 +11,10 @@ release they led to. Weekly nixpkgs updates are not listed.
   viewer and dxgdrm for the arm64 WSL kernels. CI builds the arm64 images
   on arm runners, and releases attach them. They are untested on Windows
   on ARM.
+- `distro/install.py` runs in arm64 Ubuntu and Fedora distros on Windows
+  on ARM. It installs the arm64 dxgdrm module, the stock Bluetooth modules
+  and, until a viewer release has an arm64 build, the x64 viewer. It is
+  untested on Windows on ARM.
 - The images carry the architecture in their names:
   `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
   `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.
