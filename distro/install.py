@@ -899,7 +899,9 @@ class Ubuntu(Distro):
         debs = {name: deb for name, deb in debs.items() if wanted(name)}
         if not debs:
             die(f"none of the packages built from {package} is installed")
-        self.apt_get("install", "-y", "--allow-downgrades", *[str(deb) for deb in debs.values()])
+        # --reinstall: a rebuild after weaselway's changes changed keeps the
+        # version, and apt would skip it as installed already.
+        self.apt_get("install", "-y", "--reinstall", "--allow-downgrades", *[str(deb) for deb in debs.values()])
         self.record(package, key, list(debs))
         return list(debs)
 
@@ -999,6 +1001,11 @@ class Fedora(Distro):
         # --allowerasing: installed packages of the source that the rebuild
         # leaves out, e.g. Mesa's OpenCL, need the old version and go.
         sudo("dnf", "install", "-y", "--allowerasing", *rpms.values())
+        # A rebuild after weaselway's changes changed keeps the version, and
+        # dnf install skips those as installed already.
+        same = [rpm for name, rpm in rpms.items() if installed[name] == target]
+        if same:
+            sudo("dnf", "reinstall", "-y", *same)
         self.record(package, key, list(rpms))
         return list(rpms)
 

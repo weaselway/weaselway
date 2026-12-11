@@ -5,6 +5,9 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- `distro/install.py` installs packages it rebuilt without a version
+  change, such as Mesa after a new commit of the Mesa fork. apt and dnf
+  skipped them as installed already, so the old build stayed.
 - `distro/install.py` builds Mesa on Ubuntu with OpenGL ES 1, which
   Ubuntu leaves out. Without it, Mesa offered no EGL config (the pixel
   formats an app can draw into) that GTK 4 accepts, so GTK's GL renderer
