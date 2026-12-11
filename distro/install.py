@@ -782,7 +782,7 @@ class Ubuntu(Distro):
     desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {
         Desktop.GNOME: (
             "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
-            "gnome-text-editor", "gnome-backgrounds", "xdg-desktop-portal-gnome",
+            "gnome-text-editor", "gnome-backgrounds", "ibus", "xdg-desktop-portal-gnome",
         ),
         Desktop.KDE: (
             "plasma-desktop", "plasma-workspace", "kwin-wayland", "konsole", "dolphin", "xdg-desktop-portal-kde",
@@ -931,7 +931,7 @@ class Fedora(Distro):
     desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {
         Desktop.GNOME: (
             "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
-            "gnome-text-editor", "gnome-backgrounds", "gnome-keyring", "xdg-desktop-portal-gnome",
+            "gnome-text-editor", "gnome-backgrounds", "gnome-keyring", "ibus", "xdg-desktop-portal-gnome",
         ),
         Desktop.KDE: (
             "plasma-desktop", "plasma-workspace", "plasma-integration", "kwin", "kglobalacceld",
@@ -948,6 +948,13 @@ class Fedora(Distro):
         # which would take the display, and NetworkManager, which would take
         # the network.
         sudo("dnf", "install", "-y", "--setopt=install_weak_deps=False", *self.packages(options))
+        # The Fedora WSL image already enables GDM. Its greeter session then
+        # competes for seat0 and user-session input can stop reaching the
+        # compositor. The alias and each unit are handled separately because
+        # systemctl aborts the whole transaction if one name is not loaded.
+        # Errors are ignored for units that are not installed.
+        for unit in ("display-manager.service", "gdm.service", "sddm.service"):
+            run("sudo", "systemctl", "disable", "--now", unit, check=False, capture=True)
 
     def build_patched(self, package: str, options: Options) -> list[str]:
         work = BUILD / "packages" / package
@@ -1034,7 +1041,7 @@ class Arch(Distro):
     desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {
         Desktop.GNOME: (
             "gnome-session", "gnome-shell", "gnome-terminal", "nautilus", "gnome-control-center",
-            "gnome-text-editor", "gnome-backgrounds", "gnome-keyring", "xdg-desktop-portal-gnome",
+            "gnome-text-editor", "gnome-backgrounds", "gnome-keyring", "ibus", "xdg-desktop-portal-gnome",
         ),
         Desktop.KDE: (
             "plasma-desktop", "plasma-workspace", "plasma-integration", "kglobalacceld", "xdg-desktop-portal",
