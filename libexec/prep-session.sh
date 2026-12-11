@@ -136,3 +136,13 @@ if [ -d "${SHARED_MEMORY_LINK}" ] && [ ! -L "${SHARED_MEMORY_LINK}" ]; then
     rmdir "${SHARED_MEMORY_LINK}"
 fi
 ln -sfnT "${SHARED_MEMORY_MOUNT_POINT}" "${SHARED_MEMORY_LINK}"
+
+# Trigger DRM uevents again now that preparation is done. The trigger after
+# modprobe above can come before udevd has settled on the new nodes (the
+# first boot after installing left them with kernel-default permissions,
+# and weaselwayd then cannot open the render node). Unconditional, so it
+# also covers the module having been loaded (and the trigger skipped)
+# before this script ran.
+udevadm trigger --action=change --subsystem-match=drm ||
+    echo "warning: triggering DRM uevents failed" >&2
+udevadm settle || echo "warning: waiting for udev failed" >&2
