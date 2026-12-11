@@ -5,6 +5,15 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- Machines whose GPU driver refuses D3D12 device creation from WSL (seen
+  with AMD integrated graphics) now fall back to llvmpipe instead of
+  failing to start: weaselwayd retries its GBM device with llvmpipe, and
+  `distro/install.py` probes d3d12 device creation and writes the fallback
+  to `/etc/environment.d/11-weaselway-distro.conf` when it fails.
+- `ww-start-viewer` finds the viewer in `/opt/weaselway/viewer` on distro
+  installs without relying on a login shell's `WEASELWAY_VIEWER`.
+- `prep-session.sh` triggers DRM uevents again at the end of preparation,
+  so the render node gets its udev permissions on the first boot too.
 - On the arm64 WSL kernels, dxgdrm loads and the session gets input.
   dxgdrm v1.6.4 removes the BTF type data from its modules: the arm64
   kernels reject modules whose BTF does not match their own, and
@@ -38,8 +47,15 @@ release they led to. Weekly nixpkgs updates are not listed.
   built for the checkout from `ghcr.io/weaselway/flatpak-gl`, instead of
   building it for about 15 minutes. It still builds it if `install.py` has
   local changes or CI has no build for it. `--flatpak-tarballs` is gone.
+- The desktop shortcut now opens its console window visibly instead of
+  minimized, so the sudo password prompt from `ww-start-session` is not
+  hidden, and `distro/install.py` creates the shortcut at the end of an
+  install.
 - The installer uses viewer v1.8.3, which has a native arm64 build and is
   built with clang from llvm-mingw, and dxgdrm v1.6.4.
+- `distro/install.py` on Fedora disables an already-enabled display manager
+  (the WSL image ships GDM enabled). A greeter competing for seat0 could
+  leave the user desktop visible but unresponsive to pointer input.
 - The images carry the architecture in their names:
   `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
   `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.

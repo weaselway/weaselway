@@ -229,9 +229,11 @@ ww-install-viewer-link
 ```
 
 This puts a shortcut named "Weaselway" on the Windows desktop;
-`ww-install-viewer-link <name>` uses another name. The shortcut starts the
-distro and the session if they are not running, then opens the viewer. A
-minimized console window stays open next to the viewer and closes with it.
+`ww-install-viewer-link <name>` uses another name (the distro installer runs
+it for you). The shortcut starts the distro and the session if they are not
+running, then opens the viewer. A console window stays open next to the
+viewer — ww-start-session may ask for your sudo password there — and closes
+with it.
 
 <!-- IMAGE (small): the "Weaselway" shortcut on the Windows desktop. -->
 

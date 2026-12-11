@@ -62,14 +62,18 @@ EGLint (*dup_native_fence_fd)(EGLDisplay display, EGLSync sync);
 static int
 open_dxgdrm(bool *vblank_period, GError **error)
 {
+    bool denied = false;
+
     for (int i = 128; i < 128 + 16; i++) {
         g_autofree char *path = g_strdup_printf("/dev/dri/renderD%d", i);
         g_autofd int fd = open(path, O_RDWR | O_CLOEXEC);
         drmVersionPtr version;
         bool match;
 
-        if (fd < 0)
+        if (fd < 0) {
+            denied |= errno == EACCES;
             continue;
+        }
 
         version = drmGetVersion(fd);
         match = version && !strcmp(version->name, "dxgdrm");
@@ -84,7 +88,9 @@ open_dxgdrm(bool *vblank_period, GError **error)
     }
 
     g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
-                        "no dxgdrm render node -- is the module loaded?");
+                        denied ? "the dxgdrm render node cannot be opened (permission denied) --"
+                                 " did udev apply its rules to it?"
+                               : "no dxgdrm render node -- is the module loaded?");
     return -1;
 }
 
@@ -104,6 +110,19 @@ init_egl(struct weaselwayd *p, GError **error)
     EGLint major, minor, priority = 0;
 
     p->gbm = gbm_create_device(p->drm_fd);
+    if (!p->gbm) {
+        /* environment.d pins GALLIUM_DRIVER=d3d12, but some GPU drivers
+         * refuse D3D12 device creation from WSL. Fall back to software
+         * rendering instead of failing to start: the desktop then runs at
+         * llvmpipe speed on the dumb buffers. */
+        const char *driver = g_getenv("GALLIUM_DRIVER");
+
+        if (driver && strcmp(driver, "llvmpipe")) {
+            g_warning("gbm_create_device failed with GALLIUM_DRIVER=%s; retrying with llvmpipe", driver);
+            setenv("GALLIUM_DRIVER", "llvmpipe", 1);
+            p->gbm = gbm_create_device(p->drm_fd);
+        }
+    }
     if (!p->gbm) {
         g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED, "gbm_create_device failed");
         return false;

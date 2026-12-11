@@ -391,9 +391,24 @@ specific to this setup:
 
 - `eglinfo -B -p surfaceless` should report a renderer such as
   `D3D12 (NVIDIA GeForce 940MX)`. If it reports `llvmpipe`, the patched Mesa
-  or the Windows GPU driver did not load.
+  or the Windows GPU driver did not load -- unless install.py's probe found
+  that the driver cannot create D3D12 devices at all (some AMD drivers),
+  in which case it writes a `GALLIUM_DRIVER=llvmpipe` fallback to
+  `/etc/environment.d/11-weaselway-distro.conf` and the desktop runs on
+  the CPU. weaselwayd falls back the same way on its own if its GBM device
+  creation fails; its journal says so.
 - `systemctl status weaselway-prep` reports when no module exists for the
   running kernel.
+- Keeping GDM or another display manager enabled can leave a greeter on
+  seat0 that steals input focus from the Weaselway session (the desktop
+  shows but ignores clicks). The Fedora installer now disables it; on an
+  existing install run `systemctl disable --now gdm.service` and restart
+  WSL.
+- If weaselwayd logs `clipboard: the clipboard channel failed (0xd)` right
+  after a viewer connects, the Windows clipboard's format list (rich HTML or
+  file formats from a browser, say) has tripped FreeRDP's channel reassembly.
+  Copy some plain text on Windows and reconnect the viewer; clipboard sharing
+  then works in both directions.
 - The patched packages have `+weaselway1` (Ubuntu), `.weaselway1` (Fedora)
   or a `pkgrel` ending in `.1` (Arch) in their version: check with
   `dpkg -l | grep weaselway`, `rpm -qa | grep weaselway` or
