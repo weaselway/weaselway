@@ -5,6 +5,12 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- The viewer works with WSL 3.1. WSL 3.1 names the shared memory that
+  carries the frames with the VM ID in lower case, where earlier releases
+  used upper case, and Windows matches these names case-sensitively.
+  `ww-start-viewer` asked for the upper-case name, so it reported that
+  WSL was started from another Windows session and did not start the
+  viewer. It now uses whichever name exists.
 - On the arm64 WSL kernels, dxgdrm loads and the session gets input.
   dxgdrm v1.6.4 removes the BTF type data from its modules: the arm64
   kernels reject modules whose BTF does not match their own, and

@@ -53,7 +53,9 @@ fi
 
 # The NT object directory behind the "wslg" shared-memory share, which the
 # client maps to read the frames weaselwayd writes there. WSL names it after the VM
-# (WslCoreVm::InitializeGuest in microsoft/WSL), with the ID in upper case.
+# (GuestDeviceManager::CreateSectionObjectRoot in microsoft/WSL). Named objects
+# are case-sensitive, and the ID's case depends on the WSL release: upper case
+# up to 3.0, lower case from 3.1 on. The probe below picks the one that exists.
 SHARED_MEMORY_PATH="WSL\\${VM_ID^^}\\wslg"
 
 # That directory exists only in the Windows logon session that started the VM.
@@ -61,24 +63,30 @@ SHARED_MEMORY_PATH="WSL\\${VM_ID^^}\\wslg"
 # cannot map the frames and its window stays white, so say so instead, in a
 # message box as well: the shortcut's console is minimized. Opening the
 # directory as a section fails with "invalid handle" if it is there and "not
-# found" if it is not; only the latter is exit status 3. Not in session 0,
-# where nobody would see the box to close it.
+# found" if it is not; the probe prints the first name that is there, and
+# exits with status 3 if neither is. Not in session 0, where nobody would see
+# the box to close it.
 POWERSHELL=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 MESSAGE="This Windows session cannot see the shared memory of the WSL VM: WSL was started from another Windows session (SSH, Remote Desktop, a scheduled task). Run wsl --shutdown, then start the distro again from this desktop."
 if [ -x "${POWERSHELL}" ]; then
     STATUS=0
-    (cd /mnt/c && "${POWERSHELL}" -NoProfile -NonInteractive -Command "
-        try { [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting('${SHARED_MEMORY_PATH}') }
-        catch [IO.DirectoryNotFoundException] {
-            if ([Diagnostics.Process]::GetCurrentProcess().SessionId -ne 0) {
-                (New-Object -ComObject WScript.Shell).Popup('${MESSAGE}', 0, 'Weaselway', 16) | Out-Null
-            }
-            exit 3
-        } catch {}" < /dev/null > /dev/null 2>&1) || STATUS=$?
+    FOUND="$(cd /mnt/c && "${POWERSHELL}" -NoProfile -NonInteractive -Command "
+        foreach (\$name in 'WSL\\${VM_ID^^}\\wslg', 'WSL\\${VM_ID,,}\\wslg') {
+            try { [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting(\$name) | Out-Null }
+            catch [IO.DirectoryNotFoundException] { continue }
+            catch {}
+            \$name
+            exit 0
+        }
+        if ([Diagnostics.Process]::GetCurrentProcess().SessionId -ne 0) {
+            (New-Object -ComObject WScript.Shell).Popup('${MESSAGE}', 0, 'Weaselway', 16) | Out-Null
+        }
+        exit 3" < /dev/null 2> /dev/null | tr -d '\r')" || STATUS=$?
     if [ "${STATUS}" = 3 ]; then
         echo "error: ${MESSAGE}" >&2
         exit 1
     fi
+    SHARED_MEMORY_PATH="${FOUND:-${SHARED_MEMORY_PATH}}"
 fi
 
 COMMAND=(

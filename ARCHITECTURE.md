@@ -204,8 +204,11 @@ interferes with weaselwayd.
 |---|---|
 | vsock port | fixed: `WEASELWAY_VSOCK_PORT=3389` |
 | VM ID | `wslinfo --vm-id -n` |
-| shared-memory NT path for the client | `WSL\<VM ID, upper case, no braces>\wslg` |
+| shared-memory NT path for the client | `WSL\<VM ID, no braces>\wslg` |
 | virtiofs tag | always `wslg` |
+
+Windows matches the shared-memory path case-sensitively. WSL up to 3.0 writes the VM ID in
+upper case, WSL 3.1 in lower case, so `ww-start-viewer` checks which of the two exists.
 
 A vsock is a socket between the VM and Windows. The port is set in
 [environment.d/10-weaselway.conf](environment.d/10-weaselway.conf). NixOS-WSL has no
