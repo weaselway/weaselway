@@ -10,6 +10,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   all 10 bits. Plasma uses them by default, Hyprland with `bitdepth, 10`
   in its monitor rule. Tested on an Intel Arc 140V. This needs the new
   viewer and dxgdrm.
+- The virtual monitors now have an EDID, named "Weaselway" from the
+  vendor "WWY". Because the monitors look new to the desktop, it may
+  forget their saved scale and arrangement once after the update.
 
 ## v1.13.0 - 2026-12-12
 

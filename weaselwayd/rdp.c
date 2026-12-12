@@ -350,6 +350,30 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
             peer_send_cursor_position(peer_ctx, false);
             continue;
         }
+        if (pdu.type == WWDISPLAY_PDU_HDR_INFO) {
+            struct hdr_info hdr = { 0 };
+
+            if (pdu.hdr_flags & WWDISPLAY_HDR_ON) {
+                hdr = (struct hdr_info){
+                    .flags = pdu.hdr_flags,
+                    .sdr_white = pdu.sdr_white,
+                    .max_luminance = pdu.max_luminance,
+                    .max_full_frame = pdu.max_full_frame,
+                    .min_luminance = pdu.min_luminance,
+                };
+                memcpy(hdr.primaries, pdu.primaries, sizeof(hdr.primaries));
+            }
+            /* A new EDID for HDR on or off, or another monitor's colours;
+             * not for brightness. */
+            if (hdr.flags != out->hdr.flags ||
+                memcmp(hdr.primaries, out->hdr.primaries, sizeof(hdr.primaries))) {
+                g_message("the client's monitor %u: HDR %s", pdu.monitor,
+                          hdr.flags ? "on" : "off");
+                server->layout_request_pending = true;
+            }
+            out->hdr = hdr;
+            continue;
+        }
         /* Unknown types are for a newer client. */
         if (pdu.type != WWDISPLAY_PDU_REFRESH_RATE)
             continue;
@@ -460,10 +484,14 @@ peer_destroy(struct peer_context *peer_ctx)
 
     if (server->peer == peer_ctx) {
         server->peer = NULL;
-        /* The next client may not measure it. */
+        /* The next client may not measure it, and may be on other
+         * monitors. */
         for (int i = 0; i < RDP_MAX_OUTPUTS; i++) {
             server->outputs[i].vblank_period_ns = 0;
             server->outputs[i].vblank_period_pending = true;
+            if (server->outputs[i].hdr.flags)
+                server->layout_request_pending = true;
+            server->outputs[i].hdr = (struct hdr_info){ 0 };
         }
     }
     if (server->config.input)
@@ -1251,6 +1279,13 @@ rdp_server_take_present_timing(struct rdp_server *server, int output, uint32_t *
     *frames = out->present_timing_frames;
     *slack_us = out->present_timing_slack_us;
     return pending;
+}
+
+bool
+rdp_server_hdr_info(struct rdp_server *server, int output, struct hdr_info *info)
+{
+    *info = server->outputs[output].hdr;
+    return info->flags & WWDISPLAY_HDR_ON;
 }
 
 bool

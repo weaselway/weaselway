@@ -178,6 +178,9 @@ struct weaselwayd {
     int drm_fd;
     /* dxgdrm 1.4 or later: DXGDRM_SHIFT_VBLANK takes a period. */
     bool vblank_period;
+    /* dxgdrm 1.5 or later: DXGDRM_SET_MODE takes an EDID, and the frames
+     * have a colour tag. */
+    bool hdr_driver;
     struct gbm_device *gbm;
     EGLDisplay display;
     EGLContext context;

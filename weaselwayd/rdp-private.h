@@ -226,6 +226,8 @@ struct server_output {
     /* The last VBLANK_PERIOD, until it is taken. */
     bool vblank_period_pending;
     uint32_t vblank_period_ns;
+    /* The last HDR_INFO; all 0, HDR off, until the client sends one. */
+    struct hdr_info hdr;
     /* Bumped whenever the pool goes away, which ends any frame begun on it. */
     uint64_t generation;
 };

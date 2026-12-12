@@ -60,7 +60,7 @@ EGLint (*dup_native_fence_fd)(EGLDisplay display, EGLSync sync);
 
 /* The dxgdrm render node. Matched on the driver name, as Mesa does. */
 static int
-open_dxgdrm(bool *vblank_period, GError **error)
+open_dxgdrm(bool *vblank_period, bool *hdr_driver, GError **error)
 {
     for (int i = 128; i < 128 + 16; i++) {
         g_autofree char *path = g_strdup_printf("/dev/dri/renderD%d", i);
@@ -76,6 +76,7 @@ open_dxgdrm(bool *vblank_period, GError **error)
 #ifdef DXGDRM_SHIFT_VBLANK_PERIOD
         *vblank_period = match && (version->version_major > 1 || version->version_minor >= 4);
 #endif
+        *hdr_driver = match && (version->version_major > 1 || version->version_minor >= 5);
         drmFreeVersion(version);
         if (match) {
             g_message("using %s", path);
@@ -641,7 +642,12 @@ ack_frame(struct output *out)
 /* The client's windows have sizes and places, and their monitors refresh
  * rates; ask for one screen of each. The compositor switches to the new
  * modes, and the frames that follow have those sizes. The outputs past the
- * client's last monitor are unplugged. */
+ * client's last monitor are unplugged.
+ *
+ * Each output's EDID offers HDR while Windows has it on for the client's
+ * monitor. Not without the compute readback: it is the only one that can
+ * read 10 bits, and a VAIL session can fall back to readbacks at any time.
+ * The same mode and EDID again is no change to dxgdrm. */
 static void
 apply_layout_request(struct weaselwayd *p)
 {
@@ -653,9 +659,12 @@ apply_layout_request(struct weaselwayd *p)
 
     for (int i = 0; i < DXGDRM_MAX_OUTPUTS; i++) {
         struct drm_dxgdrm_set_mode mode = { .output = (uint32_t)i };
+        uint8_t edid[EDID_MAX_SIZE];
 
         if (i < count) {
             const struct monitor *m = &monitors[i];
+            struct hdr_info hdr;
+            bool hdr_on = rdp_server_hdr_info(p->rdp, i, &hdr) && p->compute_prog;
 
             mode.flags = DXGDRM_MODE_CONNECTED;
             mode.width = (uint32_t)m->width;
@@ -666,6 +675,10 @@ apply_layout_request(struct weaselwayd *p)
             mode.y = (uint32_t)m->y;
             mode.width_mm = m->width_mm;
             mode.height_mm = m->height_mm;
+            if (p->hdr_driver) {
+                mode.edid_size = (uint32_t)edid_build(edid, i, hdr_on ? &hdr : NULL);
+                mode.edid = (uintptr_t)edid;
+            }
         }
         if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_SET_MODE, &mode)) {
             g_warning("output %d: cannot set a %ux%u+%u+%u mode at %u mHz: %s", i, mode.width,
@@ -1036,7 +1049,7 @@ main(int argc, char **argv)
     if (setpriority(PRIO_PROCESS, 0, -11) < 0)
         g_message("running at the normal priority: %s", g_strerror(errno));
 
-    p.drm_fd = open_dxgdrm(&p.vblank_period, &error);
+    p.drm_fd = open_dxgdrm(&p.vblank_period, &p.hdr_driver, &error);
     if (p.drm_fd < 0 || !init_egl(&p, &error)) {
         g_warning("%s", error->message);
         return EXIT_FAILURE;

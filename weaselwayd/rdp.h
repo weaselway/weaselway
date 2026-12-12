@@ -22,6 +22,7 @@
 
 #include <glib.h>
 
+#include "edid.h"
 #include "layout.h"
 
 #define RDP_MAX_OUTPUTS LAYOUT_MAX_MONITORS
@@ -109,6 +110,11 @@ bool rdp_server_take_present_timing(struct rdp_server *server, int output, uint3
 /* True, once, when the client has measured @output's monitor's vblank period
  * anew: @period_ns, or 0 when it has no measurement it trusts. */
 bool rdp_server_take_vblank_period(struct rdp_server *server, int output, uint32_t *period_ns);
+
+/* What Windows reports for the monitor of @output; false and all 0 while
+ * HDR is off there or the client has not said. A layout request follows
+ * when HDR turns on or off, or the colours change. */
+bool rdp_server_hdr_info(struct rdp_server *server, int output, struct hdr_info *info);
 
 /* The size the connected client wants @output's screen to have; false while
  * there is no client yet, or it has no such monitor. For a screen the
