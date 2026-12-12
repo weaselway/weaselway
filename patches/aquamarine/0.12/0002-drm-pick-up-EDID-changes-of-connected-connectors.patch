@@ -1,0 +1,128 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Sat, 12 Dec 2026 21:38:30 +0100
+Subject: [PATCH] drm: pick up EDID changes of connected connectors
+
+A connector that stays connected can change its EDID: the host of a
+virtual display adds the HDR blocks when its own screen turns HDR on and
+removes them again when it turns HDR off. recheckOutputs read the EDID only
+on connect, so the consumer kept the old parsedEDID and could not switch
+its colour management.
+
+Read the EDID of each connected output again after a hotplug. If the
+parsed result differs, replace it and emit the same empty state event as a
+mode change, so the consumer applies its output configuration again.
+---
+ include/aquamarine/output/Output.hpp |  8 ++++++
+ src/backend/drm/DRM.cpp              | 40 +++++++++++++++++++++++-----
+ 2 files changed, 42 insertions(+), 6 deletions(-)
+
+diff --git a/include/aquamarine/output/Output.hpp b/include/aquamarine/output/Output.hpp
+index 81277d39ff95..8ee00021eca7 100644
+--- a/include/aquamarine/output/Output.hpp
++++ b/include/aquamarine/output/Output.hpp
+@@ -137,11 +137,15 @@ namespace Aquamarine {
+             float desiredMaxFrameAverageLuminance = 0;
+             float desiredContentMinLuminance      = 0;
+             bool  supportsPQ                      = false;
++
++            bool  operator==(const SHDRMetadata&) const = default;
+         };
+ 
+         struct xy {
+             double x = 0;
+             double y = 0;
++
++            bool   operator==(const xy&) const = default;
+         };
+ 
+         struct SChromaticityCoords {
+@@ -149,6 +153,8 @@ namespace Aquamarine {
+             xy green;
+             xy blue;
+             xy white;
++
++            bool operator==(const SChromaticityCoords&) const = default;
+         };
+ 
+         struct SParsedEDID {
+@@ -156,6 +162,8 @@ namespace Aquamarine {
+             std::optional<SHDRMetadata>        hdrMetadata;
+             std::optional<SChromaticityCoords> chromaticityCoords;
+             bool                               supportsBT2020 = false;
++
++            bool                               operator==(const SParsedEDID&) const = default;
+         };
+ 
+         virtual bool                                                      commit()           = 0;
+diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
+index f1776b9d0068..c353a9c01338 100644
+--- a/src/backend/drm/DRM.cpp
++++ b/src/backend/drm/DRM.cpp
+@@ -43,6 +43,7 @@ using namespace Hyprutils::Math;
+ #define SP CSharedPointer
+ 
+ static bool refreshModes(SP<SDRMConnector> conn, const drmModeConnector* connector);
++static bool refreshEDID(SP<SDRMConnector> conn, int fd);
+ 
+ static bool shouldSubmitCTM(SP<SDRMConnector> connector, const COutputState::SInternalState& state, bool modeset) {
+     if (state.committed & COutputState::AQ_OUTPUT_STATE_CTM)
+@@ -1011,18 +1012,27 @@ void Aquamarine::CDRMBackend::recheckOutputs() {
+         if (!drmConn)
+             continue;
+ 
+-        const bool changed = refreshModes(conn, drmConn);
++        const bool modesChanged = refreshModes(conn, drmConn);
+         drmModeFreeConnector(drmConn);
+ 
+-        if (!changed)
++        // the EDID changes too, like when the host of a virtual display turns HDR on or off
++        const bool edidChanged = refreshEDID(conn, gpu->fd);
++
++        if (!modesChanged && !edidChanged)
+             continue;
+ 
+-        backend->log(AQ_LOG_DEBUG, std::format("drm: Modes of {} changed:", conn->szName));
+-        for (const auto& m : conn->output->modes) {
+-            backend->log(AQ_LOG_DEBUG,
+-                         std::format("drm: Mode {}x{}@{:.2f}Hz{}", (int)m->pixelSize.x, (int)m->pixelSize.y, m->refreshRate / 1000.0, m->preferred ? " (preferred)" : ""));
++        if (modesChanged) {
++            backend->log(AQ_LOG_DEBUG, std::format("drm: Modes of {} changed:", conn->szName));
++            for (const auto& m : conn->output->modes) {
++                backend->log(AQ_LOG_DEBUG,
++                             std::format("drm: Mode {}x{}@{:.2f}Hz{}", (int)m->pixelSize.x, (int)m->pixelSize.y, m->refreshRate / 1000.0, m->preferred ? " (preferred)" : ""));
++            }
+         }
+ 
++        if (edidChanged)
++            backend->log(AQ_LOG_DEBUG,
++                         std::format("drm: EDID of {} changed, HDR {}", conn->szName, conn->output->parsedEDID.hdrMetadata.has_value() ? "supported" : "not supported"));
++
+         conn->output->events.state.emit(IOutput::SStateEvent{});
+     }
+ 
+@@ -1585,6 +1595,24 @@ static bool refreshModes(SP<SDRMConnector> conn, const drmModeConnector* connect
+     return true;
+ }
+ 
++// Replaces the output's parsed EDID if the connector's differs, returns whether it did.
++static bool refreshEDID(SP<SDRMConnector> conn, int fd) {
++    size_t   edidLen  = 0;
++    uint8_t* edidData = sc<uint8_t*>(getDRMPropBlob(fd, conn->id, conn->props.values.edid, &edidLen));
++    if (!edidData)
++        return false;
++
++    std::vector<uint8_t> edid{edidData, edidData + edidLen};
++    free(edidData);
++
++    auto parsed = conn->parseEDID(edid);
++    if (parsed == conn->output->parsedEDID)
++        return false;
++
++    conn->output->parsedEDID = std::move(parsed);
++    return true;
++}
++
+ drmModeModeInfo* Aquamarine::SDRMConnector::getCurrentMode() {
+     if (!crtc)
+         return nullptr;

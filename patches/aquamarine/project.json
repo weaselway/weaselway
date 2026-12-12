@@ -54,6 +54,9 @@
   "patches": [
     {
       "subject": "drm: pick up mode changes of connected connectors"
+    },
+    {
+      "subject": "drm: pick up EDID changes of connected connectors"
     }
   ],
   "skips": []
