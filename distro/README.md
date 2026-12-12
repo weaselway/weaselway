@@ -249,7 +249,7 @@ some cursors, such as the resize arrows, show a few pixels off (see the
 The script rebuilds Mesa from the distro's own source package, with the
 source replaced by the branch of [weaselway's Mesa fork](https://github.com/weaselway/mesa)
 for the same release series: `mesa-26.2.8-wsl` for Mesa 26.2 (Ubuntu 26.04,
-Fedora 45) and `mesa-26.3.1-wsl` for Mesa 26.3 (Arch). The distro's own
+Fedora 45) and `mesa-26.3.2-wsl` for Mesa 26.3 (Arch). The distro's own
 packaging builds it, with only the drivers for WSL: d3d12 and dzn on the GPU,
 llvmpipe and lavapipe without one, and zink. The fork already has the fixes
 the distros pick from upstream, so their Mesa patches are left out. When the

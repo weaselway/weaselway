@@ -5,6 +5,10 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+- Images on nixos-unstable and the installer on Arch build Mesa 26.3.2
+  instead of 26.3.1, with the same weaselway changes. 26.3.2 already has
+  31 upstream fixes the fork carried, and upstream's versions of three of
+  the fork's own fixes, so the fork's 26.3 branch drops those 34 commits.
 This release adds three things:
 
 - **Windows on ARM.** weaselway runs on arm64 Windows: there are arm64

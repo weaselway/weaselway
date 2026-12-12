@@ -15,11 +15,11 @@ let
   # from src would be import-from-derivation.
   mesaFork =
     if lib.versions.majorMinor prev.mesa.version == "26.3" then
-      # branch mesa-26.3.1-wsl
+      # branch mesa-26.3.2-wsl
       {
-        version = "26.3.1";
-        rev = "01638bc28d3a0df7b1de751aa26307c19074e97d";
-        hash = "sha256-gVuA6qecoDEtXrdBEd6ItudRT3kk34LjywpTLdQGrVI=";
+        version = "26.3.2";
+        rev = "1b5835ee53e5a3429a27b46ae178ad8cbef79c89";
+        hash = "sha256-Z4jXQP4WUYoEjBus1GCnDG6gcDV5KNCVVnyMOruEeN8=";
       }
     else if lib.versionOlder prev.mesa.version "27" then
       # branch mesa-26.2.8-wsl

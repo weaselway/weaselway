@@ -31,7 +31,7 @@ Fedora 45 was asked for as a third distro. Its repositories have Mesa
   name and top directory, and leaves out the distro's Mesa patches, whose
   upstream fixes the fork already has.
 - `MESA_REVS` maps an upstream release series to the fork's branch for it:
-  26.2 to `mesa-26.2.8-wsl`, 26.3 to `mesa-26.3.1-wsl`. A patch release of
+  26.2 to `mesa-26.2.8-wsl`, 26.3 to `mesa-26.3.2-wsl`. A patch release of
   the same series builds from that branch. A series without a branch stops
   the script, like a compositor version without a backport.
 - The packaging is edited down to the drivers of the NixOS image (d3d12,

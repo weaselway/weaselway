@@ -261,11 +261,11 @@ for clean ports and an issue with the label `patch-conflict` for a patch that do
 
 - **weaselway** (this repository): the flake, the NixOS modules, the overlay, the image
   configuration, weaselwayd, the shell scripts and the install script for other distros.
-- **mesa**: three branches carry the same commits: `mesa-26.2.8-wsl`, `mesa-26.3.1-wsl` (on the
-  26.3.1 tag) and `main` (on upstream main). The overlay builds the branch that matches nixpkgs'
+- **mesa**: three branches carry the same commits: `mesa-26.2.8-wsl`, `mesa-26.3.2-wsl` (on the
+  26.3.2 tag) and `main` (on upstream main). The overlay builds the branch that matches nixpkgs'
   Mesa with nixpkgs' package definition, because that definition only builds the Mesa release it
-  targets. As of 2026-12-04, the stable nixpkgs has Mesa 26.1.8 and gets `mesa-26.2.8-wsl`,
-  nixos-unstable has 26.3.1 and gets `mesa-26.3.1-wsl`, and Mesa 27 or newer will get `main`.
+  targets. As of 2026-12-12, the stable nixpkgs has Mesa 26.1.8 and gets `mesa-26.2.8-wsl`,
+  nixos-unstable has 26.3.1 and gets `mesa-26.3.2-wsl`, and Mesa 27 or newer will get `main`.
   The commits change d3d12 and dzn (Mesa's Vulkan driver on D3D12):
   - scanout buffers on the dxgdrm KMS node, with a GEM handle (the kernel's buffer handle) and a
     linear modifier, and dma-bufs between d3d12 processes: real dma-bufs from dxgdrm that wrap

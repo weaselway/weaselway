@@ -20,7 +20,7 @@ search path on which they would be found.
   nixpkgs' Mesa. As of 2026-12-04, the stable nixpkgs has Mesa 26.1.8 and
   gets `mesa-26.2.8-wsl`. Rusticl is off, because
   its crates are pinned to nixpkgs' release. While nixpkgs' Mesa is 26.3,
-  `mesa-26.3.1-wsl` is built, with the same commits. Once nixpkgs' Mesa is 27 or
+  `mesa-26.3.2-wsl` is built, with the same commits. Once nixpkgs' Mesa is 27 or
   newer, the fork's `main` is built instead, since nixpkgs' package fails on
   older majors.
 - LLVM is linked statically. Intel's driver compiles shaders with its own
