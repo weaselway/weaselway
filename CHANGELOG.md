@@ -5,7 +5,7 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
-This release adds two things:
+This release adds three things:
 
 - **Windows on ARM.** weaselway runs on arm64 Windows: there are arm64
   NixOS images, `distro/install.py` works in arm64 Ubuntu and Fedora, and
@@ -13,6 +13,10 @@ This release adds two things:
   on ARM hardware so far; reports are welcome.
 - **WSL 3.1.** weaselway works with WSL 3.1 and its kernel 6.18.64.2,
   tested on an Intel Arc 140V.
+- **Performance.** Moving the pointer no longer sends a new frame or
+  cursor image to the viewer on every refresh on niri, Plasma and
+  Hyprland. In tests, a few seconds of pointer movement went from 200
+  to 440 frames to 19 or fewer.
 
 **WSL 3.1**
 
@@ -45,6 +49,36 @@ This release adds two things:
   `evdev`, the module that passes input devices to the compositor, so
   dxgdrm now ships it, and the NixOS images and the installer load it
   from there.
+
+**Performance**
+
+- On niri, moving the pointer no longer sends a frame to the viewer on
+  every refresh. niri commits the screen again with each cursor move,
+  together with the damaged areas of its last real frame, and dxgdrm took
+  that for a new frame. dxgdrm v1.6.1 ignores such commits. In a test, 2 s
+  of pointer movement went from about 200 frames to 9.
+- On Plasma, moving the pointer no longer sends a frame to the viewer on
+  every refresh. When only the cursor moved, KWin committed its unchanged
+  screen buffer again (upstream does this for AMD GPUs), and dxgdrm sent
+  each such commit to the viewer. A new KWin patch commits only the display
+  controller (CRTC) in that case. In a test, 4 s of pointer movement went
+  from about 300 frames to none.
+- On Plasma, moving the pointer no longer sends the cursor image to the
+  viewer again on every move. Our KWin damage patch sent damage for the
+  unchanged cursor buffer, so dxgdrm took each move for a new cursor
+  image. In a test, 4 s of pointer movement went from 469 cursor image
+  updates to none.
+- On Plasma, KWin no longer draws the cursor again for each pointer move.
+  Its frame loop often ran before the cursor-only update, cancelled it, and
+  drew the unchanged cursor into a new buffer, which went to the viewer as
+  a new cursor image. A new KWin patch moves the cursor with the buffer it
+  has. In a test on Arch Linux, 4 s of pointer movement went from about 350
+  cursor image updates to none.
+- On Hyprland 0.53, 0.55 and 0.57, moving the pointer no longer sends the
+  whole screen to the viewer on every refresh. Hyprland committed a new,
+  unchanged buffer for each cursor move; a new patch commits the buffer on
+  screen again instead. In a test with 0.55, 4 s of pointer movement went
+  from about 440 frames to 19, the ones where something on screen changed.
 
 **Other changes**
 
@@ -93,33 +127,6 @@ This release adds two things:
   right of and below the pointer (#14). The cursor trails the mouse
   slightly. It needs weaselwayd from this release and a viewer with the
   option, v1.8.2 or later.
-- On niri, moving the pointer no longer sends a frame to the viewer on
-  every refresh. niri commits the screen again with each cursor move,
-  together with the damaged areas of its last real frame, and dxgdrm took
-  that for a new frame. dxgdrm v1.6.1 ignores such commits. In a test, 2 s
-  of pointer movement went from about 200 frames to 9.
-- On Plasma, moving the pointer no longer sends a frame to the viewer on
-  every refresh. When only the cursor moved, KWin committed its unchanged
-  screen buffer again (upstream does this for AMD GPUs), and dxgdrm sent
-  each such commit to the viewer. A new KWin patch commits only the display
-  controller (CRTC) in that case. In a test, 4 s of pointer movement went
-  from about 300 frames to none.
-- On Plasma, moving the pointer no longer sends the cursor image to the
-  viewer again on every move. Our KWin damage patch sent damage for the
-  unchanged cursor buffer, so dxgdrm took each move for a new cursor
-  image. In a test, 4 s of pointer movement went from 469 cursor image
-  updates to none.
-- On Plasma, KWin no longer draws the cursor again for each pointer move.
-  Its frame loop often ran before the cursor-only update, cancelled it, and
-  drew the unchanged cursor into a new buffer, which went to the viewer as
-  a new cursor image. A new KWin patch moves the cursor with the buffer it
-  has. In a test on Arch Linux, 4 s of pointer movement went from about 350
-  cursor image updates to none.
-- On Hyprland 0.53, 0.55 and 0.57, moving the pointer no longer sends the
-  whole screen to the viewer on every refresh. Hyprland committed a new,
-  unchanged buffer for each cursor move; a new patch commits the buffer on
-  screen again instead. In a test with 0.55, 4 s of pointer movement went
-  from about 440 frames to 19, the ones where something on screen changed.
 - Flatpak apps from `distro/install.py --flatpak` render on the GPU with
   Intel's Xe2 driver (tested on an Arc 140V). They fell back to softpipe,
   Mesa's CPU renderer, because that driver loads its own libraries from
