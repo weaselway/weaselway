@@ -165,6 +165,8 @@ in
 
     doCheck = true;
     checkTarget = "check";
+    # di-edid-decode, for the EDIDs.
+    nativeCheckInputs = [ final.libdisplay-info ];
 
     # dxgdrm_drm.h lives with the module.
     makeFlags = [

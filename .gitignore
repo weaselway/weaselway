@@ -7,6 +7,8 @@
 /weaselwayd/tests/test-layout
 /weaselwayd/tests/test-copy
 /weaselwayd/tests/test-pacing
+/weaselwayd/tests/test-edid
+/weaselwayd/tests/*.edid
 /weaselwayd/tests/selection-tool
 /weaselwayd/tests/rdp-harness
 /weaselwayd/tests/egl-load
