@@ -363,12 +363,19 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
                 };
                 memcpy(hdr.primaries, pdu.primaries, sizeof(hdr.primaries));
             }
-            /* A new EDID for HDR on or off, or another monitor's colours;
-             * not for brightness. */
-            if (hdr.flags != out->hdr.flags ||
-                memcmp(hdr.primaries, out->hdr.primaries, sizeof(hdr.primaries))) {
-                g_message("the client's monitor %u: HDR %s", pdu.monitor,
-                          hdr.flags ? "on" : "off");
+            /* A new EDID when its bytes change: HDR on or off, another
+             * monitor's colours, or a laptop's peak after a brightness
+             * change, which Windows reports relative to SDR white. */
+            uint8_t old_edid[EDID_MAX_SIZE], new_edid[EDID_MAX_SIZE];
+            size_t old_size = edid_build(old_edid, 0, out->hdr.flags ? &out->hdr : NULL);
+            size_t new_size = edid_build(new_edid, 0, hdr.flags ? &hdr : NULL);
+
+            if (old_size != new_size || memcmp(old_edid, new_edid, new_size)) {
+                if (hdr.flags)
+                    g_message("the client's monitor %u: HDR on, peak %u nits", pdu.monitor,
+                              hdr.max_luminance);
+                else
+                    g_message("the client's monitor %u: HDR off", pdu.monitor);
                 server->layout_request_pending = true;
             }
             out->hdr = hdr;
