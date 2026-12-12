@@ -52,8 +52,8 @@ release they led to. Weekly nixpkgs updates are not listed.
 - The image's `/etc/nixos/configuration.nix` no longer sets
   `nixpkgs.hostPlatform`. A `hardware-configuration.nix` written on first
   boot sets it. Existing installs keep their files.
-- The NixOS images load dxgdrm on WSL kernel 6.18.64.2. No WSL release
-  ships it yet. The installer supports it too, with dxgdrm v1.6.3.
+- The NixOS images and the installer load dxgdrm on WSL kernel 6.18.64.2,
+  the kernel of WSL 3.1.
 - The viewer in the NixOS images is built with clang from llvm-mingw
   instead of gcc.
 - `distro/install.py --usbip-devices VID:PID,...` keeps the listed USB
@@ -76,7 +76,7 @@ release they led to. Weekly nixpkgs updates are not listed.
   On niri this fixes cursors such as the resize arrows showing a few pixels
   right of and below the pointer (#14). The cursor trails the mouse
   slightly. It needs weaselwayd from this release and a viewer with the
-  option. `distro/install.py` uses viewer v1.8.2, which has it.
+  option, v1.8.2 or later.
 - On niri, moving the pointer no longer sends a frame to the viewer on
   every refresh. niri commits the screen again with each cursor move,
   together with the damaged areas of its last real frame, and dxgdrm took
@@ -109,6 +109,15 @@ release they led to. Weekly nixpkgs updates are not listed.
   Mesa's CPU renderer, because that driver loads its own libraries from
   `/usr/lib/wsl/drivers`, a path that does not exist in the sandbox. The
   Mesa fork now redirects those loads into the GL extension too.
+- The compositor patches moved from the forks of mutter, KWin, Hyprland
+  and aquamarine into `patches/` in this repository, as one patch series
+  per upstream release series plus one for upstream main.
+  `patches/weaselway-patches.py` maintains them, and `patches/README.md`
+  explains how. `distro/install.py` and the flake pick the series that
+  covers the installed compositor version. A daily workflow ports the
+  series to new upstream releases and opens a pull request, or an issue
+  if a patch no longer applies. The forks are archived.
+- `docs/VIEWER.md` lists the viewer's options and hotkeys.
 
 ## v1.12.2 - 2026-12-07
 
