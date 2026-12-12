@@ -231,7 +231,9 @@ ww-install-viewer-link
 This puts a shortcut named "Weaselway" on the Windows desktop;
 `ww-install-viewer-link <name>` uses another name. The shortcut starts the
 distro and the session if they are not running, then opens the viewer. A
-minimized console window stays open next to the viewer and closes with it.
+console window stays open next to the viewer and closes with it. It starts
+minimized if sudo needs no password, as on the NixOS images; otherwise it
+shows the sudo prompt that starting the session needs.
 
 <!-- IMAGE (small): the "Weaselway" shortcut on the Windows desktop. -->
 

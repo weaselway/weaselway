@@ -44,16 +44,21 @@ quote() {
 }
 
 # The window is wsl.exe's console, which has to stay for as long as the viewer
-# runs. It starts visible (not minimized) because ww-start-session may need
-# a sudo password; minimizing it would hide that prompt and the double click
-# would appear to do nothing. The icon is wsl.exe's own.
+# runs. It starts minimized (7) if sudo needs no password, as on the NixOS
+# images. Otherwise it starts visible (1): ww-start-session asks for the sudo
+# password there, and a minimized console would hide the prompt. -k ignores
+# cached credentials. The icon is wsl.exe's own.
+WINDOW_STYLE=1
+if sudo -k -n true 2>/dev/null; then
+    WINDOW_STYLE=7
+fi
 SCRIPT="
 \$ErrorActionPreference = 'Stop'
 \$path = Join-Path ([Environment]::GetFolderPath('Desktop')) ($(quote "${NAME}") + '.lnk')
 \$link = (New-Object -ComObject WScript.Shell).CreateShortcut(\$path)
 \$link.TargetPath = Join-Path \$env:SystemRoot 'System32\\wsl.exe'
 \$link.Arguments = '-d ' + $(quote "${WSL_DISTRO_NAME}") + ' --cd ~ -- ' + $(quote "${BASH_PATH}") + ' -lc ' + $(quote "\"${COMMAND}\"")
-\$link.WindowStyle = 1
+\$link.WindowStyle = ${WINDOW_STYLE}
 \$link.Description = 'The ' + $(quote "${WSL_DISTRO_NAME}") + ' desktop'
 \$link.Save()
 Write-Output \$path
