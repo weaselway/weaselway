@@ -29,8 +29,9 @@
 
 /* The compute shader the readback runs: it samples the imported frame and
  * stores the damaged rectangle straight into the pixel buffer, packed the way
- * the client's buffers hold it. Building it is what decides whether the fast
- * readback is available at all. */
+ * the client's buffers hold it: 8 bits per channel, or with pack10 10 bits as
+ * R10G10B10A2 (red in the low bits). Building it is what decides whether the
+ * fast readback is available at all. */
 GLuint
 build_compute_readback(struct weaselwayd *p)
 {
@@ -45,11 +46,17 @@ build_compute_readback(struct weaselwayd *p)
         "uniform ivec2 size;\n"
         "uniform int pitch;\n"
         "uniform int to_bgra;\n"
+        "uniform int pack10;\n"
         "void main() {\n"
         "    ivec2 p = ivec2(gl_GlobalInvocationID.xy);\n"
         "    if (p.x >= size.x || p.y >= size.y) return;\n"
         "    vec4 c = texelFetch(src, origin + p, 0);\n"
-        "    v[p.y * pitch + p.x] = packUnorm4x8(to_bgra != 0 ? c.bgra : c);\n"
+        "    if (pack10 != 0) {\n"
+        "        uvec3 q = uvec3(clamp(c.rgb, 0.0, 1.0) * 1023.0 + 0.5);\n"
+        "        v[p.y * pitch + p.x] = q.r | q.g << 10 | q.b << 20 | 3u << 30;\n"
+        "    } else {\n"
+        "        v[p.y * pitch + p.x] = packUnorm4x8(to_bgra != 0 ? c.bgra : c);\n"
+        "    }\n"
         "}\n";
     GLuint shader, program;
     GLint ok = 0, loc;
@@ -89,6 +96,7 @@ build_compute_readback(struct weaselwayd *p)
     p->compute_size = glGetUniformLocation(program, "size");
     p->compute_pitch = glGetUniformLocation(program, "pitch");
     p->compute_bgra = glGetUniformLocation(program, "to_bgra");
+    p->compute_pack10 = glGetUniformLocation(program, "pack10");
     loc = glGetUniformLocation(program, "src");
     glUseProgram(program);
     glUniform1i(loc, 0);
@@ -267,6 +275,7 @@ readback_begin(struct output *out)
         glUniform2i(p->compute_size, rb->rect.width, rb->rect.height);
         glUniform1i(p->compute_pitch, rb->rect.width);
         glUniform1i(p->compute_bgra, p->read_bgra ? 1 : 0);
+        glUniform1i(p->compute_pack10, rdp_frame_10bit(rb->colorspace, rb->eotf) ? 1 : 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, out->pbo);
         glDispatchCompute((GLuint)(rb->rect.width + 15) / 16,
                           (GLuint)(rb->rect.height + 15) / 16, 1);

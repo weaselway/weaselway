@@ -159,13 +159,24 @@ void rdp_server_set_pointer_position(struct rdp_server *server, int output, int 
  *   begin   picks a buffer the client is not reading and brings it up to date
  *           everywhere except @rect. Only in state RDP_READY; until the frame
  *           is ended or cancelled the state is RDP_BUSY.
- *   pixels  the buffer, @stride bytes a row, B G R X. NULL if the pool went
+ *           @colorspace and @eotf are the frame's colour tag, as dxgdrm's
+ *           GET_FRAME has it; see rdp_frame_10bit.
+ *   pixels  the buffer, @stride bytes a row, B G R X, or R10G10B10X2 for a
+ *           10-bit tag (red in the low bits). NULL if the pool went
  *           away in the meantime (the client left or the screen was resized);
  *           the frame is then over. Valid until the main loop runs again.
  *   end     tells the client to show @rect of it.
  */
 bool rdp_server_begin_frame(struct rdp_server *server, int output, const struct rdp_rect *rect,
-                            struct rdp_frame *frame);
+                            uint32_t colorspace, uint32_t eotf, struct rdp_frame *frame);
+
+/* Frames with this colour tag go to gfxredir with 10 bits per channel: PQ
+ * (EOTF 2) or BT.2020 (colorspace 9). Other tags go as 8-bit sRGB. */
+static inline bool
+rdp_frame_10bit(uint32_t colorspace, uint32_t eotf)
+{
+    return eotf == 2 || colorspace == 9;
+}
 uint8_t *rdp_server_frame_pixels(struct rdp_server *server, const struct rdp_frame *frame,
                                  size_t *stride);
 void rdp_server_end_frame(struct rdp_server *server, const struct rdp_frame *frame,

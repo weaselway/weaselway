@@ -91,6 +91,7 @@ struct buffer {
 struct pool {
     bool created;
     int width, height, stride;
+    uint32_t format; /* GFXREDIR_BUFFER_PIXEL_FORMAT_* or WW_GFXREDIR_FORMAT_* */
     struct buffer buffers[N_BUFFERS];
     int next_buffer;   /* round-robin cursor */
     int last_written;  /* the buffer that is up to date, -1 if none */

@@ -200,7 +200,7 @@ struct weaselwayd {
      * ends in is several times slower on the d3d12 driver than a shader store
      * into the same buffer. */
     GLuint compute_prog;
-    GLint compute_origin, compute_size, compute_pitch, compute_bgra;
+    GLint compute_origin, compute_size, compute_pitch, compute_bgra, compute_pack10;
 
     uint64_t use_counter;
 

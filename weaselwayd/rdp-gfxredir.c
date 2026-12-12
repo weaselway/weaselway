@@ -144,10 +144,26 @@ destroy_pools(struct peer_context *peer_ctx, int from)
         destroy_pool(peer_ctx, i);
 }
 
-/* Create the output's pool and its buffers at the screen's size, once and on
- * resize. */
+/* weaselway's gfxredir formats, 10 bits per channel in the memory layout of
+ * DXGI's R10G10B10A2 with BT.2020 primaries. The viewer knows them. */
+#define WW_GFXREDIR_FORMAT_2101010_PQ_2020 0x57570001
+#define WW_GFXREDIR_FORMAT_2101010_G22_2020 0x57570002
+
+static uint32_t
+frame_format(uint32_t colorspace, uint32_t eotf)
+{
+    if (eotf == 2)
+        return WW_GFXREDIR_FORMAT_2101010_PQ_2020;
+    if (rdp_frame_10bit(colorspace, eotf))
+        return WW_GFXREDIR_FORMAT_2101010_G22_2020;
+    return GFXREDIR_BUFFER_PIXEL_FORMAT_ARGB_8888;
+}
+
+/* Create the output's pool and its buffers at the screen's size and in the
+ * frame's format, once and on a change. The format comes with CreateBuffer,
+ * so no present can reach the client ahead of it. */
 static bool
-ensure_pool(struct peer_context *peer_ctx, int output, int width, int height)
+ensure_pool(struct peer_context *peer_ctx, int output, int width, int height, uint32_t format)
 {
     GfxRedirServerContext *redir = peer_ctx->gfxredir;
     struct pool *pool = &peer_ctx->pools[output];
@@ -169,7 +185,8 @@ ensure_pool(struct peer_context *peer_ctx, int output, int width, int height)
     if (width <= 0 || height <= 0)
         return false;
 
-    if (pool->created && pool->width == width && pool->height == height)
+    if (pool->created && pool->width == width && pool->height == height &&
+        pool->format == format)
         return true;
 
     destroy_pool(peer_ctx, output);
@@ -198,7 +215,7 @@ ensure_pool(struct peer_context *peer_ctx, int output, int width, int height)
             .stride = (UINT32)stride,
             .width = (UINT32)width,
             .height = (UINT32)height,
-            .format = GFXREDIR_BUFFER_PIXEL_FORMAT_ARGB_8888,
+            .format = format,
         };
 
         if (redir->CreateBuffer(redir, &create_buffer) != CHANNEL_RC_OK) {
@@ -216,6 +233,7 @@ ensure_pool(struct peer_context *peer_ctx, int output, int width, int height)
     pool->created = true;
     pool->width = width;
     pool->height = height;
+    pool->format = format;
     pool->stride = stride;
     pool->next_buffer = 0;
     /* Nothing has been written, so there is nothing to copy from either; the
@@ -223,8 +241,8 @@ ensure_pool(struct peer_context *peer_ctx, int output, int width, int height)
     pool->last_written = -1;
     pool->writing = -1;
     pool->n_presents_inflight = 0;
-    g_message("gfxredir pool %d created: %d buffers of %dx%d, %zu bytes", output, N_BUFFERS,
-              width, height, pool_size);
+    g_message("gfxredir pool %d created: %d buffers of %dx%d, format 0x%x, %zu bytes", output,
+              N_BUFFERS, width, height, format, pool_size);
     return true;
 }
 
@@ -299,7 +317,7 @@ frame_pool(struct rdp_server *server, const struct rdp_frame *frame)
 
 bool
 rdp_server_begin_frame(struct rdp_server *server, int output, const struct rdp_rect *rect,
-                       struct rdp_frame *frame)
+                       uint32_t colorspace, uint32_t eotf, struct rdp_frame *frame)
 {
     struct peer_context *peer_ctx = server->peer;
     struct pool *pool;
@@ -310,7 +328,7 @@ rdp_server_begin_frame(struct rdp_server *server, int output, const struct rdp_r
         return false;
 
     if (!ensure_pool(peer_ctx, output, server->outputs[output].screen_width,
-                     server->outputs[output].screen_height)) {
+                     server->outputs[output].screen_height, frame_format(colorspace, eotf))) {
         peer_fail(peer_ctx, "The shared-memory pool could not be created.");
         return false;
     }

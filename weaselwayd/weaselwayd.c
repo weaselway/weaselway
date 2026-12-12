@@ -783,7 +783,7 @@ present_placeholder(struct output *out)
     if (!out->placeholder_owed || rdp_server_state(p->rdp, out->index) != RDP_READY)
         return;
 
-    if (!rdp_server_begin_frame(p->rdp, out->index, &rect, &frame))
+    if (!rdp_server_begin_frame(p->rdp, out->index, &rect, 0, 0, &frame))
         return;
     pixels = rdp_server_frame_pixels(p->rdp, &frame, &stride);
     if (!pixels) {
@@ -816,6 +816,7 @@ try_present(struct output *out)
     struct rdp_rect rect;
     uint8_t *pixels;
     size_t stride;
+    bool raw;
 
     if (rb->active)
         return;
@@ -856,7 +857,14 @@ try_present(struct output *out)
         rect.width = w;
     }
 
-    if (!rdp_server_begin_frame(p->rdp, out->index, &rect, &rb->frame))
+    /* Only the compute readback writes 10 bits. shortcut: dumb frames and
+     * glReadPixels go out as 8-bit sRGB even with an HDR tag; the EDID offers
+     * HDR only with the compute readback, and only software rendering makes
+     * dumb frames. */
+    raw = out->dumb || !p->compute_prog;
+    rb->colorspace = raw ? 0 : out->colorspace;
+    rb->eotf = raw ? 0 : out->eotf;
+    if (!rdp_server_begin_frame(p->rdp, out->index, &rect, rb->colorspace, rb->eotf, &rb->frame))
         return;
 
     out->pending = false;
