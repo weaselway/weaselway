@@ -5,12 +5,39 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
+This release adds two things:
+
+- **Windows on ARM.** weaselway runs on arm64 Windows: there are arm64
+  NixOS images, `distro/install.py` works in arm64 Ubuntu and Fedora, and
+  the viewer and dxgdrm have arm64 builds. It is untested on real Windows
+  on ARM hardware so far; reports are welcome.
+- **WSL 3.1.** weaselway works with WSL 3.1 and its kernel 6.18.64.2,
+  tested on an Intel Arc 140V.
+
+**WSL 3.1**
+
 - The viewer works with WSL 3.1. WSL 3.1 names the shared memory that
   carries the frames with the VM ID in lower case, where earlier releases
   used upper case, and Windows matches these names case-sensitively.
   `ww-start-viewer` asked for the upper-case name, so it reported that
   WSL was started from another Windows session and did not start the
   viewer. It now uses whichever name exists.
+- The NixOS images and the installer load dxgdrm on WSL kernel 6.18.64.2,
+  the kernel of WSL 3.1.
+
+**Windows on ARM**
+
+- The flake builds an arm64 NixOS image for Windows on ARM:
+  `nixosConfigurations.wsl-gnome-arm64` and `wsl-plasma-arm64`, and on
+  aarch64 machines `nix run .#tarballBuilder-gnome`. It has an arm64
+  viewer and dxgdrm for the arm64 WSL kernels. CI builds the arm64 images
+  on arm runners, and releases attach them.
+- The images carry the architecture in their names:
+  `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
+  `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.
+- `distro/install.py` runs in arm64 Ubuntu and Fedora distros on Windows
+  on ARM. It installs the arm64 dxgdrm module, the arm64 viewer and the
+  stock Bluetooth modules.
 - On the arm64 WSL kernels, dxgdrm loads and the session gets input.
   dxgdrm v1.6.4 removes the BTF type data from its modules: the arm64
   kernels reject modules whose BTF does not match their own, and
@@ -18,6 +45,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   `evdev`, the module that passes input devices to the compositor, so
   dxgdrm now ships it, and the NixOS images and the installer load it
   from there.
+
+**Other changes**
+
 - weaselwayd shares the clipboard again after you log out of GNOME and
   log back in. GNOME stops the user's D-Bus (the message bus desktop
   programs talk over) at logout, and weaselwayd kept its connection to
@@ -31,29 +61,15 @@ release they led to. Weekly nixpkgs updates are not listed.
   formats an app can draw into) that GTK 4 accepts, so GTK's GL renderer
   failed with "No EGL configuration available" and GTK fell back to
   another renderer. Existing installs rebuild Mesa on the next run.
-- The flake builds an arm64 NixOS image for Windows on ARM:
-  `nixosConfigurations.wsl-gnome-arm64` and `wsl-plasma-arm64`, and on
-  aarch64 machines `nix run .#tarballBuilder-gnome`. It has an arm64
-  viewer and dxgdrm for the arm64 WSL kernels. CI builds the arm64 images
-  on arm runners, and releases attach them. They are untested on Windows
-  on ARM.
-- `distro/install.py` runs in arm64 Ubuntu and Fedora distros on Windows
-  on ARM. It installs the arm64 dxgdrm module, the arm64 viewer and the
-  stock Bluetooth modules. It is untested on Windows on ARM.
 - `distro/install.py --flatpak` downloads the Flatpak GL extension that CI
   built for the checkout from `ghcr.io/weaselway/flatpak-gl`, instead of
   building it for about 15 minutes. It still builds it if `install.py` has
   local changes or CI has no build for it. `--flatpak-tarballs` is gone.
 - The installer uses viewer v1.8.3, which has a native arm64 build and is
   built with clang from llvm-mingw, and dxgdrm v1.6.4.
-- The images carry the architecture in their names:
-  `nixos-weaselway-<desktop>-amd64-<tag>.wsl` and
-  `nixos-weaselway-<desktop>-arm64-<tag>.wsl`.
 - The image's `/etc/nixos/configuration.nix` no longer sets
   `nixpkgs.hostPlatform`. A `hardware-configuration.nix` written on first
   boot sets it. Existing installs keep their files.
-- The NixOS images and the installer load dxgdrm on WSL kernel 6.18.64.2,
-  the kernel of WSL 3.1.
 - The viewer in the NixOS images is built with clang from llvm-mingw
   instead of gcc.
 - `distro/install.py --usbip-devices VID:PID,...` keeps the listed USB
