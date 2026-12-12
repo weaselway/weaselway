@@ -81,6 +81,8 @@ struct readback {
     int vail_index;
     uint32_t vail_generation;
     struct rdp_rect damage;
+    /* The colour tag of the frame copied, as on struct output. */
+    uint32_t colorspace, eotf;
     /* The fence behind the copy: an EGL one that has a descriptor to wait on
      * (@fence_fd, watched by @fence_watch), or failing that a GL one that can
      * only be asked. */
@@ -113,6 +115,9 @@ struct output {
     bool dumb;
     int width, height;
     uint32_t pitch;
+    /* How to read its pixels, the connector's "Colorspace" and the EOTF of
+     * its HDR metadata (dxgdrm 1.5): 0 and 0 sRGB, 9 and 2 HDR10. */
+    uint32_t colorspace, eotf;
     /* Where DXGDRM_READ_PIXELS puts a dumb frame; NULL until there is one. */
     uint8_t *dumb_data;
     size_t dumb_size;

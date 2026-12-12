@@ -235,6 +235,8 @@ present_vail(struct output *out)
     rb->vail_generation = ring->generation;
     rb->rect = rect;
     rb->damage = out->pending_rect;
+    rb->colorspace = out->colorspace;
+    rb->eotf = out->eotf;
     readback_arm(out);
     rb->issued = g_get_monotonic_time();
     rb->active = true;
@@ -259,8 +261,8 @@ vail_landed(struct output *out, bool signalled)
     /* Or the client left meanwhile, or its state is no longer RDP_READY. */
     if (!signalled || !ring->ready || ring->generation != rb->vail_generation ||
         !rdp_server_vail_present(p->rdp, out->index,
-                                 (uint64_t)ring->generation << 8 | rb->vail_index, &rb->rect, 0,
-                                 0)) {
+                                 (uint64_t)ring->generation << 8 | rb->vail_index, &rb->rect,
+                                 rb->colorspace, rb->eotf)) {
         add_damage(out, d->x, d->y, d->x + d->width, d->y + d->height);
         return;
     }

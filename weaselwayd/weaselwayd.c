@@ -483,7 +483,7 @@ fetch_frame(struct output *out, GError **error)
         .output = (uint32_t)out->index,
         .flags = DXGDRM_GET_FRAME_NOWAIT,
     };
-    bool resized, cursor_changed;
+    bool resized, cursor_changed, tag_changed;
 
     if (ioctl(p->drm_fd, DRM_IOCTL_DXGDRM_GET_FRAME, &frame)) {
         if (errno == EAGAIN || errno == ETIME || errno == EINTR)
@@ -494,7 +494,17 @@ fetch_frame(struct output *out, GError **error)
     }
     out->seq = frame.seq;
 
-    cursor_changed = update_cursor(out, &frame);
+    /* The compositor switched between SDR and HDR. dxgdrm applies the tag
+     * together with a frame, so the frame of this fetch has it. */
+    tag_changed = frame.colorspace != out->colorspace || frame.eotf != out->eotf;
+    if (tag_changed) {
+        g_message("output %d: colorspace %u, EOTF %u", out->index, frame.colorspace, frame.eotf);
+        out->colorspace = frame.colorspace;
+        out->eotf = frame.eotf;
+    }
+
+    /* The cursor image is converted for the tag, see rdp_server_set_pointer. */
+    cursor_changed = update_cursor(out, &frame) || (tag_changed && out->cursor_visible);
     if (frame.cursor_fd >= 0)
         close(frame.cursor_fd);
     sync_pointer(p, out->index, cursor_changed);
@@ -580,6 +590,9 @@ fetch_frame(struct output *out, GError **error)
             add_damage(out, frame.damage[i].x1, frame.damage[i].y1, frame.damage[i].x2,
                        frame.damage[i].y2);
     }
+    /* Every pixel reads differently now. */
+    if (tag_changed)
+        add_full_damage(out);
     out->primary_seq = frame.primary_seq;
     out->have_frame = true;
 
