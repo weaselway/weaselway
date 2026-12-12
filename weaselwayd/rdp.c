@@ -1334,7 +1334,7 @@ rdp_server_vail_take_buffers(struct rdp_server *server, int output, uint32_t gen
 
 bool
 rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_id,
-                        const struct rdp_rect *rect)
+                        const struct rdp_rect *rect, uint32_t colorspace, uint32_t eotf)
 {
     struct peer_context *peer_ctx = server->peer;
     uint64_t present_id;
@@ -1346,7 +1346,7 @@ rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_i
 
     present_id = ++peer_ctx->last_present_id;
     length = wwdisplay_vail_present(pdu, (unsigned)output, present_id, buffer_id, rect->x,
-                                    rect->y, rect->width, rect->height);
+                                    rect->y, rect->width, rect->height, colorspace, eotf);
     if (!wwdisplay_write(peer_ctx, pdu, length)) {
         rdp_server_vail_fail(server, "cannot send VAIL_PRESENT");
         return false;

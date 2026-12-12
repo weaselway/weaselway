@@ -259,7 +259,8 @@ vail_landed(struct output *out, bool signalled)
     /* Or the client left meanwhile, or its state is no longer RDP_READY. */
     if (!signalled || !ring->ready || ring->generation != rb->vail_generation ||
         !rdp_server_vail_present(p->rdp, out->index,
-                                 (uint64_t)ring->generation << 8 | rb->vail_index, &rb->rect)) {
+                                 (uint64_t)ring->generation << 8 | rb->vail_index, &rb->rect, 0,
+                                 0)) {
         add_damage(out, d->x, d->y, d->x + d->width, d->y + d->height);
         return;
     }

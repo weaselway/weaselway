@@ -105,7 +105,21 @@ test_wwdisplay(void)
     const uint8_t ack[] = { 7, 0, 3, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0 };
     const uint8_t buffer[] = { 8, 0, 1, 0, 3, 0, 0, 0, 1, 0, 0, 0, 0xef, 0xbe, 0xad, 0xde,
                                0x78, 0x56, 0x34, 0x12 };
+    /* Monitor 1, HDR on, SDR white 240, peak 1000, full frame 600, min
+     * 0.0005 nits, BT.2020 primaries and D65 white. */
+    const uint8_t hdr[] = { 12, 0, 1, 0, 1, 0, 0, 0, 240, 0, 0, 0, 0xe8, 0x03, 0, 0,
+                            0x58, 0x02, 0, 0, 5, 0, 0, 0, 0x48, 0x8a, 0x08, 0x39,
+                            0x34, 0x21, 0xaa, 0x9b, 0x96, 0x19, 0xfc, 0x08,
+                            0x13, 0x3d, 0x42, 0x40 };
     struct wwdisplay_pdu pdu;
+
+    assert(wwdisplay_parse(hdr, sizeof(hdr), &pdu));
+    assert(pdu.type == WWDISPLAY_PDU_HDR_INFO && pdu.monitor == 1);
+    assert(pdu.hdr_flags == WWDISPLAY_HDR_ON && pdu.sdr_white == 240);
+    assert(pdu.max_luminance == 1000 && pdu.max_full_frame == 600 && pdu.min_luminance == 5);
+    assert(pdu.primaries[0] == 35400 && pdu.primaries[1] == 14600); /* 0.708, 0.292 */
+    assert(pdu.primaries[6] == 15635 && pdu.primaries[7] == 16450); /* 0.3127, 0.329 */
+    assert(!wwdisplay_parse(hdr, 36, &pdu));
 
     assert(wwdisplay_parse(caps, sizeof(caps), &pdu));
     assert(pdu.type == WWDISPLAY_PDU_VAIL_CAPS && pdu.vail_flags == WWDISPLAY_VAIL_ACTIVE);
@@ -152,7 +166,7 @@ test_wwdisplay_write(void)
                                'A', 'R', '2', '4', 0x78, 0x56, 0x34, 0x12, 0xff, 0xff, 0xff, 0xff };
     const uint8_t present[] = { 6, 0, 2, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 0x01, 0x07, 0, 0,
                                 0, 0, 0, 0, 64, 0, 0, 0, 0, 1, 0, 0, 0x80, 0, 0, 0,
-                                0x40, 0, 0, 0 };
+                                0x40, 0, 0, 0, 9, 0, 0, 0, 2, 0, 0, 0 };
     const uint8_t cursor_caps[] = { 10, 0, 0, 0, 1, 0, 0, 0 };
     const uint8_t position[] = { 11, 0, 1, 0, 0x2c, 1, 0, 0, 0xfe, 0xff, 0xff, 0xff,
                                  1, 0, 0, 0 };
@@ -163,7 +177,7 @@ test_wwdisplay_write(void)
     assert(wwdisplay_vail_target(buf, 1, 7, 2560, 1440, 0x34325241, 0x12345678, -1) ==
            sizeof(target));
     assert(!memcmp(buf, target, sizeof(target)));
-    assert(wwdisplay_vail_present(buf, 2, 0x10000002aull, 7 << 8 | 1, 64, 256, 128, 64) ==
+    assert(wwdisplay_vail_present(buf, 2, 0x10000002aull, 7 << 8 | 1, 64, 256, 128, 64, 9, 2) ==
            sizeof(present));
     assert(!memcmp(buf, present, sizeof(present)));
     assert(wwdisplay_cursor_caps(buf, WWDISPLAY_CURSOR_DRAWN) == sizeof(cursor_caps));

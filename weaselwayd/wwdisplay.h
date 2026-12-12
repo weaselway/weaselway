@@ -25,6 +25,12 @@
  *   CURSOR_CAPS     monitor 0, UINT32 WWDISPLAY_CURSOR_* flags:
  *                   WWDISPLAY_CURSOR_DRAWN, the client wants to draw the
  *                   cursor itself, where CURSOR_POSITION puts it
+ *   HDR_INFO        UINT32 WWDISPLAY_HDR_* flags, UINT32 SDR white level,
+ *                   peak and full-frame peak in nits, UINT32 minimum in
+ *                   0.0001 nits, 8 x UINT16 red, green, blue and white x, y
+ *                   in 0.00002: the Windows monitor the client's window is
+ *                   on. WWDISPLAY_HDR_ON, Windows HDR is on there. Sent when
+ *                   the channel opens and on every change.
  *
  * The PDUs the server sends:
  *
@@ -36,8 +42,11 @@
  *                   the monitor, and send them back with VAIL_BUFFER. They
  *                   replace those of every earlier generation.
  *   VAIL_PRESENT    UINT64 present id, UINT64 buffer id, INT32 x, y, width,
- *                   height: show the texture (buffer id = generation << 8 |
- *                   index), whose part x, y, width, height changed. The ids
+ *                   height, UINT32 colorspace, UINT32 EOTF: show the texture
+ *                   (buffer id = generation << 8 | index), whose part x, y,
+ *                   width, height changed. Colorspace and EOTF say how to
+ *                   read its pixels, as dxgdrm's GET_FRAME has them (0 and 0
+ *                   sRGB, 9 and 2 HDR10, 9 and 0 BT.2020 gamma 2.2). The ids
  *                   come from the sequence gfxredir's presents use, so the
  *                   client can tell which of the two is newer. There is one
  *                   in flight at a time per monitor.
@@ -70,11 +79,13 @@
 #define WWDISPLAY_PDU_VBLANK_PERIOD 9
 #define WWDISPLAY_PDU_CURSOR_CAPS 10
 #define WWDISPLAY_PDU_CURSOR_POSITION 11
+#define WWDISPLAY_PDU_HDR_INFO 12
 #define WWDISPLAY_INHIBIT_SYSTEM 1  /* sleep */
 #define WWDISPLAY_INHIBIT_DISPLAY 2 /* turning the display off */
 #define WWDISPLAY_VAIL_ACTIVE 1
 #define WWDISPLAY_CURSOR_DRAWN 1         /* CURSOR_CAPS */
 #define WWDISPLAY_CURSOR_FRAME_FOLLOWS 1 /* CURSOR_POSITION */
+#define WWDISPLAY_HDR_ON 1               /* HDR_INFO */
 #define WWDISPLAY_MAX_PDU 64
 
 struct wwdisplay_pdu {
@@ -96,6 +107,13 @@ struct wwdisplay_pdu {
     uint32_t period_ns;
     /* CURSOR_CAPS */
     uint32_t cursor_flags;
+    /* HDR_INFO */
+    uint32_t hdr_flags;
+    uint32_t sdr_white;
+    uint32_t max_luminance;
+    uint32_t max_full_frame;
+    uint32_t min_luminance;
+    uint16_t primaries[8];
 };
 
 /* False for a PDU that is too short, or a known type of the wrong length. An
@@ -113,6 +131,6 @@ size_t wwdisplay_vail_target(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, u
                              int32_t luid_high);
 size_t wwdisplay_vail_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor,
                               uint64_t present_id, uint64_t buffer_id, int32_t x, int32_t y,
-                              int32_t width, int32_t height);
+                              int32_t width, int32_t height, uint32_t colorspace, uint32_t eotf);
 
 #endif

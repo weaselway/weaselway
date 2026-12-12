@@ -77,6 +77,17 @@ wwdisplay_parse(const uint8_t *data, size_t length, struct wwdisplay_pdu *pdu)
         pdu->present_id = le32(data + 4) | (uint64_t)le32(data + 8) << 32;
         pdu->status = le32(data + 12);
         return true;
+    case WWDISPLAY_PDU_HDR_INFO:
+        if (length != 40)
+            return false;
+        pdu->hdr_flags = le32(data + 4);
+        pdu->sdr_white = le32(data + 8);
+        pdu->max_luminance = le32(data + 12);
+        pdu->max_full_frame = le32(data + 16);
+        pdu->min_luminance = le32(data + 20);
+        for (int i = 0; i < 8; i++)
+            pdu->primaries[i] = data[24 + 2 * i] | data[25 + 2 * i] << 8;
+        return true;
     case WWDISPLAY_PDU_VAIL_BUFFER:
         if (length != 20)
             return false;
@@ -133,7 +144,8 @@ wwdisplay_vail_target(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint32_t
 
 size_t
 wwdisplay_vail_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint64_t present_id,
-                       uint64_t buffer_id, int32_t x, int32_t y, int32_t width, int32_t height)
+                       uint64_t buffer_id, int32_t x, int32_t y, int32_t width, int32_t height,
+                       uint32_t colorspace, uint32_t eotf)
 {
     put_header(buf, WWDISPLAY_PDU_VAIL_PRESENT, monitor);
     put_le64(buf + 4, present_id);
@@ -142,5 +154,7 @@ wwdisplay_vail_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint64_
     put_le32(buf + 24, (uint32_t)y);
     put_le32(buf + 28, (uint32_t)width);
     put_le32(buf + 32, (uint32_t)height);
-    return 36;
+    put_le32(buf + 36, colorspace);
+    put_le32(buf + 40, eotf);
+    return 44;
 }

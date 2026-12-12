@@ -191,7 +191,7 @@ void rdp_server_vail_target(struct rdp_server *server, int output, uint32_t gene
 bool rdp_server_vail_take_buffers(struct rdp_server *server, int output, uint32_t generation,
                                   uint64_t tokens[2]);
 bool rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_id,
-                             const struct rdp_rect *rect);
+                             const struct rdp_rect *rect, uint32_t colorspace, uint32_t eotf);
 void rdp_server_vail_fail(struct rdp_server *server, const char *reason);
 
 #endif
