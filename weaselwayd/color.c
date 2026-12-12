@@ -63,5 +63,7 @@ color_cursor_white(const uint8_t *pixels, size_t count)
             brightest = px[c] > brightest ? px[c] : brightest;
     }
     nits = pq_to_nits(brightest / 255.0f);
-    return nits >= 80 && nits <= 1000 ? nits : 203;
+    if (nits > 1000)
+        return 0;
+    return nits >= 80 ? nits : 203;
 }

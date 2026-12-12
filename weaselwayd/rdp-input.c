@@ -436,12 +436,15 @@ rdp_server_set_pointer(struct rdp_server *server, const uint8_t *pixels, int str
                 dst[x + 3] = (uint8_t)a;
             }
         }
-        /* shortcut: the white level is guessed from the image until the
-         * compositor's SDR white level is known. */
+        /* shortcut: the white level, and whether the image is PQ at all, are
+         * guessed from the image until the compositor's SDR white level is
+         * known. */
         if (pq) {
             size_t count = (size_t)width * (size_t)height;
+            float white = color_cursor_white(server->pointer, count);
 
-            color_pq_to_srgb(server->pointer, count, color_cursor_white(server->pointer, count));
+            if (white > 0)
+                color_pq_to_srgb(server->pointer, count, white);
         }
         server->pointer_width = width;
         server->pointer_height = height;
