@@ -9,8 +9,7 @@ This release adds three things:
 
 - **Windows on ARM.** weaselway runs on arm64 Windows: there are arm64
   NixOS images, `distro/install.py` works in arm64 Ubuntu and Fedora, and
-  the viewer and dxgdrm have arm64 builds. It is untested on real Windows
-  on ARM hardware so far; reports are welcome.
+  the viewer and dxgdrm have arm64 builds.
 - **WSL 3.1.** weaselway works with WSL 3.1 and its kernel 6.18.64.2,
   tested on an Intel Arc 140V.
 - **Performance.** Moving the pointer no longer sends a new frame or

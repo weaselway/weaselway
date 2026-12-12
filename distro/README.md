@@ -21,7 +21,7 @@ before and after it.
   main README: a Windows machine with WSL2, a GPU driver with WSL
   support, WSLg enabled and one of the supported WSL kernels.
 - On Windows on ARM: Ubuntu or Fedora. Arch Linux and CachyOS have no arm64
-  WSL images. This setup is untested on Windows on ARM so far.
+  WSL images.
 - About 8 GB of disk space in the distro for the packages and the builds.
   If `--flatpak` has to build the Flatpak extension (see
   [Flatpak apps](#flatpak-apps)), it needs about 4 GB more.

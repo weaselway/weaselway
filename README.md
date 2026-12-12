@@ -62,8 +62,7 @@ ww-start-viewer
 ## Requirements
 
 - Windows with WSL2. On Windows on ARM, use the `arm64` images, or the
-  installer with Ubuntu or Fedora. Both are untested on Windows on ARM so
-  far.
+  installer with Ubuntu or Fedora.
 - A GPU with a Windows driver that supports WSL GPU compute (the same driver
   that provides GPU access to other WSL distros).
 - One of the WSL kernels `6.18.40.1-microsoft-standard-WSL2` (WSL 3.0.1),
