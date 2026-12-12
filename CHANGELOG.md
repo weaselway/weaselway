@@ -3,6 +3,14 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- Desktops can draw in 10 bits per colour channel. dxgdrm offers 10-bit
+  framebuffer formats, and weaselwayd and the viewer pass frames on with
+  all 10 bits. Plasma uses them by default, Hyprland with `bitdepth, 10`
+  in its monitor rule. Tested on an Intel Arc 140V. This needs the new
+  viewer and dxgdrm.
+
 ## v1.13.0 - 2026-12-12
 
 This release adds three things:

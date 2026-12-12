@@ -35,8 +35,9 @@ struct import {
     GLuint fbo;
 };
 
-/* The format of the client's textures. The blit into them converts. */
-#define RING_FORMAT DRM_FORMAT_ARGB8888
+/* The format of the client's textures (DXGI R10G10B10A2), 10 bits so that
+ * 10-bit and HDR frames keep their precision. The blit into them converts. */
+#define RING_FORMAT DRM_FORMAT_ABGR2101010
 
 /* One of the client's two textures for an output, imported. */
 struct ring_texture {
