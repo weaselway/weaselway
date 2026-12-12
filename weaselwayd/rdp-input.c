@@ -6,6 +6,7 @@
 #define G_LOG_DOMAIN "rdp"
 
 #include "rdp-private.h"
+#include "color.h"
 
 /* A point of the client's desktop onto the uinput pointer, whose axes span all
  * screens. */
@@ -405,7 +406,7 @@ rdp_server_set_pointer_position(struct rdp_server *server, int output, int x, in
 }
 
 void
-rdp_server_set_pointer(struct rdp_server *server, const uint8_t *pixels, int stride,
+rdp_server_set_pointer(struct rdp_server *server, const uint8_t *pixels, int stride, bool pq,
                        int width, int height, int hot_x, int hot_y)
 {
     g_clear_pointer(&server->pointer, g_free);
@@ -434,6 +435,13 @@ rdp_server_set_pointer(struct rdp_server *server, const uint8_t *pixels, int str
                     dst[x + c] = a ? (uint8_t)MIN(255u, (src[x + c] * 255u + a / 2) / a) : 0;
                 dst[x + 3] = (uint8_t)a;
             }
+        }
+        /* shortcut: the white level is guessed from the image until the
+         * compositor's SDR white level is known. */
+        if (pq) {
+            size_t count = (size_t)width * (size_t)height;
+
+            color_pq_to_srgb(server->pointer, count, color_cursor_white(server->pointer, count));
         }
         server->pointer_width = width;
         server->pointer_height = height;

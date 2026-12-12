@@ -138,9 +138,10 @@ void rdp_server_set_inhibit(struct rdp_server *server, uint32_t flags);
  * premultiplied, top row first, @stride bytes a row, with the hotspot inside.
  * NULL @pixels hides it. The client draws it at its own mouse position, so
  * moves need nothing from here. One for all outputs. Kept for a client that
- * connects later.
+ * connects later. @pq: the pixels are PQ with BT.2020 primaries, from an
+ * output in HDR mode; Windows takes sRGB, so they are converted.
  */
-void rdp_server_set_pointer(struct rdp_server *server, const uint8_t *pixels, int stride,
+void rdp_server_set_pointer(struct rdp_server *server, const uint8_t *pixels, int stride, bool pq,
                             int width, int height, int hot_x, int hot_y);
 
 /*

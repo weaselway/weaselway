@@ -461,13 +461,14 @@ sync_pointer(struct weaselwayd *p, int changed, bool image_changed)
 
     if (target < 0) {
         g_debug("cursor hidden");
-        rdp_server_set_pointer(p->rdp, NULL, 0, 0, 0, 0, 0);
+        rdp_server_set_pointer(p->rdp, NULL, 0, false, 0, 0, 0, 0);
         return;
     }
     /* NULL pixels, a cursor that could not be read, hide it. */
     out = &p->outputs[target];
-    rdp_server_set_pointer(p->rdp, out->cursor_pixels, out->cursor_width * 4, out->cursor_width,
-                           out->cursor_height, out->cursor_hot_x, out->cursor_hot_y);
+    rdp_server_set_pointer(p->rdp, out->cursor_pixels, out->cursor_width * 4, out->eotf == 2,
+                           out->cursor_width, out->cursor_height, out->cursor_hot_x,
+                           out->cursor_hot_y);
 }
 
 /*
