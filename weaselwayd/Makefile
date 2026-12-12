@@ -14,13 +14,13 @@ SELECTION := selection.c selection-mutter.c selection-wayland.c wayland-watch.c 
 # The compositor's monitor layout, for mapping the pointer.
 SCREENS := screens-wayland.c xdg-output-unstable-v1-protocol.c
 SOURCES := weaselwayd.c vail.c readback.c rdp.c rdp-gfxredir.c rdp-input.c input.c audio.c clipboard.c formats.c placeholder.c log.c \
-           layout.c wwdisplay.c inhibit.c bus-watch.c copy.c pacing.c edid.c \
+           layout.c wwdisplay.c inhibit.c bus-watch.c copy.c pacing.c edid.c color.c \
            $(SELECTION) $(SCREENS)
 # The gfxredir server channel, which distributions build FreeRDP without; see
 # gfxredir/README.md. Upstream code, so it is spared our warnings.
 GFXREDIR := gfxredir/gfxredir_server.c gfxredir/gfxredir_common.c
 HEADERS := weaselwayd.h rdp.h rdp-private.h input.h audio.h clipboard.h selection.h selection-backends.h formats.h \
-           layout.h wwdisplay.h inhibit.h bus-watch.h copy.h pacing.h edid.h \
+           layout.h wwdisplay.h inhibit.h bus-watch.h copy.h pacing.h edid.h color.h \
            placeholder.h log.h wayland-watch.h screens-wayland.h \
            ext-data-control-v1-client-protocol.h xdg-output-unstable-v1-client-protocol.h \
            $(wildcard gfxredir/*.h)
@@ -125,6 +125,10 @@ tests/test-layout: tests/test-layout.c layout.c layout.h wwdisplay.c wwdisplay.h
 tests/test-edid: tests/test-edid.c edid.c edid.h
 	$(CC) $(TEST_CFLAGS) -o $@ tests/test-edid.c edid.c -lm
 
+# The cursor's colour conversion.
+tests/test-color: tests/test-color.c color.c color.h
+	$(CC) $(TEST_CFLAGS) -o $@ tests/test-color.c color.c -lm
+
 # For trying the selection against a running compositor; see
 # tests/selection-mutter.sh and tests/selection-kwin.sh.
 tests/selection-tool: tests/selection-tool.c $(SELECTION) selection.h selection-backends.h \
@@ -149,12 +153,14 @@ tests/egl-load: tests/egl-load.c tests/xdg-shell-protocol.c tests/xdg-shell-clie
 	$(CC) $(TEST_CFLAGS) -Itests -o $@ tests/egl-load.c tests/xdg-shell-protocol.c \
 		$(shell pkg-config --cflags --libs wayland-client wayland-egl egl glesv2)
 
-check: tests/test-formats tests/test-layout tests/test-copy tests/test-pacing tests/test-edid
+check: tests/test-formats tests/test-layout tests/test-copy tests/test-pacing tests/test-edid \
+       tests/test-color
 	tests/test-formats
 	tests/test-layout
 	tests/test-copy
 	tests/test-pacing
 	tests/test-edid tests
+	tests/test-color
 	# libdisplay-info, which the compositors parse the EDID with.
 	if command -v di-edid-decode >/dev/null; then \
 		di-edid-decode tests/sdr.edid && di-edid-decode tests/hdr.edid; fi
@@ -163,7 +169,7 @@ install: weaselwayd
 	install -D -m 0755 weaselwayd $(DESTDIR)$(PREFIX)/bin/weaselwayd
 
 clean:
-	rm -f weaselwayd weaselwayd-asan $(OBJECTS) $(ASAN_OBJECTS) tests/test-formats tests/test-layout tests/test-copy tests/test-pacing tests/test-edid tests/*.edid tests/selection-tool \
+	rm -f weaselwayd weaselwayd-asan $(OBJECTS) $(ASAN_OBJECTS) tests/test-formats tests/test-layout tests/test-copy tests/test-pacing tests/test-edid tests/*.edid tests/test-color tests/selection-tool \
 		tests/rdp-harness tests/egl-load tests/xdg-shell-client-protocol.h tests/xdg-shell-protocol.c \
 		ext-data-control-v1-client-protocol.h ext-data-control-v1-protocol.c \
 		xdg-output-unstable-v1-client-protocol.h xdg-output-unstable-v1-protocol.c

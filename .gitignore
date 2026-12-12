@@ -8,6 +8,7 @@
 /weaselwayd/tests/test-copy
 /weaselwayd/tests/test-pacing
 /weaselwayd/tests/test-edid
+/weaselwayd/tests/test-color
 /weaselwayd/tests/*.edid
 /weaselwayd/tests/selection-tool
 /weaselwayd/tests/rdp-harness
