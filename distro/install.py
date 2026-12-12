@@ -948,13 +948,6 @@ class Fedora(Distro):
         # which would take the display, and NetworkManager, which would take
         # the network.
         sudo("dnf", "install", "-y", "--setopt=install_weak_deps=False", *self.packages(options))
-        # The Fedora WSL image already enables GDM. Its greeter session then
-        # competes for seat0 and user-session input can stop reaching the
-        # compositor. The alias and each unit are handled separately because
-        # systemctl aborts the whole transaction if one name is not loaded.
-        # Errors are ignored for units that are not installed.
-        for unit in ("display-manager.service", "gdm.service", "sddm.service"):
-            run("sudo", "systemctl", "disable", "--now", unit, check=False, capture=True)
 
     def build_patched(self, package: str, options: Options) -> list[str]:
         work = BUILD / "packages" / package
@@ -1551,6 +1544,14 @@ def install_configuration(options: Options) -> None:
     # leaves the system degraded.
     if unit_exists("tpm-udev.path"):
         sudo("systemctl", "mask", "tpm-udev.path")
+    # The packages above bring no display manager, but one installed or
+    # enabled before still starts, and its greeter takes seat0: the session
+    # renders, but pointer input does not reach it. display-manager.service
+    # links to whichever one is enabled.
+    display_manager = Path("/etc/systemd/system/display-manager.service")
+    if display_manager.is_symlink():
+        sudo("systemctl", "disable", "--now", display_manager.resolve().name)
+        sudo("rm", "-f", str(display_manager))
 
 
 # What custom-weaselway-session runs for the desktops without a session of
