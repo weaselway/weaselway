@@ -220,10 +220,14 @@ get_import(struct output *out, uint64_t buffer_id, int fd, uint32_t width, uint3
 {
     struct weaselwayd *p = out->p;
     struct import *import = find_import(out, buffer_id);
+    /* GLES cannot attach a 10-bit format without alpha to a framebuffer
+     * (GL_RGB10 is not color-renderable), so read XB30 as AB30; the client
+     * ignores alpha. */
+    uint32_t egl_format = format == DRM_FORMAT_XBGR2101010 ? DRM_FORMAT_ABGR2101010 : format;
     EGLAttrib attribs[] = {
         EGL_WIDTH, (EGLAttrib)width,
         EGL_HEIGHT, (EGLAttrib)height,
-        EGL_LINUX_DRM_FOURCC_EXT, (EGLAttrib)format,
+        EGL_LINUX_DRM_FOURCC_EXT, (EGLAttrib)egl_format,
         EGL_DMA_BUF_PLANE0_FD_EXT, fd,
         EGL_DMA_BUF_PLANE0_OFFSET_EXT, 0,
         EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLAttrib)pitch,
