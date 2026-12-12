@@ -145,6 +145,27 @@ This release adds three things:
   series to new upstream releases and opens a pull request, or an issue
   if a patch no longer applies. The forks are archived.
 - `docs/VIEWER.md` lists the viewer's options and hotkeys.
+- `distro/install.py` stops and disables an enabled display manager, such
+  as GDM on Fedora 45. Its login screen took seat0 (the set of input and
+  display devices of the local session), so the desktop showed but clicks
+  did not reach it. On an existing install, run
+  `sudo systemctl disable --now display-manager.service` and restart WSL.
+  (By goshitsarch-eng, #15.)
+- `distro/install.py --desktop gnome` installs ibus, which GNOME Shell
+  starts at login for input methods. (By goshitsarch-eng, #15.)
+- The desktop shortcut from `ww-install-viewer-link` shows its console if
+  sudo needs a password, so you see the prompt of `ww-start-session`.
+  Before, the console started minimized and a double click seemed to do
+  nothing. Where sudo needs no password, as on the NixOS images, it still
+  starts minimized. Run `ww-install-viewer-link` again to update the
+  shortcut. (By goshitsarch-eng, #15.)
+- `ww-start-viewer` finds the viewer that `distro/install.py` installs also
+  when it runs outside a login shell, for example with
+  `wsl -d <distro> -- ww-start-viewer`. (By goshitsarch-eng, #15.)
+- `ww-start-session` keeps `GALLIUM_DRIVER` and `LIBVA_DRIVER_NAME` if they
+  are set. `GALLIUM_DRIVER=llvmpipe ww-start-session` runs the session on
+  Mesa's CPU renderer, for example to tell a d3d12 problem from another
+  one. (By goshitsarch-eng, #15.)
 
 ## v1.12.2 - 2026-12-07
 
