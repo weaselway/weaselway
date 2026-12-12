@@ -495,6 +495,13 @@ fetch_frame(struct output *out, GError **error)
     }
     out->seq = frame.seq;
 
+    /* PQ counts only together with BT.2020. Hyprland
+     * leaves the HDR metadata of its last HDR mode behind when the output
+     * stops offering HDR, and resets only the colorspace; a new session
+     * finds the old metadata too. */
+    if (frame.eotf == 2 && frame.colorspace != 9)
+        frame.eotf = 0;
+
     /* The compositor switched between SDR and HDR. dxgdrm applies the tag
      * together with a frame, so the frame of this fetch has it. */
     tag_changed = frame.colorspace != out->colorspace || frame.eotf != out->eotf;
