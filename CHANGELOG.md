@@ -22,6 +22,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   GNOME needs HDR turned on again in its settings. Tested on an Intel Arc
   140V with an OLED laptop panel and an external HDR monitor. This needs
   viewer v1.9.0 and dxgdrm v1.7.0.
+- After its first notification, the viewer names the hotkey that lists
+  all hotkeys (Right Ctrl+Right Shift+H by default).
 
 ## v1.13.0 - 2026-12-12
 
