@@ -161,6 +161,13 @@ class PatchesTest(unittest.TestCase):
         self.assertEqual(self.project()["skips"], [{"series": "1.1", "subject": "fix five", "why": "not needed"}])
         self.run_script("sync")  # stays skipped
 
+    def test_skip_after_a_clean_apply_drops_the_patch_on_port(self) -> None:
+        self.run_script("import", "demo", str(self.make_patch("main", {3: "three ours"}, "fix three")))
+        self.run_script("skip", "demo", "main", "fix three", "--why", "upstream has it another way")
+        self.assertEqual(self.subjects("main"), ["fix three"])  # skip alone keeps the file
+        self.run_script("port", "demo", "HEAD")
+        self.assertEqual(self.subjects("main"), [])
+
     def test_bounds_in_index(self) -> None:
         patch = self.make_patch("main", {3: "three ours"}, "fix three")
         self.run_script("import", "demo", str(patch), "--since", "1.1")

@@ -577,7 +577,12 @@ def port(project: Project, ref: str) -> None:
                 die(f"{project.name} has no series to port from")
             source, until = closest, newer[0].since if newer else project.next_unit(version)
             target = Series(name, ref, name, until)
-    files = [f for f in project.files(source) if (p := project.patch(subject_of(f))) is None or p.wants(target)]
+    files = [
+        f
+        for f in project.files(source)
+        if ((p := project.patch(subject_of(f))) is None or p.wants(target))
+        and not project.skipped(target.name, subject_of(f))
+    ]
     print(f"{project.name}: porting {source.name} to {ref} as {target.name}")
     wt = prepare(project, target.name, target.base, [])
     state = {
