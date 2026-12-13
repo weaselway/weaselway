@@ -221,6 +221,27 @@ than the one the viewer draws on. The viewer falls back to shared memory
 whenever it cannot share a texture, and `ww-start-viewer -sdl-vail` turns the
 sharing off.
 
+### HDR
+
+When Windows has HDR on for the monitor the viewer's window is on, the
+virtual monitor offers HDR to the desktop as well. Turn it on in the
+desktop's display settings, as on a real HDR monitor. On Hyprland, set `cm`
+to `hdr` and `bitdepth` to 10 in the monitor rule. When Windows turns HDR
+off, or the window moves to a monitor without HDR, the desktop falls back to
+SDR ([0042](docs/adr/0042-hdr-follows-windows.md)).
+
+The desktop's SDR brightness (how bright it draws normal windows in HDR
+mode) is not taken from Windows. To make normal windows and the mouse
+pointer look as bright as in Windows, set it to Windows' SDR white level:
+
+- On a laptop's built-in screen, use 80 nits and change the brightness with
+  Windows' brightness slider.
+- On an external monitor, use the value of Windows' SDR content brightness
+  setting.
+
+Plasma calls it "SDR brightness", in nits. GNOME's brightness slider sets
+203 nits times its percentage, so 80 nits is about 39%.
+
 ### Desktop shortcut
 
 ```sh
@@ -746,6 +767,9 @@ viewer's hotkeys.
   the mouse slightly.
 - Sharing GPU textures with the VM has been tested on one laptop only: with
   GNOME on its Intel GPU and on its NVIDIA GPU, and with Plasma.
+- HDR has been tested on an Intel GPU only. After Windows turns HDR off and
+  on again, GNOME stays in SDR: turn HDR on again in its display settings.
+  niri has no HDR output.
 
 [Known issues](ARCHITECTURE.md#known-issues) in ARCHITECTURE.md has the
 details.

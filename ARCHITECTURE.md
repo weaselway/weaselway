@@ -48,6 +48,14 @@ window `i` and pool `i + 1` ([0037](docs/adr/0037-one-gfxredir-window-per-output
 The scanout buffers are D3D12 textures. weaselwayd waits for a commit on the dxgdrm node and
 imports the buffer into its own GL context, which also runs on Mesa's d3d12 driver.
 
+The primary planes take 8-bit and 10-bit formats. weaselwayd gives each output an EDID (the data
+block a monitor uses to describe itself) through `DXGDRM_SET_MODE`. While Windows has HDR on for the
+monitor the viewer's window is on, the EDID offers HDR10 with that monitor's colours and luminance,
+which the viewer reports in a `HDR_INFO` message. The desktop then offers its HDR switch. Each frame
+carries the colour tag the compositor set on the connector (`Colorspace` and the transfer curve in
+`HDR_OUTPUT_METADATA`), and the viewer sets its swap chain to match: HDR10, BT.2020 with gamma 2.2,
+or sRGB ([0042](docs/adr/0042-hdr-follows-windows.md), dxgdrm 0027).
+
 While no compositor owns the display, the viewer gets a screen with "No compositor running". While
 the compositor has the display off, it gets "Screen is off"
 ([0026](docs/adr/0026-placeholder-without-a-compositor.md)).
@@ -65,13 +73,13 @@ Windows and the VM.
 
 For each output, weaselwayd tells the viewer the size and the host adapter its GPU work runs on,
 in a `VAIL_TARGET` message on the viewer's own channel, `Weaselway::Display`. The viewer makes two
-Direct3D 12 textures on that adapter and shares each with the VM through `D3DKMTDuplicateHandle`,
+Direct3D 12 textures on that adapter, always in the 10-bit `R10G10B10A2` format, and shares each with the VM through `D3DKMTDuplicateHandle`,
 which returns a token. weaselwayd trades the tokens with dxgdrm for file descriptors of the
 textures and imports them into its GL context.
 
 For each frame, weaselwayd copies the damaged region from the scanout buffer into the texture the
 viewer does not show, waits for the GPU, and names that texture and the damage in a
-`VAIL_PRESENT`. The viewer draws from that texture from then on, and acknowledges once it no
+`VAIL_PRESENT`, with the frame's colour tag. The viewer draws from that texture from then on, and acknowledges once it no
 longer reads the other one. weaselwayd reads nothing back.
 
 When the frames are rendered on another adapter than the one the viewer draws on, for example a
@@ -89,7 +97,9 @@ connection.
 weaselwayd then reads the damaged region back into a pixel buffer, with a compute shader where the
 context has OpenGL ES 3.1 and with `glReadPixels` otherwise
 ([0007](docs/adr/0007-damage-readback-paced-by-the-client.md)). It copies the pixels into a
-gfxredir buffer in the shared memory that the viewer maps. The viewer opens that memory as a
+gfxredir buffer in the shared memory that the viewer maps. SDR frames use 8-bit `ARGB_8888`; HDR and
+wide-colour frames use one of two weaselway formats with 10 bits per channel, which only the compute
+readback can fill. The viewer opens that memory as a
 Direct3D 12 heap and copies the damaged rectangles on the GPU into the texture it draws. Layouts
 it cannot open that way go through a CPU copy.
 
@@ -251,6 +261,10 @@ applies the series that covers nixpkgs' version
   second Hyprland patch commits the buffer on screen again in that case; dxgdrm takes the same
   buffer without clips for no change. The series for Hyprland 0.53, 0.55 and 0.57 and for main
   have this patch; 0.54 and 0.56 run without it. aquamarine needs no change for it.
+- aquamarine, HDR: aquamarine read a connector's EDID only when it connected, so Hyprland never saw
+  the HDR blocks that weaselwayd adds and removes as Windows turns HDR on and off. The patch reads
+  the EDID again after each hotplug, and Hyprland applies its monitor rule again when it changed
+  ([0042](docs/adr/0042-hdr-follows-windows.md)).
 
 [distro/install.py](distro/install.py) applies the same patch files (see
 [Other distros](#other-distros)). A daily workflow, `update-patches.yml`, ports the series to new
@@ -962,3 +976,20 @@ when working on the code.
   HD 630 and on its GeForce 940MX, which takes the copy across adapters, and with Plasma (KWin
   6.8.3). Hyprland is untested with them. They rely on undocumented dxgkrnl calls and messages
   ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
+- HDR ([0042](docs/adr/0042-hdr-follows-windows.md)):
+  - dxgdrm sets `hotplug_mode_update`, so mutter keeps its current configuration on a hotplug
+    instead of the saved one. After Windows turns HDR off and on, GNOME stays in SDR until the user
+    turns HDR on again.
+  - When Windows turns HDR on, it reports the panel's SDR primaries and peak for about half a
+    second. The guest gets two EDIDs, about 1 s apart.
+  - On a laptop panel, DXGI reports luminance relative to an SDR white of 80 nits, and the values
+    follow the brightness slider. Each change is a new EDID and a hotplug event. With an external
+    monitor attached, the same panel once reported 1107 nits at 10% brightness, which looks
+    absolute; the cause is not known.
+  - The compositor's SDR white level is not set from Windows'. weaselwayd converts a PQ cursor
+    image to sRGB with the image's brightest channel as white.
+  - `DXGDRM_READ_PIXELS` hands dumb buffers over as `XRGB8888`, so a compositor on software
+    rendering that picks a 10-bit format would show wrong colours. Untested.
+  - Tested on an Intel Arc 140V only, with Plasma, GNOME 50.6, Hyprland and niri (which has no HDR
+    output). The brightness on screen was not measured: Desktop Duplication does not capture the
+    viewer's frames.

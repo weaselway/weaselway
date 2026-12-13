@@ -48,7 +48,9 @@ properties, and 10-bit framebuffer formats.
   SDR white of 80 nits, which follow the brightness slider: 160 nits at 100%
   and 20000 at 0% on an OLED panel. The ratio of peak to SDR white is the
   real headroom, so weaselwayd passes the values on unchanged. The EDID's
-  luminance code ends at 12526 nits, where higher values are cut.
+  luminance code ends at 12526 nits, where higher values are cut. With an
+  external monitor attached, the same panel once reported 1107 nits at 10%
+  brightness, which looks absolute; the cause is not known.
 - **Each frame carries a colour tag.** weaselwayd takes the connector's
   `Colorspace` and the transfer curve from `HDR_OUTPUT_METADATA` with each
   frame (`GET_FRAME`), and passes them on: in `VAIL_PRESENT` for shared
