@@ -20,8 +20,9 @@ monitor layout carries size, position and scale only.
   the monitor's index in the layout, which is also the output's (0037). The
   format is in that repository's `include/freerdp/channels/wwdisplay.h`.
   The channel also carries the session's inhibitors (`INHIBIT`, 0038), the
-  messages for the shared textures (`VAIL_*`, 0039), and those for a cursor
-  the viewer draws itself (`CURSOR_*`, 0041).
+  messages for the shared textures (`VAIL_*`, 0039), those for a cursor
+  the viewer draws itself (`CURSOR_*`, 0041), and the HDR state of each
+  monitor (`HDR_INFO`, 0042).
 - The rate is the physical one, the highest the monitor runs at:
   `QueryDisplayConfig` for the window's monitor, the larger of the path's
   rate and the target mode's signal rate. With Windows' dynamic refresh rate

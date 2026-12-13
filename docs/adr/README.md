@@ -55,6 +55,7 @@ are in dxgdrm's `docs/adr`, and are referred to as "dxgdrm NNNN".
 | [0039](0039-gpu-buffers-over-vail.md) | The viewer shares its textures with the VM over VAIL | Accepted |
 | [0040](0040-mesa-as-distro-package.md) | The installer rebuilds the distro's Mesa package from the fork and holds it | Accepted |
 | [0041](0041-viewer-draws-the-cursor.md) | The viewer can draw the guest's cursor itself | Accepted |
+| [0042](0042-hdr-follows-windows.md) | HDR follows the Windows monitor the viewer's window is on | Accepted |
 
 ## Known risks
 

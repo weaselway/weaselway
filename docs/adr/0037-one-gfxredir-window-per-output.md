@@ -28,7 +28,8 @@ window per application.
   textures, and the messages for them carry the output's index. Ids: gfxredir window `i`, pool `i + 1`, buffer `(i << 8) | (slot + 1)`
   (`8d36c2c`).
 - A resize recreates only the pool of the output whose size changed, with its
-  next frame. The pools of the other outputs and their presents in flight
+  next frame. So does a new pixel format: 8-bit `ARGB_8888` for SDR frames,
+  or one of weaselway's 10-bit formats for HDR and wide colour (0042). The pools of the other outputs and their presents in flight
   survive the Deactivate-All that follows a desktop resize (`301014d`).
 - The viewer keeps a table of pools and draws each window from the buffers
   presented for its window id, the window's index in the sorted monitor

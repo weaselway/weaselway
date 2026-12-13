@@ -32,7 +32,8 @@ GPU objects between the host and the VM in both directions.
 
 - The viewer makes the textures, and the compositor's frames are drawn into
   them. For each output, weaselwayd sends `VAIL_TARGET` on the `wwdisplay`
-  channel (0029) with the size, the format and the LUID (the locally unique
+  channel (0029) with the size, the format (always `ABGR2101010`, which is
+  Direct3D's `R10G10B10A2`, see 0042) and the LUID (the locally unique
   ID Windows gives each adapter) of the host adapter it renders on. The
   viewer makes two Direct3D 12 textures on that adapter, shares them with
   `D3DKMTDuplicateHandle`, and sends a `VAIL_BUFFER` with the token of
@@ -45,8 +46,8 @@ GPU objects between the host and the VM in both directions.
   damaged region, plus whatever the texture missed since it was last
   shown, from the scanout buffer into the texture the viewer does not
   show. When the copy's fence signals, which the main loop watches as it
-  does for a readback (0007), it sends `VAIL_PRESENT` with the texture and
-  the damage. Only one present per output is in flight.
+  does for a readback (0007), it sends `VAIL_PRESENT` with the texture,
+  the damage and the frame's colour tag (0042). Only one present per output is in flight.
   When the viewer disconnects, weaselwayd frees its textures.
 - The viewer's Direct3D 11 presenter draws from the texture it was last
   given. It sends `VAIL_ACK` once the GPU has finished the draws that

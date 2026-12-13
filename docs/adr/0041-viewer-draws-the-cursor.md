@@ -29,7 +29,9 @@ users of the distro installer only after niri releases it.
 - The viewer option `/sdl-draw-cursor` makes the viewer draw the cursor
   itself, like a GPU draws a cursor plane. The Direct3D 11 presenter draws
   the image last, over the desktop and the overlays, at the position
-  weaselwayd reports minus the image's hotspot, scaled like the desktop. The
+  weaselwayd reports minus the image's hotspot, scaled like the desktop.
+  While the swap chain is HDR10, the image is converted from sRGB to PQ at
+  Windows' SDR white level (0042). The
   Windows cursor is hidden over the viewer's windows. Where the hotspot is
   0,0 the reported position is the plane's corner, so the image still lands
   where the compositor put it.
