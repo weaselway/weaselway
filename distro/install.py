@@ -363,7 +363,7 @@ def backport_patches(package: str, version: str) -> list[Path]:
     >>> [len(backport_patches("mutter", v)) for v in ("50.3-0ubuntu1", "50.4-1", "51.0-1")]
     [2, 3, 3]
     >>> [p.parent.name for p in backport_patches("aquamarine", "0.16.0")]
-    ['0.16']
+    ['0.16', '0.16']
     >>> [len(backport_patches("hyprland", v)) for v in ("0.53.3+ds-4", "0.54.3", "0.57.2-1")]
     [2, 1, 2]
     >>> [len(backport_patches("freerdp", v)) for v in ("2:3.33.0-1", "2:3.33.1-2", "2:3.34.2-1", "2:3.35.0-1")]
