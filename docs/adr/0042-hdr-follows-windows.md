@@ -81,7 +81,10 @@ properties, and 10-bit framebuffer formats.
 - **Hyprland needs a patch.** KWin and mutter read the EDID again on every
   hotplug event; aquamarine read it only when a connector connected. The
   aquamarine patch reads it again after each hotplug, and Hyprland then
-  applies its monitor rule again, so `cm, hdr` follows Windows.
+  applies its monitor rule again, so `cm, hdr` follows Windows. Upstream
+  aquamarine main reconnects an output whose EDID changed (commit b17d57d),
+  so the first release with that commit needs no patch for this. Hyprland
+  then sees the switch as an unplug and replug.
 - **No version negotiation.** weaselwayd needs dxgdrm 1.5 for any of this,
   and without it sends no EDID and ignores `HDR_INFO`. The viewer and
   weaselway are released together, so the messages carry no capability flags.

@@ -16,7 +16,7 @@ consumer sets a mode again, as it does after a restore without a mode.
  1 file changed, 56 insertions(+), 5 deletions(-)
 
 diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
-index 5bf73b99f200..7b0b47e52656 100644
+index a9174280dc1e..33b7512f291f 100644
 --- a/src/backend/drm/DRM.cpp
 +++ b/src/backend/drm/DRM.cpp
 @@ -49,6 +49,8 @@ using namespace Hyprutils::Memory;
@@ -28,9 +28,9 @@ index 5bf73b99f200..7b0b47e52656 100644
  static bool shouldSubmitCTM(SP<SDRMConnector> connector, const COutputState::SInternalState& state, bool modeset) {
      if (state.committed & COutputState::AQ_OUTPUT_STATE_CTM)
          return true;
-@@ -1242,6 +1244,32 @@ void Aquamarine::CDRMBackend::recheckOutputs() {
-         }
-     }
+@@ -1345,6 +1347,32 @@ void Aquamarine::CDRMBackend::recheckOutputs(bool checkEDID) {
+     // now that crtcs are assigned, connect outputs
+     connectDeferredOutputs();
  
 +    // A connector can change its modes and stay connected, like a virtual display
 +    // that its host resizes. Pick up the new list and have the consumer set a mode.
@@ -61,7 +61,7 @@ index 5bf73b99f200..7b0b47e52656 100644
      if (!updateSecondaryRendererState())
          backend->log(AQ_LOG_ERROR, std::format("drm: Failed to update renderer state for {}", gpu->path));
  }
-@@ -1903,6 +1931,33 @@ static int32_t calculateRefresh(const drmModeModeInfo& mode) {
+@@ -2037,6 +2065,33 @@ static int32_t calculateRefresh(const drmModeModeInfo& mode) {
      return refresh;
  }
  
@@ -95,7 +95,7 @@ index 5bf73b99f200..7b0b47e52656 100644
  drmModeModeInfo* Aquamarine::SDRMConnector::getCurrentMode() {
      if (!crtc)
          return nullptr;
-@@ -2053,11 +2108,7 @@ void Aquamarine::SDRMConnector::connect(drmModeConnector* connector) {
+@@ -2187,11 +2242,7 @@ void Aquamarine::SDRMConnector::connect(drmModeConnector* connector) {
              continue;
          }
  

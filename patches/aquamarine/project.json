@@ -6,7 +6,7 @@
   "series": [
     {
       "name": "main",
-      "base": "409a243871a540c75d3c9be79a074469075f26fe"
+      "base": "4caafbdffc1a924806e8760c3060feb862309f5c"
     },
     {
       "name": "0.16",
@@ -59,5 +59,11 @@
       "subject": "drm: pick up EDID changes of connected connectors"
     }
   ],
-  "skips": []
+  "skips": [
+    {
+      "series": "main",
+      "subject": "drm: pick up EDID changes of connected connectors",
+      "why": "upstream b17d57d reconnects outputs whose EDID changed on a hotplug"
+    }
+  ]
 }

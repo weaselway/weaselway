@@ -264,7 +264,9 @@ applies the series that covers nixpkgs' version
 - aquamarine, HDR: aquamarine read a connector's EDID only when it connected, so Hyprland never saw
   the HDR blocks that weaselwayd adds and removes as Windows turns HDR on and off. The patch reads
   the EDID again after each hotplug, and Hyprland applies its monitor rule again when it changed
-  ([0042](docs/adr/0042-hdr-follows-windows.md)).
+  ([0042](docs/adr/0042-hdr-follows-windows.md)). The release series up to 0.16 have this patch.
+  Upstream main reconnects an output whose EDID changed (commit b17d57d), so the main series
+  leaves the patch out.
 
 [distro/install.py](distro/install.py) applies the same patch files (see
 [Other distros](#other-distros)). A daily workflow, `update-patches.yml`, ports the series to new
