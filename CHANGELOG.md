@@ -5,10 +5,11 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
-- Machines whose GPU driver refuses D3D12 device creation from WSL (seen
-  with AMD integrated graphics) now fall back to llvmpipe instead of
-  failing to start: weaselwayd retries its GBM device with llvmpipe, and
-  `distro/install.py` probes d3d12 device creation and writes the fallback
+- Installs where Mesa cannot create a D3D12 GBM device (seen with the
+  Fedora 45 Mesa build on an AMD integrated GPU whose Ubuntu builds work)
+  now fall back to llvmpipe instead of failing to start: weaselwayd
+  retries its GBM device with llvmpipe, and `distro/install.py` probes
+  d3d12 device creation and writes the fallback
   to `/etc/environment.d/11-weaselway-distro.conf` when it fails.
 - `ww-start-viewer` finds the viewer in `/opt/weaselway/viewer` on distro
   installs without relying on a login shell's `WEASELWAY_VIEWER`.

@@ -1424,8 +1424,9 @@ def install_releases(options: Options) -> None:
 
 
 # Whether Mesa's d3d12 Gallium driver can create a GBM device on this
-# machine's GPU, as weaselwayd does at startup. Some Windows GPU drivers
-# refuse D3D12 device creation from WSL (seen with AMD integrated graphics),
+# machine's GPU, as weaselwayd does at startup. In some installs it cannot
+# (seen with one Mesa build on AMD integrated graphics; other builds work
+# on the same machine, see distro/d3d12-amd-investigation.md),
 # and environment.d's GALLIUM_DRIVER=d3d12 then breaks weaselwayd and every
 # GL client instead of falling back. True also when no dxgdrm node shows up
 # to try: the module load is then left to weaselway-prep at boot, and the

@@ -111,8 +111,8 @@ init_egl(struct weaselwayd *p, GError **error)
 
     p->gbm = gbm_create_device(p->drm_fd);
     if (!p->gbm) {
-        /* environment.d pins GALLIUM_DRIVER=d3d12, but some GPU drivers
-         * refuse D3D12 device creation from WSL. Fall back to software
+        /* environment.d pins GALLIUM_DRIVER=d3d12, but in some installs
+         * Mesa cannot create a D3D12 device here. Fall back to software
          * rendering instead of failing to start: the desktop then runs at
          * llvmpipe speed on the dumb buffers. */
         const char *driver = g_getenv("GALLIUM_DRIVER");

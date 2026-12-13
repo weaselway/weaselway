@@ -392,11 +392,13 @@ specific to this setup:
 - `eglinfo -B -p surfaceless` should report a renderer such as
   `D3D12 (NVIDIA GeForce 940MX)`. If it reports `llvmpipe`, the patched Mesa
   or the Windows GPU driver did not load -- unless install.py's probe found
-  that the driver cannot create D3D12 devices at all (some AMD drivers),
+  that Mesa cannot create a D3D12 GBM device in this install (seen with one
+  Mesa build on an AMD iGPU machine whose other builds work),
   in which case it writes a `GALLIUM_DRIVER=llvmpipe` fallback to
   `/etc/environment.d/11-weaselway-distro.conf` and the desktop runs on
   the CPU. weaselwayd falls back the same way on its own if its GBM device
-  creation fails; its journal says so.
+  creation fails; its journal says so. Test notes and the A/B runs behind
+  this are in [d3d12-amd-investigation.md](d3d12-amd-investigation.md).
 - `systemctl status weaselway-prep` reports when no module exists for the
   running kernel.
 - Keeping GDM or another display manager enabled can leave a greeter on
