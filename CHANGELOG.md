@@ -13,6 +13,15 @@ release they led to. Weekly nixpkgs updates are not listed.
 - The virtual monitors now have an EDID, named "Weaselway" from the
   vendor "WWY". Because the monitors look new to the desktop, it may
   forget their saved scale and arrangement once after the update.
+- HDR. When Windows has HDR on for the monitor the viewer's window is
+  on, the desktop can turn HDR on too, as on a real HDR monitor. Plasma,
+  GNOME and Hyprland (with `cm, hdr`) offer it. The desktop falls back to
+  SDR when Windows turns HDR off or the window moves to a monitor without
+  HDR. On a laptop, the desktop gets the new peak brightness when you
+  change Windows' brightness. After Windows turns HDR off and on again,
+  GNOME needs HDR turned on again in its settings. Tested on an Intel Arc
+  140V with an OLED laptop panel and an external HDR monitor. This needs
+  viewer v1.9.0 and dxgdrm v1.7.0.
 
 ## v1.13.0 - 2026-12-12
 
