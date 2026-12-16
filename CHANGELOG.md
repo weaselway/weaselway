@@ -28,6 +28,13 @@ release they led to. Weekly nixpkgs updates are not listed.
   on. Before, its window stayed empty in that mode, because Mesa refused
   the linear buffers (buffers with a plain row-by-row pixel layout)
   Firefox asks for. Tested with YouTube on Plasma on an Intel Arc 140V.
+- Blender 5.1 runs with its Vulkan backend (`--gpu-backend vulkan`).
+  Before, it stopped at startup on Intel GPUs with "Option ... registered
+  more than once". Mesa's Vulkan driver now has the features Blender
+  needs (several viewports, a choice of which triangle corner supplies
+  flat-shaded values, and logic ops),
+  and the viewport no longer shows noise on Intel GPUs. Tested with the
+  blender.org build on an Intel Arc 140V.
 
 ## v1.13.0 - 2026-12-12
 
