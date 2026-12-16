@@ -985,7 +985,8 @@ class Fedora(Distro):
             text = substitute(r"^%build[ \t]*\n", lambda match: match.group() + commands, text, spec.name, count=1)
         spec.write_text(rpm_release(text))
 
-        sudo("dnf", "builddep", "-y", spec)
+        # Fedora's mesa.spec reads a file from SOURCES while it is parsed.
+        sudo("dnf", "builddep", "-y", *define, spec)
         rpmbuild = ["rpmbuild", "-bb", *define, "--define", "debug_package %{nil}"]
         rpmbuild += ["--define", f"_smp_build_ncpus {options.jobs}"]
         if options.quick_build:
