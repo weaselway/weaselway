@@ -12,6 +12,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   at startup. mpv with VA-API crashed in about 3 of 70 starts on an
   Arc 140V; the crash was in Intel's video driver. HEVC decoding in ffmpeg
   also got faster, from 509 to about 1100 frames per second on that GPU.
+- HEVC (H.265) hardware encoding through VA-API works on Intel GPUs. It
+  hung after a few frames before, in ffmpeg (`hevc_vaapi`) and GStreamer
+  (`vah265enc`). Tested on an Arc 140V.
 
 ## v1.14.0 - 2026-12-16
 

@@ -334,8 +334,8 @@ BACKPORTS: Final[Mapping[str, Sequence[Backport]]] = {
 # upstream release with weaselway's fixes on top (WEASELWAY.md in the fork),
 # and replaces the source of the distro's Mesa package of that series.
 MESA_REVS: Final[Mapping[Version, str]] = {
-    (26, 2): "0ee854279e396dcb1c6fceef35c578f41d30563d",  # branch mesa-26.2.8-wsl
-    (26, 3): "470033ec9200fffb78c90fcf9223966bfccbb407",  # branch mesa-26.3.2-wsl
+    (26, 2): "18b85694f63eb224813b40c645add5ecef393a44",  # branch mesa-26.2.8-wsl
+    (26, 3): "ccb959c65b6100065321e7ce8148a8326b4f88d2",  # branch mesa-26.3.2-wsl
 }
 # Bump when the changes to the distros' Mesa packaging change, so that
 # existing installs rebuild Mesa.
@@ -405,7 +405,7 @@ def mesa_rev(version: str) -> str:
     """The Mesa fork's commit for the release series of a package version.
 
     >>> mesa_rev("26.2.4-1ubuntu1~26.04.1")[:8], mesa_rev("1:26.3.1-3")[:8]
-    ('0ee85427', '470033ec')
+    ('18b85694', 'ccb959c6')
     >>> mesa_rev("26.4.0-1")  # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
     InstallError: weaselway has no Mesa branch for 26.4.0-1 yet
