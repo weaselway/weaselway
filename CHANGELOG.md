@@ -3,7 +3,7 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
-## Unreleased
+## v1.14.0 - 2026-12-16
 
 - Desktops can draw in 10 bits per colour channel. dxgdrm offers 10-bit
   framebuffer formats, and weaselwayd and the viewer pass frames on with
