@@ -24,6 +24,10 @@ release they led to. Weekly nixpkgs updates are not listed.
   viewer v1.9.0 and dxgdrm v1.7.0.
 - After its first notification, the viewer names the hotkey that lists
   all hotkeys (Right Ctrl+Right Shift+H by default).
+- Firefox plays HDR video when its `gfx.color_management.hdr` setting is
+  on. Before, its window stayed empty in that mode, because Mesa refused
+  the linear buffers (buffers with a plain row-by-row pixel layout)
+  Firefox asks for. Tested with YouTube on Plasma on an Intel Arc 140V.
 
 ## v1.13.0 - 2026-12-12
 
