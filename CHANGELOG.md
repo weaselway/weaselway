@@ -32,9 +32,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   Before, it stopped at startup on Intel GPUs with "Option ... registered
   more than once". Mesa's Vulkan driver now has the features Blender
   needs (several viewports, a choice of which triangle corner supplies
-  flat-shaded values, and logic ops),
-  and the viewport no longer shows noise on Intel GPUs. Tested with the
-  blender.org build on an Intel Arc 140V.
+  flat-shaded values, and logic ops), and the viewport no longer shows
+  noise on Intel GPUs. Tested with the blender.org build on an Intel Arc
+  140V.
+- `distro/install.py` works again on Fedora 45. Fedora's Mesa package
+  26.3.2-2 splits its build recipe into several files, and the script
+  failed to read them.
 
 ## v1.13.0 - 2026-12-12
 
