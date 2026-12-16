@@ -8,6 +8,10 @@ release they led to. Weekly nixpkgs updates are not listed.
 - Development moved to the `dev` branch, and `main` now only moves at a
   release. A system whose flake follows `github:weaselway/weaselway` gets
   the latest release from `nix flake update`, not the newest commit.
+- Hardware video decoding on Intel GPUs no longer crashes now and then
+  at startup. mpv with VA-API crashed in about 3 of 70 starts on an
+  Arc 140V; the crash was in Intel's video driver. HEVC decoding in ffmpeg
+  also got faster, from 509 to about 1100 frames per second on that GPU.
 
 ## v1.14.0 - 2026-12-16
 

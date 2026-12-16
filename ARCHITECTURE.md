@@ -296,7 +296,10 @@ for clean ports and an issue with the label `patch-conflict` for a patch that do
   - multiViewport, `VK_EXT_provoking_vertex` and logic ops in dzn, which Blender's Vulkan backend
     needs, and dzn keeping Intel's driver libraries loaded, because a second load of Intel's
     compiler aborts in its LLVM 14;
-  - fixes for Chromium, Firefox, dma-buf export to GTK 4 and Intel's video driver.
+  - fixes for Chromium, Firefox, dma-buf export to GTK 4 and Intel's video driver. Intel's video
+    driver keeps writing to its command buffer through a pointer from before it unlocked the
+    buffer, so in a process that decodes video on Intel, Mesa keeps every locked allocation
+    mapped until it is destroyed (Mesa `wsl-adr/0021`).
 - **dxgdrm**: `main`. It builds against the kernel trees from wsl-kernel. `dxgdrm_drm.h` in that
   repository is the interface that weaselwayd and mesa use.
 - **wsl-kernel**: `main`. It provides the prepared WSL kernel trees and `mkModules`, which dxgdrm
