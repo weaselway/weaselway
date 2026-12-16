@@ -293,6 +293,9 @@ for clean ports and an issue with the label `patch-conflict` for a patch that do
     and write-back upload heaps on GPUs that share memory with the CPU;
   - the driver's compiled pipeline states in the Mesa shader cache, off on NVIDIA, whose driver
     crashes when asked for them. `MESA_D3D12_PSO_CACHE=0` or `1` overrides the default;
+  - multiViewport, `VK_EXT_provoking_vertex` and logic ops in dzn, which Blender's Vulkan backend
+    needs, and dzn keeping Intel's driver libraries loaded, because a second load of Intel's
+    compiler aborts in its LLVM 14;
   - fixes for Chromium, Firefox, dma-buf export to GTK 4 and Intel's video driver.
 - **dxgdrm**: `main`. It builds against the kernel trees from wsl-kernel. `dxgdrm_drm.h` in that
   repository is the interface that weaselwayd and mesa use.
@@ -978,6 +981,11 @@ when working on the code.
   HD 630 and on its GeForce 940MX, which takes the copy across adapters, and with Plasma (KWin
   6.8.3). Hyprland is untested with them. They rely on undocumented dxgkrnl calls and messages
   ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
+- nixpkgs' Blender crashes on Intel GPUs with its OpenGL backend when EEVEE compiles shaders. It
+  links LLVM 19 and libclang-cpp without symbol versioning, and their `llvm::` symbols take the
+  place of those in the LLVM 14 that Intel's shader compiler brings. Mesa cannot fix this. The
+  blender.org build hides its LLVM symbols and works. nixpkgs' Blender with `--gpu-backend vulkan`
+  is untested.
 - HDR ([0042](docs/adr/0042-hdr-follows-windows.md)):
   - dxgdrm sets `hotplug_mode_update`, so mutter keeps its current configuration on a hotplug
     instead of the saved one. After Windows turns HDR off and on, GNOME stays in SDR until the user

@@ -767,6 +767,9 @@ viewer's hotkeys.
   the mouse slightly.
 - Sharing GPU textures with the VM has been tested on one laptop only: with
   GNOME on its Intel GPU and on its NVIDIA GPU, and with Plasma.
+- On Intel GPUs, nixpkgs' Blender crashes with its OpenGL backend when it
+  compiles shaders for the material preview. The build from blender.org
+  works.
 - HDR has been tested on an Intel GPU only. After Windows turns HDR off and
   on again, GNOME stays in SDR: turn HDR on again in its display settings.
   niri has no HDR output.
