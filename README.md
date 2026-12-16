@@ -40,6 +40,7 @@ distro.
 - [Troubleshooting](#troubleshooting)
 - [Limitations](#limitations)
 - [Further reading](#further-reading)
+- [Development](#development)
 
 ## Quick start
 
@@ -787,6 +788,15 @@ details.
 - [CHANGELOG.md](CHANGELOG.md) lists the changes in each release.
 - [distro/README.md](distro/README.md) installs weaselway on Ubuntu, Fedora,
   Arch Linux or CachyOS instead of NixOS.
+
+## Development
+
+Work happens on the `dev` branch. Commits, pushes and pull requests go to
+`dev`, and CI builds and tests it like `main`. The weekly nixpkgs update and
+the daily compositor patch ports go to `dev` too. `main` holds the latest
+release and gets no commits of its own: to release, tag the release commit on
+`dev` and fast-forward `main` to it. A plain `git clone` and the flake input
+`github:weaselway/weaselway` therefore get the latest release.
 
 ## A note on AI
 

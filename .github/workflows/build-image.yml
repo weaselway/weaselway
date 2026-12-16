@@ -2,11 +2,11 @@
 # amd64 builds on x86_64 runners, arm64 on arm runners, each natively.
 name: Build NixOS-WSL image
 
-# Pushes to main and pull requests; other branches can be built with
+# Pushes to dev and main, and pull requests; other branches can be built with
 # workflow_dispatch. Tags are release-image.yml's.
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
   pull_request:
   workflow_dispatch:
   # From update-nixpkgs.yml, with the updated flake.lock as an artifact.
@@ -15,12 +15,16 @@ on:
       lock-artifact:
         type: string
         default: ''
+      # The branch the lock belongs to; empty for the triggering ref.
+      ref:
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  # The event too, so a weekly update and a push to main do not cancel each other.
+  # The event too, so a weekly update and a push to dev do not cancel each other.
   group: build-image-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
@@ -51,6 +55,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - if: inputs.lock-artifact != ''
         uses: actions/download-artifact@v8
@@ -83,6 +89,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - if: inputs.lock-artifact != ''
         uses: actions/download-artifact@v8
@@ -118,6 +126,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - if: inputs.lock-artifact != ''
         uses: actions/download-artifact@v8
@@ -147,6 +157,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - if: inputs.lock-artifact != ''
         uses: actions/download-artifact@v8

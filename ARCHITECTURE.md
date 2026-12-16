@@ -746,7 +746,10 @@ The shell tests are not part of the build. They need mutter or KWin, D-Bus and, 
 
 ## CI
 
-[build-image.yml](.github/workflows/build-image.yml) runs on pushes to `main` and on pull requests.
+Work happens on the `dev` branch, and `main` holds the latest release (see
+[Development](README.md#development)).
+[build-image.yml](.github/workflows/build-image.yml) runs on pushes to `dev` and `main` and on pull
+requests.
 [release-image.yml](.github/workflows/release-image.yml) runs on `v*` tags and attaches
 `nixos-weaselway-<desktop>-<arch>-<tag>.wsl` to the release, for the desktops `gnome` and `plasma`
 and the architectures `amd64` and `arm64`. Both use the composite action
@@ -773,13 +776,13 @@ yet, but it exists.
   ([ADR 0030](docs/adr/0030-hyprland-follows-the-window-size.md)).
 - [update-nixpkgs.yml](.github/workflows/update-nixpkgs.yml) runs `nix flake update nixpkgs` on
   Fridays and `nix flake update nixpkgs-unstable` on Saturdays, calls build-image.yml with the
-  new lock, and commits the lock to `main` only if that build passes. The push uses
+  new lock, and commits the lock to `dev` only if that build passes. The push uses
   `GITHUB_TOKEN`, so it starts no further build.
 - [distro-install.yml](.github/workflows/distro-install.yml) runs `distro/install.py` with
   `--quick-build` (no optimization) in fresh Ubuntu 26.04, Fedora 45 and Arch Linux distros, once
   per desktop, on `windows-2025` runners, restarts WSL and checks what the script set up.
-  It runs on pushes to `main` that change what the script installs. The runner has no GPU, so it
-  tests the install and the preparation at boot, not a session on the viewer. Each job keeps a
+  It runs on pushes to `dev` and `main` that change what the script installs. The runner has no
+  GPU, so it tests the install and the preparation at boot, not a session on the viewer. Each job keeps a
   ccache (a compiler cache that reuses an object file when the source, the headers and the flags
   are the same) in the GitHub Actions cache, so the packages are still rebuilt on every run, but
   mostly from cached objects. After the build, the job evicts what the run did not use and deletes

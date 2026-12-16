@@ -1,7 +1,7 @@
 # Each day, ports the compositor patches in patches/ to new upstream releases
 # and to upstream main with patches/weaselway-patches.py (patches/README.md).
-# Clean ports go to one pull request from the branch patches/update, which
-# this workflow then builds. A patch that does not apply gets an issue with
+# Clean ports go to one pull request from the branch patches/update into dev,
+# which this workflow then builds. A patch that does not apply gets an issue with
 # the label patch-conflict; the issue closes once the patch applies again.
 name: Update compositor patches
 
@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: dev
 
       # Full clones of the upstream repositories; KWin's alone is 650 MB. A new
       # cache each week, so the fetches stay small and old caches expire.
@@ -69,7 +71,7 @@ jobs:
           if [ -n "${number}" ]; then
             gh pr edit "${number}" --body-file "${RUNNER_TEMP}/pr.md"
           else
-            gh pr create --base main --head "${BRANCH}" --title "patches: port to new upstream versions" \
+            gh pr create --base dev --head "${BRANCH}" --title "patches: port to new upstream versions" \
               --body-file "${RUNNER_TEMP}/pr.md"
           fi
           gh workflow run distro-install.yml --ref "${BRANCH}"

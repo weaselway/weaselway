@@ -1,6 +1,7 @@
 # Moves one nixpkgs input forward each week: the stable one on Fridays,
 # nixos-unstable on Saturdays. The lock is committed only if build-image.yml
-# builds it, so what main locks is always in weaselway.cachix.org.
+# builds it, so what dev locks is always in weaselway.cachix.org. The
+# commit goes to dev like all work; main gets it with the next release.
 name: Update nixpkgs
 
 on:
@@ -31,6 +32,8 @@ jobs:
       changed: ${{ steps.update.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: dev
 
       - uses: cachix/install-nix-action@v31.11.1
 
@@ -56,10 +59,11 @@ jobs:
     uses: ./.github/workflows/build-image.yml
     with:
       lock-artifact: flake-lock
+      ref: dev
     secrets: inherit
 
   # A push with GITHUB_TOKEN starts no workflow, which is fine: build has just
-  # built this lock. If main moved meanwhile, the push fails and next week's
+  # built this lock. If dev moved meanwhile, the push fails and next week's
   # run tries again.
   commit:
     needs: build
@@ -68,6 +72,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: dev
 
       - uses: actions/download-artifact@v8
         with:
@@ -78,4 +84,4 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "${INPUT}: ${rev}" flake.lock
-          git push origin HEAD:main
+          git push origin HEAD:dev

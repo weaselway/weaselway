@@ -3,6 +3,12 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- Development moved to the `dev` branch, and `main` now only moves at a
+  release. A system whose flake follows `github:weaselway/weaselway` gets
+  the latest release from `nix flake update`, not the newest commit.
+
 ## v1.14.0 - 2026-12-16
 
 - Desktops can draw in 10 bits per colour channel. dxgdrm offers 10-bit

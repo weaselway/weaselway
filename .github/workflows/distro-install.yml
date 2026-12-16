@@ -8,7 +8,7 @@ name: Distro install script
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
     # What install.py installs; README-only pushes would just recompile Mesa.
     paths:
       - distro/**

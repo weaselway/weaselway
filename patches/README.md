@@ -58,9 +58,9 @@ series:
   change, gets `until` set to that release.
 
 If everything applies, the workflow commits the result to the branch
-`patches/update`, opens or updates one pull request, and starts the distro
-install and image builds on that branch. Merge the pull request when they
-pass.
+`patches/update`, opens or updates one pull request into `dev`, and starts
+the distro install and image builds on that branch. Merge the pull request
+when they pass.
 
 If a patch does not apply, the workflow opens an issue titled
 `patches: <project> <ref> does not apply`, with the label `patch-conflict`
