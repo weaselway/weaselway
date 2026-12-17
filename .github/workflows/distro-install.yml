@@ -70,7 +70,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install Flatpak
         run: |
-          sudo apt-get -q update
+          # Ubuntu's mirrors fail the update while they sync; try again.
+          for try in 1 2 3 4 5; do
+            sudo apt-get -q update && break
+            [ "$try" = 5 ] && exit 1
+            sleep 60
+          done
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q flatpak
       - name: Build the extension
         env:
@@ -132,7 +137,8 @@ jobs:
           wsl --version
 
       - name: Install the distro
-        timeout-minutes: 10
+        # Room for the apt-get update retries below.
+        timeout-minutes: 15
         run: |
           for i in 1 2 3 4; do wsl --install "${DISTRO}" --no-launch --web-download && break; [ $i = 4 ] && exit 1; sleep $((i * 30)); done
           # The first start would ask for a user; the script needs one with
@@ -149,7 +155,12 @@ jobs:
             dnf install -y sudo git python3 ccache
             useradd -m -s /bin/bash -G wheel ci
           else
-            apt-get -o DPkg::Lock::Timeout=900 update -q
+            # Ubuntu's mirrors fail the update while they sync; try again.
+            for try in 1 2 3 4 5; do
+              apt-get -o DPkg::Lock::Timeout=900 update -q && break
+              [ "$try" = 5 ] && exit 1
+              sleep 60
+            done
             DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 install -y -q ccache
             useradd -m -s /bin/bash -G sudo ci
           fi
@@ -290,7 +301,12 @@ jobs:
       # The same ccache settings as the install job.
       - name: Run install.py
         run: |
-          sudo apt-get -o DPkg::Lock::Timeout=900 update -q
+          # Ubuntu's mirrors fail the update while they sync; try again.
+          for try in 1 2 3 4 5; do
+            sudo apt-get -o DPkg::Lock::Timeout=900 update -q && break
+            [ "$try" = 5 ] && exit 1
+            sleep 60
+          done
           sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 install -y -q ccache
           export CCACHE_DIR=~/.cache/ccache
           ccache -o max_size=2G -o compression_level=6 -o sloppiness=pch_defines,time_macros

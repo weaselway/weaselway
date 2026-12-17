@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from abc import ABC, abstractmethod
@@ -96,6 +97,34 @@ def run(
     argv = [str(arg) for arg in args]
     full_env = {**os.environ, **env} if env else None
     return subprocess.run(argv, cwd=cwd, env=full_env, check=check, text=True, capture_output=capture)
+
+
+def retried(action: Callable[[], None], what: str, tries: int = 5, pause: float = 60) -> None:
+    """Run action, and again after a pause when a command in it fails.
+
+    >>> calls = []
+    >>> def flaky() -> None:
+    ...     calls.append(1)
+    ...     if len(calls) < 3:
+    ...         raise subprocess.CalledProcessError(100, "apt-get")
+    >>> retried(flaky, "flaky", pause=0)
+    flaky failed, trying again
+    flaky failed, trying again
+    >>> retried(flaky, "flaky", tries=1)
+    >>> calls.clear()
+    >>> retried(flaky, "flaky", tries=2, pause=0)  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    subprocess.CalledProcessError: Command 'apt-get' returned non-zero exit status 100.
+    """
+    for attempt in range(1, tries + 1):
+        try:
+            action()
+            return
+        except subprocess.CalledProcessError:
+            if attempt == tries:
+                raise
+            print(f"{what} failed, trying again", flush=True)
+            time.sleep(pause)
 
 
 def output(*args: str | Path, cwd: Path | None = None) -> str:
@@ -818,7 +847,10 @@ class Ubuntu(Distro):
         # The rebuilt packages' build dependencies come from their source
         # packages.
         sudo("sed", "-i", "s/^Types: deb$/Types: deb deb-src/", "/etc/apt/sources.list.d/ubuntu.sources")
-        self.apt_get("update")
+        # While Ubuntu's mirrors sync, which can take an hour, some serve index
+        # files that do not match the release file. Another try often gets
+        # one that has caught up.
+        retried(lambda: self.apt_get("update"), "apt-get update")
         self.apt_get("install", "-y", *self.packages(options))
 
     @staticmethod
