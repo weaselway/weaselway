@@ -18,6 +18,12 @@ release they led to. Weekly nixpkgs updates are not listed.
 - Vulkan apps that draw to an 8-bit BGRA window no longer crash at their
   first frame. This broke in v1.14.0; `vkcube` under X11 crashed every
   time. Tested on an Arc 140V.
+- AMD GPUs render with d3d12 on Fedora 45 and Arch instead of falling back
+  to llvmpipe (software rendering). AMD's Windows driver loads OpenSSL 3
+  at runtime, and those distros ship OpenSSL 4, so the installer now adds
+  OpenSSL 3 (`openssl3-libs` on Fedora, `openssl-3` on Arch). The NixOS
+  images link it next to the driver libraries. Reported and tested by
+  @goshitsarch-eng on a Ryzen 5 7430U (Vega) with Fedora 45 (#15).
 
 ## v1.14.0 - 2026-12-16
 
