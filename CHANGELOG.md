@@ -15,6 +15,9 @@ release they led to. Weekly nixpkgs updates are not listed.
 - HEVC (H.265) hardware encoding through VA-API works on Intel GPUs. It
   hung after a few frames before, in ffmpeg (`hevc_vaapi`) and GStreamer
   (`vah265enc`). Tested on an Arc 140V.
+- Vulkan apps that draw to an 8-bit BGRA window no longer crash at their
+  first frame. This broke in v1.14.0; `vkcube` under X11 crashed every
+  time. Tested on an Arc 140V.
 
 ## v1.14.0 - 2026-12-16
 
