@@ -18,22 +18,22 @@ let
       # branch mesa-26.3.2-wsl
       {
         version = "26.3.2";
-        rev = "1beb5ca355b5284d3192f473394219ba0398f2a9";
-        hash = "sha256-WdOotaLYnk4XBgwqHfn0ESlV+KcpcA2Cll+2llKol1g=";
+        rev = "1403c15684f1d92666e016dd3f90220c3e1eef19";
+        hash = "sha256-hxIHCKB+5McpFTIN+sXg9jbnhqr2VYObPGyYXocOB84=";
       }
     else if lib.versionOlder prev.mesa.version "27" then
       # branch mesa-26.2.8-wsl
       {
         version = "26.2.8";
-        rev = "78766bcac41f9a860e6b33201ffe7b30033a2022";
-        hash = "sha256-lHVgitL0kNS3YY74l7fybe0yQYSFB72MiHqFwrQuxVw=";
+        rev = "f5425e17036bef25119b52fc06fd5b15c45bbdac";
+        hash = "sha256-V0SlV2lhrlLyaf0RhbCbKP7B3VryIKGq+90K9Oo5Hfg=";
       }
     else
       # branch main
       {
         version = "27.0.0-devel";
-        rev = "4b4113d64e52d5c04f791d973e80464883f55ae7";
-        hash = "sha256-vhUhLy6VM7yCXTxE+3MCGSvwk3h7Oo29k7T2ioxd/h0=";
+        rev = "4b78bdef9ecef5cdb82488be0996427ba72ac765";
+        hash = "sha256-IosiMx56bWjiJW+DlVU0Tuqk/tlqSDZSbOtUg23s8JQ=";
       };
 
   mesaDrivers = {
