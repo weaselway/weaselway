@@ -807,6 +807,8 @@ class Ubuntu(Distro):
         "git", "unzip", "build-essential", "pkg-config", "freerdp3-dev", "libwinpr3-dev", "libglib2.0-dev",
         "libpng-dev", "libwayland-dev", "wayland-protocols", "libgbm-dev", "libdrm-dev", "libegl-dev",
         "libgles-dev",
+        # AMD's Windows driver dlopens OpenSSL 3; without it d3d12 cannot create a device.
+        "libssl3t64",
     )  # fmt: skip
     desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {
         Desktop.GNOME: (
@@ -957,6 +959,9 @@ class Fedora(Distro):
         "wayland-protocols-devel", "mesa-libgbm-devel", "libdrm-devel", "libglvnd-devel",
         # For rebuilding and holding packages.
         "rpm-build", "dnf5-command(builddep)", "dnf5-command(versionlock)",
+        # AMD's Windows driver dlopens OpenSSL 3; without it d3d12 cannot create a device.
+        # Fedora 45 ships OpenSSL 4 and has OpenSSL 3 in openssl3-libs.
+        "libssl.so.3()(64bit)",
     )  # fmt: skip
     # Fedora has no Hyprland. Without weak dependencies, niri's default
     # config misses the apps it starts.
@@ -1062,6 +1067,9 @@ class Arch(Distro):
         "pipewire", "pipewire-pulse", "wireplumber", "upower", "glib2", "libpng", "libdrm", "libglvnd", "mesa",
         "vulkan-dzn", "vulkan-swrast", "wayland", "wayland-protocols", "vulkan-icd-loader", "mesa-utils", "vulkan-tools", "libva",
         "kbd", "kmod", "base-devel", "git", "curl", "unzip",
+        # AMD's Windows driver dlopens OpenSSL 3; without it d3d12 cannot create a device.
+        # Arch's openssl is OpenSSL 4.
+        "openssl-3",
     )  # fmt: skip
     # Without a display manager: plasma-meta and the gnome group pull one.
     desktop_packages: ClassVar[Mapping[Desktop, Sequence[str]]] = {

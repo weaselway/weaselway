@@ -41,7 +41,8 @@ search path on which they would be found.
 - `libedit.so.2`, a link to nixpkgs' `libedit.so.0`, is added for Intel's
   driver, whose `libLLVM-9.so` needs the Debian soname. `libz.so.1` is added
   for the same driver, for processes that do not load zlib themselves, such
-  as Vulkan clients on dzn.
+  as Vulkan clients on dzn. `libssl.so.3`, a link to nixpkgs' OpenSSL 3, is
+  added for AMD's driver, which loads OpenSSL by name at runtime.
 - `weaselway.adapter` selects the GPU by a substring of its name. It sets
   `MESA_D3D12_DEFAULT_ADAPTER_NAME`, which d3d12 and dzn both read. Unset,
   both take the first integrated adapter, else the first.

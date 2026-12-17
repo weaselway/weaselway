@@ -32,11 +32,15 @@ let
   # driver needs libedit.so.2; without it d3d12 fails and mesa falls back to
   # software. nixpkgs ships the same library as libedit.so.0. It also needs
   # libz.so.1, which GL processes happen to load already, but Vulkan (dzn)
-  # processes do not.
+  # processes do not. AMD's driver dlopens libssl.so.3, which NixOS has in
+  # no search path; without it d3d12 cannot create a device.
   wslDriverCompat = pkgs.runCommand "weaselway-wsl-driver-compat" { } ''
     mkdir -p $out/lib
     ln -s ${lib.getLib pkgs.libedit}/lib/libedit.so.0 $out/lib/libedit.so.2
     ln -s ${lib.getLib pkgs.zlib}/lib/libz.so.1 $out/lib/libz.so.1
+    # Fails the build once nixpkgs' openssl is no longer OpenSSL 3.
+    ln -s ${lib.getLib pkgs.openssl}/lib/libssl.so.3 $out/lib/libssl.so.3
+    test -e $out/lib/libssl.so.3
   '';
 
   audioConfig = pkgs.writeTextDir "share/pipewire/pipewire.conf.d/10-weaselway-rdp-audio.conf" (
