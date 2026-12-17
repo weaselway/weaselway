@@ -10,7 +10,10 @@ window on Windows. The releases are NixOS-WSL images with GNOME or Plasma.
 This README explains how to install, use and configure it.
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works.
 
-https://github.com/user-attachments/assets/4867b0d8-d69e-49d9-93f8-eb8ae73222fd
+https://github.com/user-attachments/assets/c2fdf430-20aa-44d1-a933-d45aed222576
+
+Chromium on the GNOME desktop runs a WebGL demo, while Windows' Task Manager
+shows the GPU at work.
 
 The compositor runs unmodified. The `dxgdrm` kernel module gives it a virtual
 display that it drives like a monitor through KMS (the kernel interface for
@@ -209,11 +212,6 @@ back. Sharing saved about 10 ms of work per frame at 2560x1440 on an Intel
 HD 630. It needs no installation and no administrator rights, but it relies
 on undocumented parts of Windows
 ([0039](docs/adr/0039-gpu-buffers-over-vail.md)).
-
-https://github.com/user-attachments/assets/c2fdf430-20aa-44d1-a933-d45aed222576
-
-Chromium on the GNOME desktop runs a WebGL demo, while Windows' Task Manager
-shows the GPU at work.
 
 When the viewer starts, a note in its window names the path the frames take.
 Green means they stay on the GPU. Yellow means they go through system memory:
