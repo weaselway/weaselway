@@ -282,6 +282,8 @@ for clean ports and an issue with the label `patch-conflict` for a patch that do
   Mesa with nixpkgs' package definition, because that definition only builds the Mesa release it
   targets. As of 2026-12-12, the stable nixpkgs has Mesa 26.1.8 and gets `mesa-26.2.8-wsl`,
   nixos-unstable has 26.3.1 and gets `mesa-26.3.2-wsl`, and Mesa 27 or newer will get `main`.
+  The release branches also carry the upstream d3d12 and dzn fixes that their tag lacks, listed
+  in `wsl-backports.json` on `main`.
   The commits change d3d12 and dzn (Mesa's Vulkan driver on D3D12):
   - scanout buffers on the dxgdrm KMS node, with a GEM handle (the kernel's buffer handle) and a
     linear modifier, and dma-bufs between d3d12 processes: real dma-bufs from dxgdrm that wrap
