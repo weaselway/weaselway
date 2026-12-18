@@ -24,6 +24,14 @@ release they led to. Weekly nixpkgs updates are not listed.
   OpenSSL 3 (`openssl3-libs` on Fedora, `openssl-3` on Arch). The NixOS
   images link it next to the driver libraries. Reported and tested by
   @goshitsarch-eng on a Ryzen 5 7430U (Vega) with Fedora 45 (#15).
+- The Mesa 26.2 and 26.3 builds get fixes from upstream Mesa for d3d12 and
+  dzn (Mesa's Vulkan driver on D3D12). They fix AV1 hardware decoding of videos with film
+  grain, superres or uniform tile spacing, and stale buffers after an app
+  replaces a buffer's storage while several GL contexts share it. In dzn
+  they fix barriers that missed subresources or used invalid sync scopes,
+  and depth writes while the depth test is off. Systems on Mesa 26.2 also
+  get upstream's fixes for GPU memory residency and for crashes when a
+  video decoder or encoder is destroyed. The fixes are compile-tested only.
 
 ## v1.14.0 - 2026-12-16
 
