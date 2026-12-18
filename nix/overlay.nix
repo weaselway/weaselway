@@ -32,8 +32,8 @@ let
       # branch main
       {
         version = "27.0.0-devel";
-        rev = "4b78bdef9ecef5cdb82488be0996427ba72ac765";
-        hash = "sha256-IosiMx56bWjiJW+DlVU0Tuqk/tlqSDZSbOtUg23s8JQ=";
+        rev = "8a7508d0fafcfce4a00400b5eadff5ff38ab6110";
+        hash = "sha256-X2PzZbRi+IHpkz7iDh93dPeB4zZYXCuq/TuwycPnL0g=";
       };
 
   mesaDrivers = {
