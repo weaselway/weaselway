@@ -10,11 +10,11 @@
         "wsl-kernel": "wsl-kernel"
       },
       "locked": {
-        "lastModified": 1797104348,
-        "narHash": "sha256-gao2MVxXBhpzvTnw8PZXSf0MSsIrOv15YHsrvb7g+cA=",
+        "lastModified": 1797685328,
+        "narHash": "sha256-6g6dBZxc/WcZs2DgLWj1QMFU79Ge2sjb+fW2CJZzvio=",
         "owner": "weaselway",
         "repo": "dxgdrm",
-        "rev": "b6a0fb7df1edbd87e91ec821aba3c7d920b50286",
+        "rev": "19a68029007c2e0aee97e1a92405fa95d76d5a12",
         "type": "github"
       },
       "original": {
@@ -144,11 +144,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796962398,
-        "narHash": "sha256-eJ45vVjKpmLDPBKV0CMeNDhdHdLjWfG+PmRp0kXC7E4=",
+        "lastModified": 1797682348,
+        "narHash": "sha256-ObLvGsJxDcMsQydjIb0vEmjoQXO8NaMwLA1zfH9iF0g=",
         "owner": "weaselway",
         "repo": "wsl-kernel",
-        "rev": "aec0f9976014ed9e2d26de2df12682e3a9407dda",
+        "rev": "2fd8b2bde4c5b0ce5ea752ae0c07105c684a3caf",
         "type": "github"
       },
       "original": {

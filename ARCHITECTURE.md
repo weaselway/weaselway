@@ -309,7 +309,7 @@ for clean ports and an issue with the label `patch-conflict` for a patch that do
   built with, the kernel.org crosstool gcc 13.2.0 with binutils 2.41, because the kernel sets
   `CONFIG_MODVERSIONS` (symbol checksums) and rejects a module built with nixpkgs' gcc. The
   configure phase compares the regenerated `.config` with the captured one. References to the
-  kernel tree are stripped from the modules; they would add about 1.6 GiB to the image. wsl-kernel
+  kernel tree are stripped from the modules; the tree would add about 130 MB to the image. wsl-kernel
   pins its own nixpkgs, so nixpkgs updates do not rebuild the trees.
 - **freerdp**: `main`. Its flake provides a Windows cross-compilation dev shell and
   `packages.sdl-freerdp`, which runs `build-freerdp.sh` with the SDL3, SDL3_ttf and OpenSSL archives
@@ -812,8 +812,8 @@ yet, but it exists.
 - The release workflow builds the two images in separate jobs and creates the release in a third,
   so a release is never published with only one of them.
 - The images of v1.11.1 are 1.27 GiB (GNOME) and 1.69 GiB (Plasma). GitHub limits release assets to
-  2 GiB, so check the closure size after changes: the kernel tree, the kernel toolchain or Orca's
-  voices each add hundreds of MB when they end up in the closure again.
+  2 GiB, so check the closure size after changes: the kernel tree (about 130 MB), the kernel toolchain
+  or Orca's voices (about 650 MB) grow the image when they end up in the closure again.
 - The workflows push every path they build, except separate `-debug` outputs, to
   weaselway.cachix.org with `cachix/cachix-action`. The token is the `CACHIX_AUTH_TOKEN` secret,
   which is passed to the composite action as an input because composite actions cannot read
@@ -823,8 +823,8 @@ yet, but it exists.
   downloads these paths too. An installation that predates this setting gets it with its first
   rebuild after updating. That rebuild still compiles everything unless it is run with
   `--option extra-substituters https://weaselway.cachix.org --option extra-trusted-public-keys <key>`.
-- Cachix's free tier has limited storage and evicts the least recently used paths first. The kernel
-  tree is the largest item.
+- Cachix's free tier has limited storage and evicts the least recently used paths first. A kernel
+  tree takes about 30 MB there, since wsl-kernel keeps only what module builds need.
 
 ## Debugging
 

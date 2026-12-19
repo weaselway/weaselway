@@ -28,6 +28,7 @@ user's `nixos-rebuild` compiled them too.
 - Installed systems trust a third-party cache, and whoever holds the token can
   push to it.
 - The free tier has limited storage and evicts the least recently used paths
-  first. The kernel tree is the largest item.
+  first. A kernel tree takes about 30 MB there, since wsl-kernel keeps only
+  what module builds need.
 - An installation that predates the setting compiles everything on its first
   rebuild unless the substituter is passed on the command line.

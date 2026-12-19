@@ -38,9 +38,9 @@ GitHub limits a release asset to 2 GiB.
 ## Consequences
 
 - The images of v1.11.1 are 1.27 GiB (GNOME) and 1.69 GiB (Plasma). The
-  kernel tree, the kernel toolchain or
-  the voices would each push an image over the limit if they found their way
-  back into the closure.
+  kernel toolchain or the voices would each push an image over the limit if
+  they found their way back into the closure; the kernel tree would add about
+  130 MB.
 - The module enables no desktop; each image's `configuration.nix` does
   (`edb74dd`). A system built from the module alone has to enable one, and
   `weaselway.session` defaults to `gnome`. An assertion checks that the
