@@ -464,8 +464,8 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
 
 - The module is keyed on the kernel release. `weaselway-prep` loads
   `dxgdrm-all/lib/modules/$(uname -r)/extra/dxgdrm.ko`, and dxgdrm is built for every release the
-  `wsl-kernel` flake lists in its `kernels` attribute, currently `6.18.40.1`, `6.18.54.1`,
-  `6.18.58.1`, `6.18.64.1` and `6.18.64.2` (`-microsoft-standard-WSL2`). On any other kernel the file does not exist, the unit
+  `wsl-kernel` flake lists in its `kernels` attribute (see
+  [wsl-kernel's kernel releases](https://github.com/weaselway/wsl-kernel#kernel-releases)). On any other kernel the file does not exist, the unit
   logs that, and `ww-start-session` refuses to start for lack of the KMS node. Supporting a new WSL
   kernel means running wsl-kernel's `add-kernel.sh`, then updating dxgdrm's and weaselway's locks.
 - `6.18.40.1` has no DRM core, and `6.18.54.1` and later have it but no KMS helpers. For
