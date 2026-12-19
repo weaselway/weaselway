@@ -32,6 +32,11 @@ release they led to. Weekly nixpkgs updates are not listed.
   and depth writes while the depth test is off. Systems on Mesa 26.2 also
   get upstream's fixes for GPU memory residency and for crashes when a
   video decoder or encoder is destroyed. The fixes are compile-tested only.
+- The kernel trees that dxgdrm and the Bluetooth modules build against
+  keep only what those builds need: about 30 MB to download per kernel
+  release instead of 260 MB, for systems that build the modules
+  themselves. The modules are unchanged, except that the Bluetooth
+  modules no longer carry BTF type data, like dxgdrm's since v1.6.4.
 
 ## v1.14.0 - 2026-12-16
 
