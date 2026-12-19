@@ -18,15 +18,15 @@ let
       # branch mesa-26.3.2-wsl
       {
         version = "26.3.2";
-        rev = "1403c15684f1d92666e016dd3f90220c3e1eef19";
-        hash = "sha256-hxIHCKB+5McpFTIN+sXg9jbnhqr2VYObPGyYXocOB84=";
+        rev = "9d971d45ad5daaeff763b90081482776bd4f6a53";
+        hash = "sha256-hnGuINgJKVdx36YOffx3OrtYlOqG0yp0pY3h7E6A7Fg=";
       }
     else if lib.versionOlder prev.mesa.version "27" then
       # branch mesa-26.2.8-wsl
       {
         version = "26.2.8";
-        rev = "f5425e17036bef25119b52fc06fd5b15c45bbdac";
-        hash = "sha256-V0SlV2lhrlLyaf0RhbCbKP7B3VryIKGq+90K9Oo5Hfg=";
+        rev = "a0c9b10c2ec142dbddceb5184498fc78d41b1ece";
+        hash = "sha256-IVgkOUrM91XFzzukeNsFHjYTtP9GipoiQuifvnAXxqo=";
       }
     else
       # branch main
