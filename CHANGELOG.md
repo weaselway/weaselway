@@ -38,6 +38,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   On an Arc 140V, vkmark's score went from about 2300 to 4300 in GNOME
   and from about 1900 to 2900 in Plasma (4796 on Windows), and each frame
   takes about 15% less CPU time at 60 Hz.
+- OpenGL apps no longer wait for the GPU to finish each frame before
+  they hand it to the compositor. d3d12 puts the frame's fence into the
+  buffer (a dma-buf) instead, and the compositor waits for it. It also
+  asks Windows for the GPU memory budget at most every 100 ms instead of
+  twice per submission. On an Arc 140V in Plasma, glmark2's score went
+  from 886 to 1689 (1383 on Windows).
 - The kernel trees that dxgdrm and the Bluetooth modules build against
   keep only what those builds need: about 30 MB to download per kernel
   release instead of 260 MB, for systems that build the modules
