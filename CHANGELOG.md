@@ -32,6 +32,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   and depth writes while the depth test is off. Systems on Mesa 26.2 also
   get upstream's fixes for GPU memory residency and for crashes when a
   video decoder or encoder is destroyed. The fixes are compile-tested only.
+- Vulkan apps present frames faster. dzn no longer makes the GPU queue
+  wait for work that the same queue already finishes first, and it skips
+  several calls to the Windows host when fences are already signalled.
+  On an Arc 140V, vkmark's score went from about 2300 to 4300 in GNOME
+  and from about 1900 to 2900 in Plasma (4796 on Windows), and each frame
+  takes about 15% less CPU time at 60 Hz.
 - The kernel trees that dxgdrm and the Bluetooth modules build against
   keep only what those builds need: about 30 MB to download per kernel
   release instead of 260 MB, for systems that build the modules
