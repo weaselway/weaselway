@@ -3,6 +3,14 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
+## Unreleased
+
+- Images on nixos-unstable and the installer on Arch build Mesa 26.3.3
+  instead of 26.3.2, with the same weaselway changes. For OpenGL on d3d12,
+  26.3.3 fixes stream output (transform feedback) and query results. For
+  Vulkan on dzn, it fixes push constants and dynamic depth bias that got
+  lost when an app switched pipelines.
+
 ## v1.14.1 - 2026-12-20
 
 - Development moved to the `dev` branch, and `main` now only moves at a
