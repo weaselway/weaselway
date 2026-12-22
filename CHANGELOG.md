@@ -15,8 +15,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   data to read, it could take that for a broken connection. Its log then
   shows `BIO_read returned a system error 11: Resource temporarily
   unavailable`. The error is reproduced in a test on Linux, but not in the
-  Windows viewer. The installer still uses viewer v1.9.0, which does not
-  have this fix.
+  Windows viewer. The installer now downloads viewer v1.9.1, which has
+  the fix.
 
 ## v1.14.1 - 2026-12-20
 

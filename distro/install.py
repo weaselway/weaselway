@@ -40,7 +40,7 @@ from typing import ClassVar, Final, NoReturn
 
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
 DXGDRM_VERSION: Final = "v1.7.0"
-VIEWER_VERSION: Final = "v1.9.0"
+VIEWER_VERSION: Final = "v1.9.1"
 
 # The runtime branches the Flatpak GL extension is built for; apps on other
 # branches get the runtime's own Mesa.
