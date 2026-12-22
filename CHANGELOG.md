@@ -10,6 +10,13 @@ release they led to. Weekly nixpkgs updates are not listed.
   26.3.3 fixes stream output (transform feedback) and query results. For
   Vulkan on dzn, it fixes push constants and dynamic depth bias that got
   lost when an app switched pipelines.
+- The viewer no longer closes a working connection now and then. When it
+  sent mouse or keyboard input at the moment another thread found no new
+  data to read, it could take that for a broken connection. Its log then
+  shows `BIO_read returned a system error 11: Resource temporarily
+  unavailable`. The error is reproduced in a test on Linux, but not in the
+  Windows viewer. The installer still uses viewer v1.9.0, which does not
+  have this fix.
 
 ## v1.14.1 - 2026-12-20
 
