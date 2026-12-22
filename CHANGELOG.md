@@ -6,10 +6,12 @@ release they led to. Weekly nixpkgs updates are not listed.
 ## Unreleased
 
 - Images on nixos-unstable and the installer on Arch build Mesa 26.3.3
-  instead of 26.3.2, with the same weaselway changes. For OpenGL on d3d12,
-  26.3.3 fixes stream output (transform feedback) and query results. For
-  Vulkan on dzn, it fixes push constants and dynamic depth bias that got
-  lost when an app switched pipelines.
+  instead of 26.3.2, with the same weaselway changes.
+- OpenGL on d3d12 gets fixes from upstream Mesa for stream output
+  (transform feedback), query results, `gl_PrimitiveID` when drawing quads,
+  and copies of multisampled stencil buffers that flip the image. Mesa
+  26.3.3 has them, and the Mesa 26.2 builds (stable NixOS, Ubuntu and
+  Fedora) get them as backports.
 - The viewer no longer closes a working connection now and then. When it
   sent mouse or keyboard input at the moment another thread found no new
   data to read, it could take that for a broken connection. Its log then
