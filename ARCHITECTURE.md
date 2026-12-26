@@ -933,9 +933,9 @@ These decisions and fixes are easy to undo by accident.
   16-bit PCM to `AV_CODEC_ID_PCM_U16LE`, which is unsigned. rdpsnd passes every packet through
   `freerdp_dsp_encode()`, even when source and target format are identical, so every sample was
   shifted by 32768 and speech was unintelligible. The microphone (audin, in the decode direction)
-  was affected in the same way. The fix is the patch in `weaselway-freerdp`, which weaselwayd links,
-  and a commit on `main` of `weaselway/freerdp`. Upstream has the same fix since 3.34.2
-  ([FreeRDP#14492](https://github.com/FreeRDP/FreeRDP/pull/14492)). A small C program against `libfreerdp3` reproduced
+  was affected in the same way. The fix is the patch in `weaselway-freerdp`, which weaselwayd links.
+  Upstream has the same fix since 3.34.2
+  ([FreeRDP#14492](https://github.com/FreeRDP/FreeRDP/pull/14492)), so the viewer has it too. A small C program against `libfreerdp3` reproduced
   the shift and confirmed byte-identical output with the fix.
 
 ## Known issues

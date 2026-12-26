@@ -46,10 +46,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797939323,
-        "narHash": "sha256-DW7n0HAUYFrTkM7JlNaCWnyweZ3JJPQuJJUuBhlEoqE=",
+        "lastModified": 1798283534,
+        "narHash": "sha256-f5ufFUGZ+KNMO9UqVyJhTvdEsZVFK4+JAKwAzNNy2UI=",
         "ref": "main",
-        "rev": "3706c6a3db76fa0dca0e7ad4b10710e292b31a43",
+        "rev": "b09cbdc5262de477020147494fe0340730b6043a",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/weaselway/freerdp"
