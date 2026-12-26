@@ -46,10 +46,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1798283534,
-        "narHash": "sha256-f5ufFUGZ+KNMO9UqVyJhTvdEsZVFK4+JAKwAzNNy2UI=",
+        "lastModified": 1797939323,
+        "narHash": "sha256-DW7n0HAUYFrTkM7JlNaCWnyweZ3JJPQuJJUuBhlEoqE=",
         "ref": "main",
-        "rev": "b09cbdc5262de477020147494fe0340730b6043a",
+        "rev": "3706c6a3db76fa0dca0e7ad4b10710e292b31a43",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/weaselway/freerdp"
@@ -100,11 +100,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1797460341,
-        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {
