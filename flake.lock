@@ -171,11 +171,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798368725,
-        "narHash": "sha256-Is7jH+wHi3dIkrjSO/6yODGJDY2R+a4BX5EBTj6m9jA=",
+        "lastModified": 1798374157,
+        "narHash": "sha256-/r75u/l+z+AeKt8SDCJhKUbxH4A3sN8eH+xLbfLHzC8=",
         "ref": "weaselway/wulkan",
-        "rev": "d1528c3ff7fe71f586772fef19b399bc35de6d93",
-        "revCount": 38,
+        "rev": "5c2d3244a2124597f0526bda2c2bfb0bbbf380b1",
+        "revCount": 40,
         "type": "git",
         "url": "file:///home/oliver/private/weaselway/wulkan"
       },
