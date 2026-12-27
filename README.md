@@ -427,6 +427,15 @@ environment.systemPackages = [
 ];
 ```
 
+With `weaselway.wulkan.enable`, both examples need another device path: the
+number in `/dev/dri/by-path/platform-wulkan.<n>.auto-card` and `-render` can
+change, so let the script find it with
+`echo /dev/dri/by-path/platform-wulkan.*-card`. niri's config takes no
+pattern; the script has to write the path into it. Hyprland also needs
+`hl.config({ cursor = { use_cpu_buffer = 1 } })` in its `hyprland.lua`.
+Without it, Hyprland draws the cursor into the picture and sends a frame for
+every mouse move.
+
 COSMIC runs as a custom session too. Its compositor, cosmic-comp, takes the
 GPU as a device number, and it keeps its first size when the viewer window
 changes size: it ignores new modes of a display that stays connected
