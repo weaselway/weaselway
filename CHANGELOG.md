@@ -30,6 +30,11 @@ release they led to. Weekly nixpkgs updates are not listed.
 - The option `weaselway.viewer.copyTo` is now called `weaselway.copyTo`. The
   old name still works, and `nixos-rebuild` warns about it.
 
+- New option `weaselway.wulkan.enable` (experimental, NixOS on x86_64):
+  the desktop renders with the Windows Vulkan driver through wulkan, and the
+  viewer draws the compositor's frames without a copy. GNOME is tested, on
+  one Intel GPU. Video decoding on the GPU does not work with it.
+
 ## v1.14.1 - 2026-12-20
 
 - Development moved to the `dev` branch, and `main` now only moves at a

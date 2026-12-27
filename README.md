@@ -508,6 +508,8 @@ deviates from the NixOS defaults in two places:
 | `weaselway.usbip.devices` | `[ ]` | USB devices to keep attached |
 | `weaselway.idle.leaveToWindows` | `true` | No idle lock or screen off in the desktop |
 | `weaselway.copyTo` | `null` | Windows directory to run the viewer from |
+| `weaselway.wulkan.enable` | `false` | Rendering with the Windows Vulkan driver (experimental, x86_64) |
+| `weaselway.wulkan.poolSize` | `2048` | MiB of memory for buffers the CPU can map, with wulkan |
 
 - **`weaselway.adapter`** matches a part of the GPU's name, for example
   `"nvidia"` or `"Intel"`. `null` selects the first adapter Windows lists.

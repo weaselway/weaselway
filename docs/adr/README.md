@@ -56,6 +56,7 @@ are in dxgdrm's `docs/adr`, and are referred to as "dxgdrm NNNN".
 | [0040](0040-mesa-as-distro-package.md) | The installer rebuilds the distro's Mesa package from the fork and holds it | Accepted |
 | [0041](0041-viewer-draws-the-cursor.md) | The viewer can draw the guest's cursor itself | Accepted |
 | [0042](0042-hdr-follows-windows.md) | HDR follows the Windows monitor the viewer's window is on | Accepted |
+| [0043](0043-render-through-wulkan.md) | The desktop can render through wulkan, and its frames need no copy | Accepted, experimental |
 
 ## Known risks
 

@@ -86,6 +86,18 @@ When the frames are rendered on another adapter than the one the viewer draws on
 laptop's NVIDIA GPU, the viewer makes the textures on the rendering adapter. It then copies each
 frame to its own adapter through a buffer in system memory.
 
+### Frames of wulkan
+
+With `weaselway.wulkan.enable`, the desktop renders through
+wulkan instead of d3d12 ([0043](docs/adr/0043-render-through-wulkan.md)): Mesa's Venus and Zink in
+the distro, and the Windows Vulkan driver in `wulkan-host.exe`. wulkan's kernel module takes
+dxgdrm's place and contains its virtual display.
+
+The compositor's scanout buffers are then Direct3D 12 textures of `wulkan-host.exe`. weaselwayd
+sends the viewer the number of the texture, the damage and the colour tag in a `HOST_PRESENT`
+message. The viewer opens the texture by its name, `Local\wulkan-<number>`, and draws from it.
+Nothing is copied before that.
+
 ### Frames in shared memory
 
 The frames go through shared memory in the gfxredir format (the frame format of WSLg's RDP
@@ -462,6 +474,11 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
   Drivers from other vendors may need other libraries under their Debian names; check with `ldd` on
   `/usr/lib/wsl/drivers/*/*.so`.
 - Verified on an Intel HD 630: `eglinfo` reports `D3D12 (Intel(R) HD Graphics 630)`.
+
+- `weaselway.wulkan.enable` uses nixpkgs' Mesa and sets the variables that select Zink and Venus.
+  It adds the services `wulkand`, which holds the memory shared with Windows, and `wulkan-host`,
+  which runs `wulkan-host.exe` from the store. The DRM device exists only while the two are
+  connected.
 
 ### Kernel modules and device nodes
 
