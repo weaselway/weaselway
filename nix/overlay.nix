@@ -2,6 +2,7 @@
 {
   freerdp,
   dxgdrm,
+  wulkan,
 }:
 
 final: prev:
@@ -175,6 +176,9 @@ in
     dxgdrm.packages.${final.stdenv.buildPlatform.system}.${
       if final.stdenv.hostPlatform.isAarch64 then "dxgdrm-all-arm64" else "dxgdrm-all"
     };
+
+  # wulkan.ko for every WSL kernel, wulkand and wulkan-host.exe.
+  weaselway-wulkan = wulkan.packages.${final.stdenv.buildPlatform.system}.wulkan;
 
   # sdl-freerdp.exe and its DLLs, cross-compiled by the freerdp flake for the
   # Windows that runs this distro: the same architecture.
