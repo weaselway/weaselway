@@ -32,8 +32,9 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 - New option `weaselway.wulkan.enable` (experimental, NixOS on x86_64):
   the desktop renders with the Windows Vulkan driver through wulkan, and the
-  viewer draws the compositor's frames without a copy. GNOME is tested, on
-  one Intel GPU. Video decoding on the GPU does not work with it.
+  viewer draws the compositor's frames without a copy. GNOME, Plasma, niri
+  and Hyprland are tested, on one Intel GPU. Video decoding on the GPU does
+  not work with it.
 
 ## v1.14.1 - 2026-12-20
 
