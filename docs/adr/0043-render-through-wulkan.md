@@ -20,9 +20,13 @@ buffer in a texture that other Windows processes can open.
   the Mesa fork with nixpkgs' own Mesa. Off is the default.
 - No Linux program loads the Windows drivers then. The driver libraries, the
   libraries they need (OpenSSL among them) and `LD_LIBRARY_PATH` are left out.
-- wulkan's module contains dxgdrm's sources for the virtual display. The
-  compositor sees one DRM device that renders and displays, so Mesa and the
-  compositors need no change.
+- wulkan's module has a virtual display of its own, which started as a copy of
+  dxgdrm's. The compositor sees one DRM device that renders and displays, so
+  Mesa and the compositors need no change. A fix for the display of one module
+  has to be ported to the other by hand.
+- weaselwayd reads the frames of both modules with the same code. So the
+  structs in wulkan's `proto/wulkan_display.h` stay the same as those in
+  `dxgdrm_drm.h`.
 - A buffer that the compositor allocates for scanout is a Direct3D 12 texture
   of `wulkan-host.exe` with a name, `Local\wulkan-<id>`. For each commit,
   weaselwayd sends the viewer a `HOST_PRESENT` message on the `wwdisplay`

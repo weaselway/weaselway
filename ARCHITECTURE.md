@@ -91,7 +91,7 @@ frame to its own adapter through a buffer in system memory.
 With `weaselway.wulkan.enable`, the desktop renders through
 wulkan instead of d3d12 ([0043](docs/adr/0043-render-through-wulkan.md)): Mesa's Venus and Zink in
 the distro, and the Windows Vulkan driver in `wulkan-host.exe`. wulkan's kernel module takes
-dxgdrm's place and contains its virtual display.
+dxgdrm's place and has a virtual display of its own.
 
 The compositor's scanout buffers are then Direct3D 12 textures of `wulkan-host.exe`. weaselwayd
 sends the viewer the number of the texture, the damage and the colour tag in a `HOST_PRESENT`
