@@ -112,10 +112,11 @@ fi
 if [ "${WEASELWAY_KMOD:-dxgdrm}" = wulkan ]; then
     # Its device comes with the connection to wulkan-host.exe.
     for _ in $(seq 100); do
-        compgen -G '/sys/devices/platform/wulkan.*/drm' > /dev/null && break
+        NODE="$(echo /sys/devices/platform/wulkan.*/drm)"
+        [ -d "${NODE}" ] && break
         sleep 0.1
     done
-    if ! compgen -G '/sys/devices/platform/wulkan.*/drm' > /dev/null; then
+    if [ ! -d "${NODE}" ]; then
         echo "error: no wulkan node -- is wulkan-host.exe running? (systemctl status wulkand wulkan-host)" >&2
         exit 1
     fi
