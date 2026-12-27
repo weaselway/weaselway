@@ -8,7 +8,7 @@ By default OpenGL runs on Mesa's d3d12 driver and Vulkan on dzn, both from a
 fork with many fixes (0040). weaselwayd copies each frame's damage into a
 texture of the viewer (0039).
 
-wulkan (a repository of its own, not on GitHub yet) runs Mesa's Venus (Vulkan over
+wulkan (https://github.com/weaselway/wulkand) runs Mesa's Venus (Vulkan over
 virtio-gpu) in the distro and executes the commands with the Windows Vulkan
 driver, in a normal Windows process (`wulkan-host.exe`). OpenGL is Zink on
 top of that. All images live in that process, so it can place a scanout

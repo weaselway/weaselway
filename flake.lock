@@ -12,16 +12,16 @@
       "locked": {
         "lastModified": 1798366101,
         "narHash": "sha256-VtDLn5NpDLKpP759kDR9AEwUcNJut/dD3MUQfTT1NEI=",
-        "ref": "weaselway/wulkan",
+        "owner": "weaselway",
+        "repo": "dxgdrm",
         "rev": "f45024cd0a0505d82d7506300ed8cc620424aa69",
-        "revCount": 89,
-        "type": "git",
-        "url": "file:///home/oliver/private/weaselway/dxgdrm"
+        "type": "github"
       },
       "original": {
+        "owner": "weaselway",
         "ref": "weaselway/wulkan",
-        "type": "git",
-        "url": "file:///home/oliver/private/weaselway/dxgdrm"
+        "repo": "dxgdrm",
+        "type": "github"
       }
     },
     "flake-compat": {
@@ -53,13 +53,13 @@
         "rev": "4cc8bc9ad080b6319722f3a8c545a4e2dba78feb",
         "shallow": true,
         "type": "git",
-        "url": "file:///home/oliver/private/weaselway/freerdp"
+        "url": "https://github.com/weaselway/freerdp"
       },
       "original": {
         "ref": "weaselway/wulkan",
         "shallow": true,
         "type": "git",
-        "url": "file:///home/oliver/private/weaselway/freerdp"
+        "url": "https://github.com/weaselway/freerdp"
       }
     },
     "nixos-wsl": {
@@ -171,18 +171,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798374157,
-        "narHash": "sha256-/r75u/l+z+AeKt8SDCJhKUbxH4A3sN8eH+xLbfLHzC8=",
-        "ref": "weaselway/wulkan",
-        "rev": "5c2d3244a2124597f0526bda2c2bfb0bbbf380b1",
-        "revCount": 40,
-        "type": "git",
-        "url": "file:///home/oliver/private/weaselway/wulkan"
+        "lastModified": 1798392550,
+        "narHash": "sha256-B8AnAGqg6n41PemKzuXeSdE7u6H83ns8LEmbs8Me6DE=",
+        "owner": "weaselway",
+        "repo": "wulkand",
+        "rev": "04cd3d25143b75d09da9b2b4579981935f9556d8",
+        "type": "github"
       },
       "original": {
-        "ref": "weaselway/wulkan",
-        "type": "git",
-        "url": "file:///home/oliver/private/weaselway/wulkan"
+        "owner": "weaselway",
+        "repo": "wulkand",
+        "type": "github"
       }
     }
   },
