@@ -58,6 +58,19 @@
 void (*image_target_texture_2d)(GLenum target, void *image);
 EGLint (*dup_native_fence_fd)(EGLDisplay display, EGLSync sync);
 
+/* wulkan's driver has dxgdrm's presenter ioctls at its numbers plus an offset, with
+ * one more flag and field; see proto/wulkan_display.h in wulkand. */
+#define WULKAN_IOCTL_OFFSET 0x20
+/* The primary plane shows the texture @host_res of wulkan-host.exe. */
+#define WULKAN_FRAME_HOST (1 << 7)
+struct wulkan_get_frame {
+    struct drm_dxgdrm_get_frame base;
+    uint32_t host_res;
+    uint32_t pad;
+};
+#define WULKAN_IOCTL_GET_FRAME \
+    DRM_IOWR(DRM_COMMAND_BASE + DRM_DXGDRM_GET_FRAME + WULKAN_IOCTL_OFFSET, struct wulkan_get_frame)
+
 /* The render node of dxgdrm, or of wulkan. dxgdrm is matched on the driver
  * name, as Mesa does; wulkan has virtio_gpu's name, but its own description. */
 static bool
@@ -85,7 +98,7 @@ open_display(struct weaselwayd *p, GError **error)
         if (dxgdrm || p->wulkan) {
             g_message("using %s%s", path, p->wulkan ? " (wulkan)" : "");
             /* The number is the lowest byte of an ioctl. */
-            p->ioctl_offset = p->wulkan ? DRM_DXGDRM_WULKAN_OFFSET : 0;
+            p->ioctl_offset = p->wulkan ? WULKAN_IOCTL_OFFSET : 0;
             p->drm_fd = g_steal_fd(&fd);
             return true;
         }
@@ -486,20 +499,25 @@ static bool
 fetch_frame(struct output *out, GError **error)
 {
     struct weaselwayd *p = out->p;
-    struct drm_dxgdrm_get_frame frame = {
-        .seq = out->seq,
-        .output = (uint32_t)out->index,
-        .flags = DXGDRM_GET_FRAME_NOWAIT,
+    struct wulkan_get_frame reply = {
+        .base.seq = out->seq,
+        .base.output = (uint32_t)out->index,
+        .base.flags = DXGDRM_GET_FRAME_NOWAIT,
     };
+    struct drm_dxgdrm_get_frame frame;
+    uint32_t host_res;
     bool resized, cursor_changed, tag_changed;
 
-    if (ioctl(p->drm_fd, DRM_IOCTL_DXGDRM_GET_FRAME + p->ioctl_offset, &frame)) {
+    if (ioctl(p->drm_fd, p->wulkan ? WULKAN_IOCTL_GET_FRAME : DRM_IOCTL_DXGDRM_GET_FRAME,
+              &reply)) {
         if (errno == EAGAIN || errno == ETIME || errno == EINTR)
             return true;
         g_set_error(error, G_IO_ERROR, g_io_error_from_errno(errno),
                     "DXGDRM_GET_FRAME failed: %s", g_strerror(errno));
         return false;
     }
+    frame = reply.base;
+    host_res = p->wulkan && (frame.flags & WULKAN_FRAME_HOST) ? reply.host_res : 0;
     out->seq = frame.seq;
 
     /* PQ counts only together with BT.2020. Hyprland
@@ -571,9 +589,9 @@ fetch_frame(struct output *out, GError **error)
     out->buffer_id = frame.buffer_id;
     /* A compositor that flips to another buffer without damage still wants the
      * one before back, so the client has to move on too. */
-    if ((frame.flags & DXGDRM_FRAME_HOST) && out->host_res != frame.host_res)
+    if (host_res && out->host_res != host_res)
         add_damage(out, 0, 0, 1, 1);
-    out->host_res = frame.flags & DXGDRM_FRAME_HOST ? frame.host_res : 0;
+    out->host_res = host_res;
     out->dumb = !(frame.flags & DXGDRM_FRAME_SHARED) && !out->host_res;
     out->pitch = frame.pitch;
     out->luid_low = frame.luid_low;
