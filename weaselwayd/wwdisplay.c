@@ -158,3 +158,23 @@ wwdisplay_vail_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint64_
     put_le32(buf + 40, eotf);
     return 44;
 }
+
+size_t
+wwdisplay_host_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, uint64_t present_id,
+                       uint32_t id, uint32_t texture_width, uint32_t texture_height, int32_t x,
+                       int32_t y, int32_t width, int32_t height, uint32_t colorspace,
+                       uint32_t eotf)
+{
+    put_header(buf, WWDISPLAY_PDU_HOST_PRESENT, monitor);
+    put_le64(buf + 4, present_id);
+    put_le32(buf + 12, id);
+    put_le32(buf + 16, texture_width);
+    put_le32(buf + 20, texture_height);
+    put_le32(buf + 24, (uint32_t)x);
+    put_le32(buf + 28, (uint32_t)y);
+    put_le32(buf + 32, (uint32_t)width);
+    put_le32(buf + 36, (uint32_t)height);
+    put_le32(buf + 40, colorspace);
+    put_le32(buf + 44, eotf);
+    return 48;
+}

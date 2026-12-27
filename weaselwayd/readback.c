@@ -402,7 +402,7 @@ read_dumb(struct output *out, uint8_t *pixels, size_t stride, const struct rdp_r
 
     /* The plane may have moved on to another buffer since the frame was
      * fetched; the next fetch then says so. */
-    if (drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_READ_PIXELS, &read) ||
+    if (drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_READ_PIXELS + out->p->ioctl_offset, &read) ||
         (int)read.width != out->width || (int)read.height != out->height ||
         read.pitch < read.width * 4)
         return false;

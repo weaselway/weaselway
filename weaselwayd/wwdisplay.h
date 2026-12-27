@@ -50,6 +50,13 @@
  *                   come from the sequence gfxredir's presents use, so the
  *                   client can tell which of the two is newer. There is one
  *                   in flight at a time per monitor.
+ *   HOST_PRESENT    UINT64 present id, UINT32 id, UINT32 width, height, INT32
+ *                   x, y, width, height, UINT32 colorspace, UINT32 EOTF: like
+ *                   VAIL_PRESENT, for a texture of wulkan-host.exe that the
+ *                   compositor drew into. The client opens it by its name,
+ *                   "Local\wulkan-<id>"; an id is never used again while the
+ *                   channel is open. Only for a client with the VAIL_CAPS flag
+ *                   WWDISPLAY_VAIL_HOST.
  *   CURSOR_CAPS     monitor 0, UINT32 flags: the client's CURSOR_CAPS flags
  *                   the server takes, sent back in answer to them. Only then
  *                   does the client draw the cursor.
@@ -80,9 +87,11 @@
 #define WWDISPLAY_PDU_CURSOR_CAPS 10
 #define WWDISPLAY_PDU_CURSOR_POSITION 11
 #define WWDISPLAY_PDU_HDR_INFO 12
+#define WWDISPLAY_PDU_HOST_PRESENT 13
 #define WWDISPLAY_INHIBIT_SYSTEM 1  /* sleep */
 #define WWDISPLAY_INHIBIT_DISPLAY 2 /* turning the display off */
 #define WWDISPLAY_VAIL_ACTIVE 1
+#define WWDISPLAY_VAIL_HOST 2 /* takes HOST_PRESENT */
 #define WWDISPLAY_CURSOR_DRAWN 1         /* CURSOR_CAPS */
 #define WWDISPLAY_CURSOR_FRAME_FOLLOWS 1 /* CURSOR_POSITION */
 #define WWDISPLAY_HDR_ON 1               /* HDR_INFO */
@@ -132,5 +141,9 @@ size_t wwdisplay_vail_target(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor, u
 size_t wwdisplay_vail_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor,
                               uint64_t present_id, uint64_t buffer_id, int32_t x, int32_t y,
                               int32_t width, int32_t height, uint32_t colorspace, uint32_t eotf);
+size_t wwdisplay_host_present(uint8_t buf[WWDISPLAY_MAX_PDU], unsigned monitor,
+                              uint64_t present_id, uint32_t id, uint32_t texture_width,
+                              uint32_t texture_height, int32_t x, int32_t y, int32_t width,
+                              int32_t height, uint32_t colorspace, uint32_t eotf);
 
 #endif

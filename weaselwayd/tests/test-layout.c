@@ -167,6 +167,9 @@ test_wwdisplay_write(void)
     const uint8_t present[] = { 6, 0, 2, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 0x01, 0x07, 0, 0,
                                 0, 0, 0, 0, 64, 0, 0, 0, 0, 1, 0, 0, 0x80, 0, 0, 0,
                                 0x40, 0, 0, 0, 9, 0, 0, 0, 2, 0, 0, 0 };
+    const uint8_t host[] = { 13, 0, 1, 0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 0x2c, 1, 0, 0,
+                             0x40, 0x0b, 0, 0, 8, 7, 0, 0, 64, 0, 0, 0, 0, 1, 0, 0,
+                             128, 0, 0, 0, 64, 0, 0, 0, 9, 0, 0, 0, 2, 0, 0, 0 };
     const uint8_t cursor_caps[] = { 10, 0, 0, 0, 1, 0, 0, 0 };
     const uint8_t position[] = { 11, 0, 1, 0, 0x2c, 1, 0, 0, 0xfe, 0xff, 0xff, 0xff,
                                  1, 0, 0, 0 };
@@ -180,6 +183,9 @@ test_wwdisplay_write(void)
     assert(wwdisplay_vail_present(buf, 2, 0x10000002aull, 7 << 8 | 1, 64, 256, 128, 64, 9, 2) ==
            sizeof(present));
     assert(!memcmp(buf, present, sizeof(present)));
+    assert(wwdisplay_host_present(buf, 1, 0x10000002aull, 300, 2880, 1800, 64, 256, 128, 64, 9,
+                                  2) == sizeof(host));
+    assert(!memcmp(buf, host, sizeof(host)));
     assert(wwdisplay_cursor_caps(buf, WWDISPLAY_CURSOR_DRAWN) == sizeof(cursor_caps));
     assert(!memcmp(buf, cursor_caps, sizeof(cursor_caps)));
     assert(wwdisplay_cursor_position(buf, 1, 300, -2, WWDISPLAY_CURSOR_FRAME_FOLLOWS) ==
