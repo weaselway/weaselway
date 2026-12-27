@@ -212,4 +212,17 @@ bool rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buf
                              const struct rdp_rect *rect, uint32_t colorspace, uint32_t eotf);
 void rdp_server_vail_fail(struct rdp_server *server, const char *reason);
 
+/*
+ * wulkan's textures, which the client opens itself (HOST_PRESENT in
+ * wwdisplay.h). There is nothing to fall back to.
+ *
+ * takes_host     whether the client can.
+ * present        like rdp_server_vail_present(): until the client acks, the
+ *                state is RDP_BUSY, and it may still read the texture before.
+ */
+bool rdp_server_takes_host(struct rdp_server *server);
+bool rdp_server_host_present(struct rdp_server *server, int output, uint32_t id, int width,
+                             int height, const struct rdp_rect *rect, uint32_t colorspace,
+                             uint32_t eotf);
+
 #endif

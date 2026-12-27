@@ -160,8 +160,11 @@ struct peer_context {
      * otherwise; it failed once, and gets gfxredir from then on; per output
      * the present it has not acked, 0 for none, the generation of textures
      * last asked for, and the tokens of those that have come (bit i of
-     * @vail_have for @vail_tokens[i]). */
+     * @vail_have for @vail_tokens[i]). @vail_host: it takes HOST_PRESENT. */
     uint64_t vail_session;
+    bool vail_host;
+    /* The frames sent to it were HOST_PRESENTs. */
+    bool host_frames;
     bool vail_failed;
     uint64_t vail_inflight[RDP_MAX_OUTPUTS];
     uint32_t vail_generation[RDP_MAX_OUTPUTS];

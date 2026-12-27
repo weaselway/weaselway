@@ -113,6 +113,8 @@ struct output {
     bool have_frame;
     uint64_t buffer_id;
     bool dumb;
+    /* The id of the texture of wulkan-host.exe it is, 0 for any other. */
+    uint32_t host_res;
     int width, height;
     uint32_t pitch;
     /* How to read its pixels, the connector's "Colorspace" and the EOTF of
@@ -181,6 +183,11 @@ struct weaselwayd {
     int exit_status;
 
     int drm_fd;
+    /* The node is wulkan's: frames are textures of wulkan-host.exe, which the
+     * client opens itself (present_host()), and there is no EGL. */
+    bool wulkan;
+    /* What wulkan's driver adds to the numbers of dxgdrm's ioctls. */
+    unsigned long ioctl_offset;
     /* dxgdrm 1.4 or later: DXGDRM_SHIFT_VBLANK takes a period. */
     bool vblank_period;
     /* dxgdrm 1.5 or later: DXGDRM_SET_MODE takes an EDID, and the frames

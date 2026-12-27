@@ -58,35 +58,42 @@
 void (*image_target_texture_2d)(GLenum target, void *image);
 EGLint (*dup_native_fence_fd)(EGLDisplay display, EGLSync sync);
 
-/* The dxgdrm render node. Matched on the driver name, as Mesa does. */
-static int
-open_dxgdrm(bool *vblank_period, bool *hdr_driver, GError **error)
+/* The render node of dxgdrm, or of wulkan. dxgdrm is matched on the driver
+ * name, as Mesa does; wulkan has virtio_gpu's name, but its own description. */
+static bool
+open_display(struct weaselwayd *p, GError **error)
 {
     for (int i = 128; i < 128 + 16; i++) {
         g_autofree char *path = g_strdup_printf("/dev/dri/renderD%d", i);
         g_autofd int fd = open(path, O_RDWR | O_CLOEXEC);
         drmVersionPtr version;
-        bool match;
+        bool dxgdrm;
 
         if (fd < 0)
             continue;
 
         version = drmGetVersion(fd);
-        match = version && !strcmp(version->name, "dxgdrm");
+        dxgdrm = version && !strcmp(version->name, "dxgdrm");
+        p->wulkan = version && !strcmp(version->desc, "Venus for WSL2");
 #ifdef DXGDRM_SHIFT_VBLANK_PERIOD
-        *vblank_period = match && (version->version_major > 1 || version->version_minor >= 4);
+        p->vblank_period = p->wulkan || (dxgdrm && (version->version_major > 1 ||
+                                                    version->version_minor >= 4));
 #endif
-        *hdr_driver = match && (version->version_major > 1 || version->version_minor >= 5);
+        p->hdr_driver = p->wulkan || (dxgdrm && (version->version_major > 1 ||
+                                                 version->version_minor >= 5));
         drmFreeVersion(version);
-        if (match) {
-            g_message("using %s", path);
-            return g_steal_fd(&fd);
+        if (dxgdrm || p->wulkan) {
+            g_message("using %s%s", path, p->wulkan ? " (wulkan)" : "");
+            /* The number is the lowest byte of an ioctl. */
+            p->ioctl_offset = p->wulkan ? DRM_DXGDRM_WULKAN_OFFSET : 0;
+            p->drm_fd = g_steal_fd(&fd);
+            return true;
         }
     }
 
     g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
-                        "no dxgdrm render node -- is the module loaded?");
-    return -1;
+                        "no dxgdrm or wulkan render node -- is the module loaded?");
+    return false;
 }
 
 static bool
@@ -348,7 +355,7 @@ read_cursor(struct output *out, const struct drm_dxgdrm_get_frame *frame)
 
         /* The plane may have moved on to another buffer since the frame was
          * fetched; the next fetch then says so. */
-        if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_READ_PIXELS, &read) ||
+        if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_READ_PIXELS + p->ioctl_offset, &read) ||
             (int)read.width != width || (int)read.height != height ||
             read.pitch < read.width * 4)
             return NULL;
@@ -486,7 +493,7 @@ fetch_frame(struct output *out, GError **error)
     };
     bool resized, cursor_changed, tag_changed;
 
-    if (ioctl(p->drm_fd, DRM_IOCTL_DXGDRM_GET_FRAME, &frame)) {
+    if (ioctl(p->drm_fd, DRM_IOCTL_DXGDRM_GET_FRAME + p->ioctl_offset, &frame)) {
         if (errno == EAGAIN || errno == ETIME || errno == EINTR)
             return true;
         g_set_error(error, G_IO_ERROR, g_io_error_from_errno(errno),
@@ -562,7 +569,12 @@ fetch_frame(struct output *out, GError **error)
     out->width = (int)frame.width;
     out->height = (int)frame.height;
     out->buffer_id = frame.buffer_id;
-    out->dumb = !(frame.flags & DXGDRM_FRAME_SHARED);
+    /* A compositor that flips to another buffer without damage still wants the
+     * one before back, so the client has to move on too. */
+    if ((frame.flags & DXGDRM_FRAME_HOST) && out->host_res != frame.host_res)
+        add_damage(out, 0, 0, 1, 1);
+    out->host_res = frame.flags & DXGDRM_FRAME_HOST ? frame.host_res : 0;
+    out->dumb = !(frame.flags & DXGDRM_FRAME_SHARED) && !out->host_res;
     out->pitch = frame.pitch;
     out->luid_low = frame.luid_low;
     out->luid_high = frame.luid_high;
@@ -577,7 +589,7 @@ fetch_frame(struct output *out, GError **error)
         destroy_imports(out);
 
     /* Imported while the fd is at hand; the readback finds it by its id. */
-    if (!out->dumb && !get_import(out, frame.buffer_id, frame.fd, frame.width, frame.height,
+    if ((frame.flags & DXGDRM_FRAME_SHARED) && !get_import(out, frame.buffer_id, frame.fd, frame.width, frame.height,
                                   frame.format, frame.pitch)) {
         if (frame.fd >= 0)
             close(frame.fd);
@@ -635,6 +647,9 @@ fetch_frames(struct weaselwayd *p, GError **error)
  * buffer on screen now, which is copied already. The compositor commits only
  * about a millisecond before the vblank, and waking this loop up can take
  * longer than that.
+ *
+ * A texture of wulkan's is not copied, and the client reads the one before
+ * until it shows this one, so only a frame it has answered is acked.
  */
 static void
 ack_frame(struct output *out)
@@ -648,14 +663,16 @@ ack_frame(struct output *out)
 
     if (!out->have_frame)
         return;
+    if (out->host_res && (state == RDP_BUSY || (state == RDP_READY && out->pending)))
+        return;
     if (out->pending && (out->readback.active || state == RDP_BUSY))
         return;
-    if (!out->pending && !out->readback.active && state != RDP_BUSY)
+    if (!out->host_res && !out->pending && !out->readback.active && state != RDP_BUSY)
         ack.primary_seq++;
     if (out->acked_seq >= ack.primary_seq)
         return;
 
-    if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_ACK_FRAME, &ack))
+    if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_ACK_FRAME + p->ioctl_offset, &ack))
         g_warning("output %d: DXGDRM_ACK_FRAME failed: %s", out->index, g_strerror(errno));
     out->acked_seq = ack.primary_seq;
 }
@@ -685,7 +702,8 @@ apply_layout_request(struct weaselwayd *p)
         if (i < count) {
             const struct monitor *m = &monitors[i];
             struct hdr_info hdr;
-            bool hdr_on = rdp_server_hdr_info(p->rdp, i, &hdr) && p->compute_prog;
+            bool hdr_on = rdp_server_hdr_info(p->rdp, i, &hdr) &&
+                          (p->compute_prog || p->wulkan);
 
             mode.flags = DXGDRM_MODE_CONNECTED;
             mode.width = (uint32_t)m->width;
@@ -701,7 +719,7 @@ apply_layout_request(struct weaselwayd *p)
                 mode.edid = (uintptr_t)edid;
             }
         }
-        if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_SET_MODE, &mode)) {
+        if (drmIoctl(p->drm_fd, DRM_IOCTL_DXGDRM_SET_MODE + p->ioctl_offset, &mode)) {
             g_warning("output %d: cannot set a %ux%u+%u+%u mode at %u mHz: %s", i, mode.width,
                       mode.height, mode.x, mode.y, mode.refresh_mhz, g_strerror(errno));
             continue;
@@ -736,7 +754,7 @@ apply_present_timing(struct output *out)
 #ifdef DXGDRM_SHIFT_VBLANK_PERIOD
     shift.period_ns = period_ns;
 #endif
-    if (!drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_SHIFT_VBLANK, &shift))
+    if (!drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_SHIFT_VBLANK + out->p->ioctl_offset, &shift))
         return;
     g_debug("cannot shift the vblank: %s", g_strerror(errno));
 #ifdef DXGDRM_SHIFT_VBLANK_PERIOD
@@ -744,7 +762,7 @@ apply_present_timing(struct output *out)
     if (period_ns) {
         shift.period_ns = 0;
         out->pacing.period_ns = 0;
-        if (drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_SHIFT_VBLANK, &shift))
+        if (drmIoctl(out->p->drm_fd, DRM_IOCTL_DXGDRM_SHIFT_VBLANK + out->p->ioctl_offset, &shift))
             g_debug("cannot shift the vblank: %s", g_strerror(errno));
     }
 #endif
@@ -807,6 +825,27 @@ present_placeholder(struct output *out)
             p->owned ? "display off" : "no compositor", rect.width, rect.height);
 }
 
+/* Show the frame from the compositor's own buffer, a texture of
+ * wulkan-host.exe. The damage stays owed for a client that has not said yet
+ * that it can open one. */
+static void
+present_host(struct output *out)
+{
+    struct weaselwayd *p = out->p;
+
+    if (!rdp_server_host_present(p->rdp, out->index, out->host_res, out->width, out->height,
+                                 &out->pending_rect, out->colorspace, out->eotf)) {
+        if (rdp_server_vail_session(p->rdp) && !rdp_server_takes_host(p->rdp))
+            g_warning_once("the viewer is too old to show wulkan's frames");
+        return;
+    }
+    out->pending = false;
+    p->frames++;
+    out->frames++;
+    out->stat_frames++;
+    out->stat_pixels += (double)out->pending_rect.width * out->pending_rect.height;
+}
+
 /*
  * Start on the damage that is owed, if there is somewhere to put it.
  *
@@ -846,6 +885,10 @@ try_present(struct output *out)
         return;
     }
 
+    if (out->host_res) {
+        present_host(out);
+        return;
+    }
     if (!out->dumb && present_vail(out))
         return;
     /* gfxredir's buffers missed what went over VAIL. */
@@ -983,7 +1026,10 @@ on_stats(gpointer data)
                       i, out->stat_frames, out->primary_seq - out->stat_primary_seq,
                       ms_since(p->stat_since, now) / 1000.0, out->stat_ms / out->stat_frames,
                       100.0 * out->stat_pixels / out->stat_frames / (screen > 0 ? screen : 1.0),
-                      out->dumb ? "dumb" : out->vail_shown ? "VAIL" : readback_path(p));
+                      out->host_res     ? "wulkan"
+                      : out->dumb       ? "dumb"
+                      : out->vail_shown ? "VAIL"
+                                        : readback_path(p));
         out->stat_frames = 0;
         out->stat_primary_seq = out->primary_seq;
         out->stat_ms = out->stat_pixels = 0.0;
@@ -1078,8 +1124,7 @@ main(int argc, char **argv)
     if (setpriority(PRIO_PROCESS, 0, -11) < 0)
         g_message("running at the normal priority: %s", g_strerror(errno));
 
-    p.drm_fd = open_dxgdrm(&p.vblank_period, &p.hdr_driver, &error);
-    if (p.drm_fd < 0 || !init_egl(&p, &error)) {
+    if (!open_display(&p, &error) || (!p.wulkan && !init_egl(&p, &error))) {
         g_warning("%s", error->message);
         return EXIT_FAILURE;
     }

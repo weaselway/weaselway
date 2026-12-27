@@ -300,13 +300,19 @@ wwdisplay_dispatch(struct peer_context *peer_ctx)
             }
             if (!peer_ctx->vail_session) {
                 peer_ctx->vail_session = ++server->vail_sessions;
+                peer_ctx->vail_host = pdu.vail_flags & WWDISPLAY_VAIL_HOST;
                 g_message("VAIL: the client takes the compositor's buffers");
                 request_full(server);
             }
             continue;
         }
         if (pdu.type == WWDISPLAY_PDU_VAIL_ACK) {
-            if (pdu.status) {
+            if (pdu.status && peer_ctx->host_frames) {
+                /* The compositor may have freed it, and the next is fine. */
+                g_warning("output %u: the client could not show a texture of wulkan-host.exe",
+                          pdu.monitor);
+                peer_ctx->vail_inflight[pdu.monitor] = 0;
+            } else if (pdu.status) {
                 g_autofree char *reason =
                     g_strdup_printf("the client could not show a buffer (status %u)", pdu.status);
 
@@ -1398,6 +1404,41 @@ rdp_server_vail_present(struct rdp_server *server, int output, uint64_t buffer_i
         g_debug("VAIL present %llu: output %d buffer %llu, %dx%d+%d+%d",
                 (unsigned long long)present_id, output, (unsigned long long)buffer_id,
                 rect->width, rect->height, rect->x, rect->y);
+    return true;
+}
+
+bool
+rdp_server_takes_host(struct rdp_server *server)
+{
+    return rdp_server_vail_session(server) && server->peer->vail_host;
+}
+
+bool
+rdp_server_host_present(struct rdp_server *server, int output, uint32_t id, int width, int height,
+                        const struct rdp_rect *rect, uint32_t colorspace, uint32_t eotf)
+{
+    struct peer_context *peer_ctx = server->peer;
+    uint64_t present_id;
+    uint8_t pdu[WWDISPLAY_MAX_PDU];
+    size_t length;
+
+    if (!rdp_server_takes_host(server) || rdp_server_state(server, output) != RDP_READY)
+        return false;
+
+    present_id = ++peer_ctx->last_present_id;
+    length = wwdisplay_host_present(pdu, (unsigned)output, present_id, id, (uint32_t)width,
+                                    (uint32_t)height, rect->x, rect->y, rect->width, rect->height,
+                                    colorspace, eotf);
+    if (!wwdisplay_write(peer_ctx, pdu, length)) {
+        g_warning("Weaselway::Display: cannot send HOST_PRESENT");
+        return false;
+    }
+    peer_ctx->host_frames = true;
+    peer_ctx->vail_inflight[output] = present_id;
+    if (server->config.verbose)
+        g_debug("host present %llu: output %d texture %u, %dx%d+%d+%d",
+                (unsigned long long)present_id, output, id, rect->width, rect->height, rect->x,
+                rect->y);
     return true;
 }
 
