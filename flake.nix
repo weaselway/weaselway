@@ -17,6 +17,14 @@
     # own, so nixpkgs updates don't rebuild them.
     dxgdrm.url = "github:weaselway/dxgdrm";
 
+    # Vulkan on the Windows driver, for weaselway.wulkan.
+    # shortcut: a checkout next to this one, as it is not on GitHub; until it
+    # is, build elsewhere with --override-input wulkan path:<checkout>.
+    wulkan = {
+      url = "git+file:///home/oliver/private/weaselway/wulkan?ref=weaselway/wulkan";
+      inputs.dxgdrm.follows = "dxgdrm";
+    };
+
     # The Windows viewer. git, not a tarball: its .gitattributes has eol=
     # rules, which Nix versions apply differently to GitHub tarballs, breaking
     # the hash. The mesa fork is fetched in nix/overlay.nix.
@@ -34,6 +42,7 @@
       nixos-wsl,
       dxgdrm,
       freerdp,
+      wulkan,
     }:
     let
       inherit (nixpkgs) lib;
@@ -64,6 +73,7 @@
         inherit
           freerdp
           dxgdrm
+          wulkan
           ;
       };
 

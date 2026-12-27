@@ -109,7 +109,17 @@ if systemctl --quiet is-active "${UNIT}.service"; then
 fi
 
 # Not /dev/dri/card0: from kernel 6.18.54.1 on that is WSL's vgem.
-if [ ! -d /sys/devices/platform/dxgdrm/drm ]; then
+if [ "${WEASELWAY_KMOD:-dxgdrm}" = wulkan ]; then
+    # Its device comes with the connection to wulkan-host.exe.
+    for _ in $(seq 100); do
+        compgen -G '/sys/devices/platform/wulkan.*/drm' > /dev/null && break
+        sleep 0.1
+    done
+    if ! compgen -G '/sys/devices/platform/wulkan.*/drm' > /dev/null; then
+        echo "error: no wulkan node -- is wulkan-host.exe running? (systemctl status wulkand wulkan-host)" >&2
+        exit 1
+    fi
+elif [ ! -d /sys/devices/platform/dxgdrm/drm ]; then
     echo "error: no dxgdrm node -- did weaselway-prep load dxgdrm? (systemctl status weaselway-prep)" >&2
     exit 1
 fi
@@ -176,6 +186,13 @@ if [ "${SESSION}" = "kwin" ]; then
     # Plasma's own theme is not installed; GNOME's is.
     PROPERTIES+=(--property=Environment=XCURSOR_THEME=Adwaita)
 fi
+# Mesa on wulkan, from weaselway.wulkan.
+for NAME in MESA_LOADER_DRIVER_OVERRIDE ZINK_DEBUG VK_DRIVER_FILES venus_implicit_fencing \
+    MESA_EXTENSION_OVERRIDE; do
+    if [ -n "${!NAME:-}" ]; then
+        PROPERTIES+=(--property="Environment=${NAME}=${!NAME}")
+    fi
+done
 # Extra variables for the session, space separated, for debugging:
 #   WEASELWAY_SESSION_ENV="QT_LOGGING_RULES=kwin_*.debug=true" ww-start-session kwin
 for ASSIGNMENT in ${WEASELWAY_SESSION_ENV:-}; do

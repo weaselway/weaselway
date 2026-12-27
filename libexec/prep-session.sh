@@ -14,15 +14,23 @@ set -xeuo pipefail
 # ww-start-session.sh refuses to start without the KMS node.
 #
 # /proc/modules rather than `lsmod | grep`, which trips pipefail.
+#
+# With weaselway.wulkan the driver is wulkan, whose package is laid out alike.
+# Every distro shares the kernel, so another one may have loaded dxgdrm; two
+# virtual displays confuse the compositor, so that one goes if nobody uses it.
 : "${DXGDRM_ROOT:?set by weaselway-prep.service}"
+KMOD="${WEASELWAY_KMOD:-dxgdrm}"
 
-if ! grep -q '^dxgdrm ' /proc/modules; then
-    if [ -e "${DXGDRM_ROOT}/lib/modules/$(uname -r)/extra/dxgdrm.ko" ]; then
-        modprobe -d "${DXGDRM_ROOT}" dxgdrm
+if [ "${KMOD}" != dxgdrm ] && grep -q '^dxgdrm ' /proc/modules; then
+    rmmod dxgdrm || echo "warning: another distro uses dxgdrm -- the session may start on its display" >&2
+fi
+if ! grep -q "^${KMOD} " /proc/modules; then
+    if [ -e "${DXGDRM_ROOT}/lib/modules/$(uname -r)/extra/${KMOD}.ko" ]; then
+        modprobe -d "${DXGDRM_ROOT}" "${KMOD}"
         udevadm trigger --subsystem-match=drm
         udevadm settle
     else
-        echo "error: no dxgdrm.ko for $(uname -r) in ${DXGDRM_ROOT} -- the dxgdrm flake has no module for this WSL kernel yet" >&2
+        echo "error: no ${KMOD}.ko for $(uname -r) in ${DXGDRM_ROOT} -- its flake has no module for this WSL kernel yet" >&2
     fi
 fi
 

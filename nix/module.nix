@@ -10,7 +10,26 @@
 let
   cfg = config.weaselway;
 
-  dxgdrm-all = pkgs.weaselway-dxgdrm;
+  # dxgdrm, or wulkan's modules, which are laid out alike.
+  driverModules = if cfg.wulkan.enable then pkgs.weaselway-wulkan else pkgs.weaselway-dxgdrm;
+
+  # Mesa on wulkan's device: Venus for Vulkan, and Zink on it for OpenGL.
+  wulkanEnv = {
+    WEASELWAY_KMOD = "wulkan";
+    VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/virtio_icd.x86_64.json";
+    # Mesa's own choice for a virtio_gpu device is virgl.
+    MESA_LOADER_DRIVER_OVERRIDE = "zink";
+    GALLIUM_DRIVER = "zink";
+    ZINK_DEBUG = "flushsync";
+    # The kernel waits for a frame on the GPU, not the client on the CPU. The
+    # display needs it as well: a page flip waits for the fences this attaches.
+    venus_implicit_fencing = "true";
+    # Intel's Windows driver lacks this vertex format, without which Zink
+    # reports OpenGL 4.3 instead of 4.6.
+    MESA_EXTENSION_OVERRIDE = "+GL_ARB_vertex_type_10f_11f_11f_rev";
+    # No video decoding: d3d12's would work on another device.
+    LIBVA_DRIVER_NAME = "none";
+  };
 
   prep-session = pkgs.writeShellApplication {
     name = "weaselway-prep-session";
@@ -23,7 +42,8 @@ let
       util-linux # mount, umount, mountpoint
     ];
     text = ''
-      export DXGDRM_ROOT="${dxgdrm-all}"
+      export DXGDRM_ROOT="${driverModules}"
+      export WEASELWAY_KMOD="${if cfg.wulkan.enable then "wulkan" else "dxgdrm"}"
       exec ${pkgs.bash}/bin/bash ${../libexec/prep-session.sh}
     '';
   };
@@ -69,6 +89,22 @@ in
         adapter Windows lists. `ww-start-session --adapter` still overrides
         it for a single session.
       '';
+    };
+
+    wulkan = {
+      enable = lib.mkEnableOption ''
+        rendering with the Windows Vulkan driver through wulkan, instead of
+        d3d12 (experimental, x86_64 only). The compositor's frames reach the
+        viewer without a copy. Video decoding on the GPU does not work'';
+
+      poolSize = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 2048;
+        description = ''
+          Size in MiB of the memory for buffers that the CPU can map. It is
+          allocated from Windows' memory when the distro starts.
+        '';
+      };
     };
 
     session = lib.mkOption {
@@ -161,13 +197,14 @@ in
         wsl.useWindowsDriver = true;
         hardware.graphics = {
           enable = true;
-          package = pkgs.weaselway-mesa;
+          # The fork is about d3d12, which wulkan does without.
+          package = if cfg.wulkan.enable then pkgs.mesa else pkgs.weaselway-mesa;
           extraPackages = [ wslDriverCompat ];
         };
 
         # NixOS-WSL turns udev off; the render node needs it for permissions.
         services.udev.enable = true;
-        services.udev.packages = [ dxgdrm-all ];
+        services.udev.packages = [ driverModules ];
 
         # Until udev applies dxgdrm's 0666 rule the render node is root:render
         # 0660; the groups work either way. input is for uinput.
@@ -229,7 +266,7 @@ in
           overrideStrategy = "asDropin";
           serviceConfig.ExecStart = [
             ""
-            "-${pkgs.kmod}/bin/modprobe -abq -d ${dxgdrm-all} drm"
+            "-${pkgs.kmod}/bin/modprobe -abq -d ${driverModules} drm"
           ];
         };
 
@@ -341,6 +378,45 @@ in
           WEASELWAY_VIEWER_COPY_TO = cfg.copyTo;
         };
       }
+
+      (lib.mkIf cfg.wulkan.enable {
+        environment.sessionVariables = wulkanEnv;
+        # After 10-weaselway.conf, whose driver variables it replaces.
+        environment.etc."environment.d/15-weaselway-wulkan.conf".text = lib.concatStrings (
+          lib.mapAttrsToList (name: value: "${name}=${value}\n") wulkanEnv
+        );
+
+        # Has the memory for wulkan-host.exe and the connection to it, and
+        # brings up the DRM device for as long as that lasts.
+        systemd.services.wulkand = {
+          description = "wulkan's connection to Windows";
+          after = [ "weaselway-prep.service" ];
+          requires = [ "weaselway-prep.service" ];
+          wantedBy = [ "multi-user.target" ];
+          # wslinfo, in /bin or /sbin.
+          path = [ "/" ];
+          serviceConfig = {
+            ExecStart = "${pkgs.weaselway-wulkan}/bin/wulkand ${toString cfg.wulkan.poolSize}";
+            Restart = "always";
+            RestartSec = 1;
+          };
+        };
+        # On Windows, through WSL interop. It ends with the connection.
+        systemd.services.wulkan-host = {
+          description = "wulkan's Vulkan renderer on Windows";
+          after = [ "wulkand.service" ];
+          wantedBy = [ "multi-user.target" ];
+          path = [ "/" ];
+          script = ''
+            exec ${pkgs.weaselway-wulkan}/bin/wulkan-host.exe "$(wslinfo --vm-id -n)"
+          '';
+          serviceConfig = {
+            Restart = "always";
+            RestartSec = 1;
+          };
+          unitConfig.StartLimitIntervalSec = 0;
+        };
+      })
 
       (lib.mkIf (cfg.usbip.devices != [ ]) {
         # Runs usbipd.exe through WSL interop; systemd services don't get the
