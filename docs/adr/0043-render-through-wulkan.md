@@ -18,6 +18,8 @@ buffer in a texture that other Windows processes can open.
 
 - `weaselway.wulkan.enable` replaces dxgdrm with wulkan's kernel module and
   the Mesa fork with nixpkgs' own Mesa. Off is the default.
+- No Linux program loads the Windows drivers then. The driver libraries, the
+  libraries they need (OpenSSL among them) and `LD_LIBRARY_PATH` are left out.
 - wulkan's module contains dxgdrm's sources for the virtual display. The
   compositor sees one DRM device that renders and displays, so Mesa and the
   compositors need no change.
