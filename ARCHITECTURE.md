@@ -475,7 +475,8 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
   `/usr/lib/wsl/drivers/*/*.so`.
 - Verified on an Intel HD 630: `eglinfo` reports `D3D12 (Intel(R) HD Graphics 630)`.
 
-- `weaselway.wulkan.enable` uses nixpkgs' Mesa and sets the variables that select Zink and Venus.
+- `weaselway.wulkan.enable` uses nixpkgs' Mesa and sets the variables that select Zink, Venus
+  and GTK's Vulkan renderer.
   It adds the services `wulkand`, which holds the memory shared with Windows, and `wulkan-host`,
   which runs `wulkan-host.exe` from the store. The DRM device exists only while the two are
   connected.

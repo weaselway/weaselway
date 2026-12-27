@@ -166,7 +166,7 @@ PROPERTIES=(
     # tries the session on Mesa's CPU renderer.
     --property="Environment=GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}"
     --property="Environment=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME:-d3d12}"
-    --property=Environment=GSK_RENDERER=gl
+    --property="Environment=GSK_RENDERER=${GSK_RENDERER:-gl}"
     --property=Environment=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
     # As on user@.service: bare KWin runs in this unit, and makes its main and
     # commit threads SCHED_RR at priority 1 if the limit allows it.

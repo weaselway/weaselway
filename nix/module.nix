@@ -29,6 +29,8 @@ let
     MESA_EXTENSION_OVERRIDE = "+GL_ARB_vertex_type_10f_11f_11f_rev";
     # No video decoding: d3d12's would work on another device.
     LIBVA_DRIVER_NAME = "none";
+    # GTK's own default. 10-weaselway.conf sets gl because of dzn.
+    GSK_RENDERER = "vulkan";
   };
 
   prep-session = pkgs.writeShellApplication {
