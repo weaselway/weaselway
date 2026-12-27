@@ -519,6 +519,7 @@ deviates from the NixOS defaults in two places:
 | `weaselway.copyTo` | `null` | Windows directory to run the viewer from |
 | `weaselway.wulkan.enable` | `false` | Rendering with the Windows Vulkan driver (experimental, x86_64) |
 | `weaselway.wulkan.poolSize` | `2048` | MiB of memory for buffers the CPU can map, with wulkan |
+| `weaselway.wulkan.mesaExtensionOverrides` | `[ ]` | OpenGL extensions to report or hide, with wulkan |
 
 - **`weaselway.adapter`** matches a part of the GPU's name, for example
   `"nvidia"` or `"Intel"`. `null` selects the first adapter Windows lists.
@@ -537,6 +538,12 @@ deviates from the NixOS defaults in two places:
   desktops' own defaults.
 - **`weaselway.copyTo`** is described under [Viewer options](#viewer-options). It was
   called `weaselway.viewer.copyTo`; the old name still works, with a warning.
+- **`weaselway.wulkan.mesaExtensionOverrides`** goes into Mesa's
+  `MESA_EXTENSION_OVERRIDE`. `"+GL_name"` reports an extension that the driver
+  lacks, `"-GL_name"` hides one. Intel's Windows driver lacks a vertex format,
+  so OpenGL is 4.3 there. `[ "+GL_ARB_vertex_type_10f_11f_11f_rev" ]` makes
+  it 4.6, but a program that uses the format can then draw wrong output or
+  crash.
 
 ### Viewer options
 

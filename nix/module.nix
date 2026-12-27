@@ -24,13 +24,13 @@ let
     # The kernel waits for a frame on the GPU, not the client on the CPU. The
     # display needs it as well: a page flip waits for the fences this attaches.
     venus_implicit_fencing = "true";
-    # Intel's Windows driver lacks this vertex format, without which Zink
-    # reports OpenGL 4.3 instead of 4.6.
-    MESA_EXTENSION_OVERRIDE = "+GL_ARB_vertex_type_10f_11f_11f_rev";
     # No video decoding: d3d12's would work on another device.
     LIBVA_DRIVER_NAME = "none";
     # GTK's own default. 10-weaselway.conf sets gl because of dzn.
     GSK_RENDERER = "vulkan";
+  }
+  // lib.optionalAttrs (cfg.wulkan.mesaExtensionOverrides != [ ]) {
+    MESA_EXTENSION_OVERRIDE = lib.concatStringsSep " " cfg.wulkan.mesaExtensionOverrides;
   };
 
   prep-session = pkgs.writeShellApplication {
@@ -105,6 +105,19 @@ in
         description = ''
           Size in MiB of the memory for buffers that the CPU can map. It is
           allocated from Windows' memory when the distro starts.
+        '';
+      };
+
+      mesaExtensionOverrides = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "+GL_ARB_vertex_type_10f_11f_11f_rev" ];
+        description = ''
+          OpenGL extensions that Mesa reports (`+`) or hides (`-`) whatever the
+          driver supports, as in MESA_EXTENSION_OVERRIDE. Intel's Windows
+          driver lacks the vertex format of the example, without which Mesa
+          reports OpenGL 4.3 instead of 4.6. A program that uses the format
+          can then draw wrong output or crash.
         '';
       };
     };
