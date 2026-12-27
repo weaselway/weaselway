@@ -10,17 +10,18 @@
         "wsl-kernel": "wsl-kernel"
       },
       "locked": {
-        "lastModified": 1797783447,
-        "narHash": "sha256-UfF+JoqBKWVJyLLgnaGm37YtHyBz+78Ig/iHgjg9PqU=",
-        "owner": "weaselway",
-        "repo": "dxgdrm",
-        "rev": "067fdbb634389f020eef94cf06557d80e9b53096",
-        "type": "github"
+        "lastModified": 1798366101,
+        "narHash": "sha256-VtDLn5NpDLKpP759kDR9AEwUcNJut/dD3MUQfTT1NEI=",
+        "ref": "weaselway/wulkan",
+        "rev": "f45024cd0a0505d82d7506300ed8cc620424aa69",
+        "revCount": 89,
+        "type": "git",
+        "url": "file:///home/oliver/private/weaselway/dxgdrm"
       },
       "original": {
-        "owner": "weaselway",
-        "repo": "dxgdrm",
-        "type": "github"
+        "ref": "weaselway/wulkan",
+        "type": "git",
+        "url": "file:///home/oliver/private/weaselway/dxgdrm"
       }
     },
     "flake-compat": {
@@ -46,19 +47,19 @@
         ]
       },
       "locked": {
-        "lastModified": 1798283534,
-        "narHash": "sha256-f5ufFUGZ+KNMO9UqVyJhTvdEsZVFK4+JAKwAzNNy2UI=",
-        "ref": "main",
-        "rev": "b09cbdc5262de477020147494fe0340730b6043a",
+        "lastModified": 1798364044,
+        "narHash": "sha256-2XePSMXdPPth6MTEND1FMUfX9z5BlkN9MNms9OV+hP4=",
+        "ref": "weaselway/wulkan",
+        "rev": "2c1825b4295f015b318b46cb484339ee836783cd",
         "shallow": true,
         "type": "git",
-        "url": "https://github.com/weaselway/freerdp"
+        "url": "file:///home/oliver/private/weaselway/freerdp"
       },
       "original": {
-        "ref": "main",
+        "ref": "weaselway/wulkan",
         "shallow": true,
         "type": "git",
-        "url": "https://github.com/weaselway/freerdp"
+        "url": "file:///home/oliver/private/weaselway/freerdp"
       }
     },
     "nixos-wsl": {
@@ -136,7 +137,8 @@
         "freerdp": "freerdp",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_2",
-        "nixpkgs-unstable": "nixpkgs-unstable"
+        "nixpkgs-unstable": "nixpkgs-unstable",
+        "wulkan": "wulkan"
       }
     },
     "wsl-kernel": {
@@ -155,6 +157,32 @@
         "owner": "weaselway",
         "repo": "wsl-kernel",
         "type": "github"
+      }
+    },
+    "wulkan": {
+      "inputs": {
+        "dxgdrm": [
+          "dxgdrm"
+        ],
+        "nixpkgs": [
+          "wulkan",
+          "dxgdrm",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798366101,
+        "narHash": "sha256-jZ7BKrcZe7ikJlJs909ALfGoBGgXL7Rp9DWPVk5933Y=",
+        "ref": "weaselway/wulkan",
+        "rev": "203e7fe7ae860d4f42fb1e7e7bc31778248f5b06",
+        "revCount": 36,
+        "type": "git",
+        "url": "file:///home/oliver/private/weaselway/wulkan"
+      },
+      "original": {
+        "ref": "weaselway/wulkan",
+        "type": "git",
+        "url": "file:///home/oliver/private/weaselway/wulkan"
       }
     }
   },

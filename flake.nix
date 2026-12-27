@@ -15,11 +15,12 @@
 
     # Not following nixpkgs: its kernel trees (from wsl-kernel) pin their
     # own, so nixpkgs updates don't rebuild them.
-    dxgdrm.url = "github:weaselway/dxgdrm";
+    # shortcut: on this branch dxgdrm, wulkan and freerdp are checkouts next to
+    # this one, their branches are not on GitHub. Elsewhere build with
+    # --override-input <name> path:<checkout>. Back to URLs before a merge.
+    dxgdrm.url = "git+file:///home/oliver/private/weaselway/dxgdrm?ref=weaselway/wulkan";
 
     # Vulkan on the Windows driver, for weaselway.wulkan.
-    # shortcut: a checkout next to this one, as it is not on GitHub; until it
-    # is, build elsewhere with --override-input wulkan path:<checkout>.
     wulkan = {
       url = "git+file:///home/oliver/private/weaselway/wulkan?ref=weaselway/wulkan";
       inputs.dxgdrm.follows = "dxgdrm";
@@ -29,7 +30,7 @@
     # rules, which Nix versions apply differently to GitHub tarballs, breaking
     # the hash. The mesa fork is fetched in nix/overlay.nix.
     freerdp = {
-      url = "git+https://github.com/weaselway/freerdp?ref=main&shallow=1";
+      url = "git+file:///home/oliver/private/weaselway/freerdp?ref=weaselway/wulkan&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
