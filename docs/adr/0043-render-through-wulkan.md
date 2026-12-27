@@ -58,6 +58,9 @@ buffer in a texture that other Windows processes can open.
   about 2 s, and `ww-start-session` works again.
 - Plasma 6.8.4, niri 26.04 and Hyprland 0.57.2 run too, follow the size of the
   viewer window, and show about 60 and 120 frames per second at 60 and 120 Hz.
+- GNOME runs on two monitors, tested as two viewer windows on one screen. A
+  fullscreen client on each at the same time shows about 60 and 120 frames per
+  second at 60 and 120 Hz.
 - The cursor plane takes only buffers that the CPU can read. Hyprland renders
   its cursor on the GPU, so it needs its option `cursor:use_cpu_buffer`.
 - Video decoding on the GPU does not work.
