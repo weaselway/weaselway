@@ -196,12 +196,13 @@ in
         ];
 
         # The Windows driver libraries and the patched mesa, in /run/opengl-driver.
-        wsl.useWindowsDriver = true;
+        # With wulkan, only programs on Windows load the Windows drivers.
+        wsl.useWindowsDriver = !cfg.wulkan.enable;
         hardware.graphics = {
           enable = true;
           # The fork is about d3d12, which wulkan does without.
           package = if cfg.wulkan.enable then pkgs.mesa else pkgs.weaselway-mesa;
-          extraPackages = [ wslDriverCompat ];
+          extraPackages = lib.optional (!cfg.wulkan.enable) wslDriverCompat;
         };
 
         # NixOS-WSL turns udev off; the render node needs it for permissions.
@@ -294,10 +295,12 @@ in
         # The user manager's environment. mesa dlopens the Windows drivers by
         # name, and NixOS has no search path for them, hence LD_LIBRARY_PATH.
         environment.etc = {
+          "environment.d/10-weaselway.conf".source = ../environment.d/10-weaselway.conf;
+        }
+        // lib.optionalAttrs (!cfg.wulkan.enable) {
           "environment.d/05-weaselway-nixos.conf".text = ''
             LD_LIBRARY_PATH=/run/opengl-driver/lib
           '';
-          "environment.d/10-weaselway.conf".source = ../environment.d/10-weaselway.conf;
         }
         // lib.optionalAttrs (cfg.adapter != null) {
           "environment.d/20-weaselway-adapter.conf".text = ''
@@ -370,8 +373,10 @@ in
 
         # Shells get the same environment; ww-start-session hands it on.
         environment.sessionVariables = {
-          LD_LIBRARY_PATH = [ "/run/opengl-driver/lib" ];
           WEASELWAY_DEFAULT_SESSION = cfg.session;
+        }
+        // lib.optionalAttrs (!cfg.wulkan.enable) {
+          LD_LIBRARY_PATH = [ "/run/opengl-driver/lib" ];
         }
         // lib.optionalAttrs (cfg.adapter != null) {
           MESA_D3D12_DEFAULT_ADAPTER_NAME = cfg.adapter;
