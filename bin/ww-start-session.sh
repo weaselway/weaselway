@@ -191,7 +191,8 @@ fi
 for NAME in MESA_LOADER_DRIVER_OVERRIDE ZINK_DEBUG VK_DRIVER_FILES venus_implicit_fencing \
     MESA_EXTENSION_OVERRIDE; do
     if [ -n "${!NAME:-}" ]; then
-        PROPERTIES+=(--property="Environment=${NAME}=${!NAME}")
+        # Not Environment=, which splits at the spaces of MESA_EXTENSION_OVERRIDE.
+        PROPERTIES+=(--setenv="${NAME}=${!NAME}")
     fi
 done
 # Extra variables for the session, space separated, for debugging:
