@@ -47,10 +47,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1798364044,
-        "narHash": "sha256-2XePSMXdPPth6MTEND1FMUfX9z5BlkN9MNms9OV+hP4=",
+        "lastModified": 1798366235,
+        "narHash": "sha256-ELMaxIGb8aabuLlK+gIfFmxP4atkvvSgcp6OdnvdbC0=",
         "ref": "weaselway/wulkan",
-        "rev": "2c1825b4295f015b318b46cb484339ee836783cd",
+        "rev": "4cc8bc9ad080b6319722f3a8c545a4e2dba78feb",
         "shallow": true,
         "type": "git",
         "url": "file:///home/oliver/private/weaselway/freerdp"
@@ -171,11 +171,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798366101,
-        "narHash": "sha256-jZ7BKrcZe7ikJlJs909ALfGoBGgXL7Rp9DWPVk5933Y=",
+        "lastModified": 1798366235,
+        "narHash": "sha256-0uaOpp7d/TKT31lx8mI1avRLD3qqFaeLuUwG7dIOLLE=",
         "ref": "weaselway/wulkan",
-        "rev": "203e7fe7ae860d4f42fb1e7e7bc31778248f5b06",
-        "revCount": 36,
+        "rev": "1b9b479180ec3c1a4d27fa6a6e96d052847cb3eb",
+        "revCount": 37,
         "type": "git",
         "url": "file:///home/oliver/private/weaselway/wulkan"
       },
