@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Mon, 28 Dec 2026 07:08:45 +0100
+Subject: [PATCH] zink: free gfx programs when their first shader is freed
+
+A gfx program holds one reference per shader, and gfx_shader_prune only
+dropped the reference of the shader being freed. Shaders with the same NIR
+are shared, so an app which links many fragment shaders with the same
+vertex shader kept the pipelines, pipeline cache, layout and shader modules
+of every deleted program until the vertex shader was freed as well.
+
+A program can't be used again once one of its shaders is gone, so remove it
+from all of its shaders at once. shader_prune_lock keeps the other shaders
+alive meanwhile, since they can be freed by another context.
+
+Generated-by: LLM
+---
+ src/gallium/drivers/zink/zink_compiler.c | 48 ++++++++++++++----------
+ src/gallium/drivers/zink/zink_screen.c   |  3 ++
+ 2 files changed, 31 insertions(+), 20 deletions(-)
+
+diff --git a/src/gallium/drivers/zink/zink_compiler.c b/src/gallium/drivers/zink/zink_compiler.c
+index 3be2fdf667b9..3fc4bfcf7a3a 100644
+--- a/src/gallium/drivers/zink/zink_compiler.c
++++ b/src/gallium/drivers/zink/zink_compiler.c
+@@ -6090,22 +6090,17 @@ gfx_shader_prune(struct zink_screen *screen, struct zink_shader *shader)
+    simple_mtx_unlock(&shader->lock);
+    if (!prog)
+       return false;
+-   mesa_shader_stage stage = shader->info.stage;
+-   assert(!mesa_shader_stage_is_compute(stage));
++   assert(!mesa_shader_stage_is_compute(shader->info.stage));
+    util_queue_fence_wait(&prog->base.cache_fence);
+    util_queue_drop_job(&screen->cache_get_thread, &prog->bg_fence);
+    /* another context may be freeing another shader of this program */
+    simple_mtx_lock(&screen->shader_prune_lock);
+    unsigned stages_present = prog->stages_present;
+    bool is_mesh = (stages_present & BITFIELD_BIT(MESA_SHADER_MESH)) > 0;
+-   unsigned stages_remaining = prog->stages_remaining;
+-   if (!is_mesh && prog->shaders[MESA_SHADER_TESS_CTRL] && prog->shaders[MESA_SHADER_TESS_CTRL]->non_fs.is_generated) {
++   if (!is_mesh && prog->shaders[MESA_SHADER_TESS_CTRL] && prog->shaders[MESA_SHADER_TESS_CTRL]->non_fs.is_generated)
+       stages_present &= ~BITFIELD_BIT(MESA_SHADER_TESS_CTRL);
+-      stages_remaining &= ~BITFIELD_BIT(MESA_SHADER_TESS_CTRL);
+-   }
+    unsigned idx = is_mesh ? zink_mesh_cache_stages(stages_present) : zink_program_cache_stages(stages_present);
+-   if (!prog->base.removed && stages_present == stages_remaining &&
+-         (stage == MESA_SHADER_FRAGMENT || !shader->non_fs.is_generated)) {
++   if (!prog->base.removed) {
+       struct hash_table *ht = is_mesh ? &prog->base.ctx->mesh_cache[idx] : &prog->base.ctx->program_cache[idx];
+       simple_mtx_t *lock = is_mesh ? &prog->base.ctx->mesh_lock[idx] : &prog->base.ctx->program_lock[idx];
+       simple_mtx_lock(lock);
+@@ -6126,21 +6121,34 @@ gfx_shader_prune(struct zink_screen *screen, struct zink_shader *shader)
+       }
+    }
+ 
++   /* a program is never used again once one of its shaders is gone: remove it from its other shaders too,
++    * or a shader which is shared by many programs keeps all of them alive
++    */
++   unsigned refs = 1;
+    simple_mtx_lock(&screen->shader_prune_lock);
+-   if (stage == MESA_SHADER_FRAGMENT || !shader->non_fs.is_generated) {
+-      prog->shaders[stage] = NULL;
+-      prog->stages_remaining &= ~BITFIELD_BIT(stage);
+-   }
+-   /* only remove generated tcs during parent tes destruction */
+-   if (stage == MESA_SHADER_TESS_EVAL && shader->non_fs.generated_tcs)
+-      prog->shaders[MESA_SHADER_TESS_CTRL] = NULL;
+-   if (stage != MESA_SHADER_FRAGMENT &&
+-      prog->shaders[MESA_SHADER_GEOMETRY] &&
+-      prog->shaders[MESA_SHADER_GEOMETRY]->non_fs.parent == shader) {
+-      prog->shaders[MESA_SHADER_GEOMETRY] = NULL;
++   for (unsigned i = 0; i < ARRAY_SIZE(prog->shaders); i++) {
++      struct zink_shader *zs = prog->shaders[i];
++      if (!zs)
++         continue;
++      if (zs != shader) {
++         simple_mtx_lock(&zs->lock);
++         entry = _mesa_set_search(zs->programs, prog);
++         if (entry)
++            _mesa_set_remove(zs->programs, entry);
++         simple_mtx_unlock(&zs->lock);
++         /* being pruned by another thread, which drops the reference */
++         if (!entry)
++            continue;
++         refs++;
++      }
++      prog->shaders[i] = NULL;
++      prog->stages_remaining &= ~BITFIELD_BIT(i);
+    }
+    simple_mtx_unlock(&screen->shader_prune_lock);
+-   zink_gfx_program_reference(screen, &prog, NULL);
++   while (refs--) {
++      struct zink_gfx_program *ref = prog;
++      zink_gfx_program_reference(screen, &ref, NULL);
++   }
+    return true;
+ }
+ 
+diff --git a/src/gallium/drivers/zink/zink_screen.c b/src/gallium/drivers/zink/zink_screen.c
+index 332fc01674aa..d8b81d6ab560 100644
+--- a/src/gallium/drivers/zink/zink_screen.c
++++ b/src/gallium/drivers/zink/zink_screen.c
+@@ -279,10 +279,13 @@ zink_is_parallel_shader_compilation_finished(struct pipe_screen *screen, void *s
+    if (!util_queue_fence_is_signalled(&zs->precompile.fence))
+       return false;
+    bool finished = true;
++   /* programs can be removed by another context which frees one of their other shaders */
++   simple_mtx_lock(&zs->lock);
+    set_foreach(zs->programs, entry) {
+       struct zink_gfx_program *prog = (void*)entry->key;
+       finished &= util_queue_fence_is_signalled(&prog->base.cache_fence);
+    }
++   simple_mtx_unlock(&zs->lock);
+    return finished;
+ }
+ 

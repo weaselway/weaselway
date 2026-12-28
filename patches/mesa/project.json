@@ -1,0 +1,43 @@
+{
+  "upstream": "https://gitlab.freedesktop.org/mesa/mesa.git",
+  "branch": "main",
+  "tag": "mesa-{version}",
+  "unit": 2,
+  "series": [
+    {
+      "name": "main",
+      "base": "0693632279274f9242b9ade31566ecdbc58bb112"
+    },
+    {
+      "name": "26.3",
+      "base": "mesa-26.3.3",
+      "since": "26.3",
+      "until": "26.4"
+    }
+  ],
+  "patches": [
+    {
+      "subject": "zink: block pruning of the full program before other threads can see it",
+      "why": "upstream's 0e0ca184457, in no release before, has the same change",
+      "until": "27.0"
+    },
+    {
+      "subject": "zink: fix races between contexts pruning the same gfx program"
+    },
+    {
+      "subject": "zink: free gfx programs when their first shader is freed"
+    },
+    {
+      "subject": "zink: free pipeline libraries when their first shader is freed"
+    },
+    {
+      "subject": "zink: fix race between contexts setting up the same generated tcs"
+    },
+    {
+      "subject": "zink: fix use-after-free of batch states during screen destruction",
+      "why": "only upstream main has d22c98ea1f8, which brought the bug",
+      "since": "27.0"
+    }
+  ],
+  "skips": []
+}

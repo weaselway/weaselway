@@ -810,7 +810,7 @@ details.
 
 Work happens on the `dev` branch. Commits, pushes and pull requests go to
 `dev`, and CI builds and tests it like `main`. The weekly nixpkgs update and
-the daily compositor patch ports go to `dev` too. `main` holds the latest
+the daily patch ports go to `dev` too. `main` holds the latest
 release and gets no commits of its own: to release, tag the release commit on
 `dev` and fast-forward `main` to it. A plain `git clone` and the flake input
 `github:weaselway/weaselway` therefore get the latest release.

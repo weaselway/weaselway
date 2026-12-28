@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Mon, 28 Dec 2026 06:19:04 +0100
+Subject: [PATCH] zink: block pruning of the full program before other threads
+ can see it
+
+create_linked_separable_job reset the fence only after gfx_program_create
+had added the program to its shaders, so the main thread could prune it in
+between. Taken from upstream 0e0ca184457.
+
+Generated-by: LLM
+---
+ src/gallium/drivers/zink/zink_program.c | 18 ++++++++++++------
+ 1 file changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/src/gallium/drivers/zink/zink_program.c b/src/gallium/drivers/zink/zink_program.c
+index 5f8d93e906da..392cc5c1b9cd 100644
+--- a/src/gallium/drivers/zink/zink_program.c
++++ b/src/gallium/drivers/zink/zink_program.c
+@@ -1287,13 +1287,17 @@ gfx_program_create(struct zink_context *ctx,
+                         struct zink_shader **stages,
+                         unsigned vertices_per_patch,
+                         uint32_t gfx_hash,
+-                        bool is_mesh)
++                        bool is_mesh,
++                        bool block_prune)
+ {
+    struct zink_screen *screen = zink_screen(ctx->base.screen);
+    struct zink_gfx_program *prog = create_program(ctx, false);
+    if (!prog)
+       goto fail;
+ 
++   if (block_prune)
++      util_queue_fence_reset(&prog->base.cache_fence);
++
+    prog->gfx_hash = gfx_hash;
+    prog->base.removed = true;
+    prog->optimal_keys = screen->optimal_keys;
+@@ -1407,8 +1411,11 @@ gfx_program_init(struct zink_context *ctx, struct zink_gfx_program *prog)
+    return prog;
+ 
+ fail:
+-   if (prog)
++   if (prog) {
++      /* a job can get here with cache_fence unsignaled, which destroy waits on */
++      util_queue_fence_signal(&prog->base.cache_fence);
+       zink_destroy_gfx_program(screen, prog);
++   }
+    return NULL;
+ }
+ 
+@@ -1419,7 +1426,7 @@ zink_create_gfx_program(struct zink_context *ctx,
+                         uint32_t gfx_hash,
+                         bool is_mesh)
+ {
+-   struct zink_gfx_program *prog = gfx_program_create(ctx, stages, vertices_per_patch, gfx_hash, is_mesh);
++   struct zink_gfx_program *prog = gfx_program_create(ctx, stages, vertices_per_patch, gfx_hash, is_mesh, false);
+    if (prog)
+       prog = gfx_program_init(ctx, prog);
+    return prog;
+@@ -1435,9 +1442,8 @@ create_linked_separable_job(void *data, void *gdata, int thread_index)
+    /* this is a dead program */
+    if (prog->base.removed)
+       return;
+-   prog->full_prog = gfx_program_create(prog->base.ctx, prog->shaders, 0, prog->gfx_hash, !!prog->shaders[MESA_SHADER_MESH]);
+    /* block gfx_shader_prune in the main thread */
+-   util_queue_fence_reset(&prog->full_prog->base.cache_fence);
++   prog->full_prog = gfx_program_create(prog->base.ctx, prog->shaders, 0, prog->gfx_hash, !!prog->shaders[MESA_SHADER_MESH], true);
+    /* add an ownership ref */
+    zink_gfx_program_reference(zink_screen(prog->base.ctx->base.screen), NULL, prog->full_prog);
+    /* this is otherwise a dead program */
+@@ -2553,7 +2559,7 @@ zink_link_gfx_shader(struct pipe_context *pctx, void **shaders)
+       simple_mtx_unlock(lock);
+       return;
+    }
+-   struct zink_gfx_program *prog = gfx_program_create(ctx, zshaders, 3, hash, is_mesh);
++   struct zink_gfx_program *prog = gfx_program_create(ctx, zshaders, 3, hash, is_mesh, false);
+    u_foreach_bit(i, shader_stages)
+       assert(prog->shaders[i]);
+    _mesa_hash_table_insert_pre_hashed(ht, hash, prog->shaders, prog);

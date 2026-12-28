@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keeps weaselway's compositor patches as patch series, one per upstream version.
+"""Keeps weaselway's patches to other projects as patch series, one per upstream version.
 
 Each project (a directory next to this script) has a project.json and one
 directory of `git format-patch` files per series. The series `main` sits on
