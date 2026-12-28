@@ -34,7 +34,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   the desktop renders with the Windows Vulkan driver through wulkan, and the
   viewer draws the compositor's frames without a copy. GNOME, Plasma, niri
   and Hyprland are tested, on one Intel GPU. Video decoding on the GPU does
-  not work with it.
+  not work with it. It uses nixpkgs' Mesa with fixes for Zink
+  (OpenGL on Vulkan): deleted OpenGL programs no longer stay in memory, and
+  programs with several OpenGL contexts no longer crash now and then.
 
 ## v1.14.1 - 2026-12-20
 

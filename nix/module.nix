@@ -213,8 +213,7 @@ in
         wsl.useWindowsDriver = !cfg.wulkan.enable;
         hardware.graphics = {
           enable = true;
-          # The fork is about d3d12, which wulkan does without.
-          package = if cfg.wulkan.enable then pkgs.mesa else pkgs.weaselway-mesa;
+          package = if cfg.wulkan.enable then pkgs.weaselway-mesa-wulkan else pkgs.weaselway-mesa;
           extraPackages = lib.optional (!cfg.wulkan.enable) wslDriverCompat;
         };
 

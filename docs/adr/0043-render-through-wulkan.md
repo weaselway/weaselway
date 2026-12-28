@@ -17,12 +17,17 @@ buffer in a texture that other Windows processes can open.
 ## Decision
 
 - `weaselway.wulkan.enable` replaces dxgdrm with wulkan's kernel module and
-  the Mesa fork with nixpkgs' own Mesa. Off is the default.
+  the Mesa fork with nixpkgs' own Mesa plus the patches in `patches/mesa`
+  (`weaselway-mesa-wulkan`). Off is the default.
+- The Mesa patches are fixes for Zink that are not upstream yet, kept like the
+  compositors' (0013): Zink kept a deleted OpenGL program as long as one of
+  its shaders was still in use, and contexts that share programs raced. A
+  nixpkgs whose Mesa has no series does not evaluate with wulkan enabled.
 - No Linux program loads the Windows drivers then. The driver libraries, the
   libraries they need (OpenSSL among them) and `LD_LIBRARY_PATH` are left out.
 - wulkan's module has a virtual display of its own, which started as a copy of
   dxgdrm's. The compositor sees one DRM device that renders and displays, so
-  Mesa and the compositors need no change. A fix for the display of one module
+  Mesa and the compositors need no change for it. A fix for the display of one module
   has to be ported to the other by hand.
 - weaselwayd reads the frames of both modules with the same code. So the
   structs in wulkan's `proto/wulkan_display.h` stay the same as those in
