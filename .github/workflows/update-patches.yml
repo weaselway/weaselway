@@ -1,9 +1,9 @@
-# Each day, ports the compositor patches in patches/ to new upstream releases
+# Each day, ports the patches in patches/ to new upstream releases
 # and to upstream main with patches/weaselway-patches.py (patches/README.md).
 # Clean ports go to one pull request from the branch patches/update into dev,
 # which this workflow then builds. A patch that does not apply gets an issue with
 # the label patch-conflict; the issue closes once the patch applies again.
-name: Update compositor patches
+name: Update patches
 
 on:
   schedule:
@@ -32,7 +32,7 @@ jobs:
         with:
           ref: dev
 
-      # Full clones of the upstream repositories; KWin's alone is 650 MB. A new
+      # Full clones of the upstream repositories; Mesa's alone is 900 MB. A new
       # cache each week, so the fetches stay small and old caches expire.
       - id: week
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"

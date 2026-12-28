@@ -299,6 +299,42 @@
       }
     ]
   },
+  "mesa": {
+    "series": [
+      {
+        "name": "26.3",
+        "since": "26.3",
+        "until": "26.4",
+        "patches": [
+          {
+            "file": "mesa/26.3/0001-zink-block-pruning-of-the-full-program-before-other-.patch",
+            "since": null,
+            "until": "27.0"
+          },
+          {
+            "file": "mesa/26.3/0002-zink-fix-races-between-contexts-pruning-the-same-gfx.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "mesa/26.3/0003-zink-free-gfx-programs-when-their-first-shader-is-fr.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "mesa/26.3/0004-zink-free-pipeline-libraries-when-their-first-shader.patch",
+            "since": null,
+            "until": null
+          },
+          {
+            "file": "mesa/26.3/0005-zink-fix-race-between-contexts-setting-up-the-same-g.patch",
+            "since": null,
+            "until": null
+          }
+        ]
+      }
+    ]
+  },
   "mutter": {
     "series": [
       {

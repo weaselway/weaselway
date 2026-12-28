@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Mon, 28 Dec 2026 10:33:14 +0100
+Subject: [PATCH] zink: fix use-after-free of batch states during screen
+ destruction
+
+Without contexts, freeing a suballocated bo reclaims slab entries, which
+reads the batch usage of every entry. zink_destroy_screen frees the batch
+states one by one, so the usage may be in a batch state which is already
+freed.
+
+Don't reclaim during screen destruction, zink_bo_deinit frees all slabs.
+
+Fixes: d22c98ea1f8 ("zink: release cached buffer memory when a screen has no contexts")
+Generated-by: LLM
+---
+ src/gallium/drivers/zink/zink_bo.c     | 2 +-
+ src/gallium/drivers/zink/zink_screen.c | 2 ++
+ src/gallium/drivers/zink/zink_types.h  | 1 +
+ 3 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/gallium/drivers/zink/zink_bo.c b/src/gallium/drivers/zink/zink_bo.c
+index fa5410b36bce..45a785426ec7 100644
+--- a/src/gallium/drivers/zink/zink_bo.c
++++ b/src/gallium/drivers/zink/zink_bo.c
+@@ -200,7 +200,7 @@ bo_slab_destroy(struct zink_screen *screen, struct zink_bo *bo)
+    struct pb_slabs *slabs = clientptr_heap ? &clientptr_heap->slabs : &screen->pb.bo_slabs;
+ 
+    pb_slab_free(slabs, &bo->u.slab.entry);
+-   if (!p_atomic_read_relaxed(&screen->base.num_contexts))
++   if (!p_atomic_read_relaxed(&screen->base.num_contexts) && !screen->destroying)
+       pb_slabs_reclaim(slabs);
+ }
+ 
+diff --git a/src/gallium/drivers/zink/zink_screen.c b/src/gallium/drivers/zink/zink_screen.c
+index d8b81d6ab560..f222452b956f 100644
+--- a/src/gallium/drivers/zink/zink_screen.c
++++ b/src/gallium/drivers/zink/zink_screen.c
+@@ -1672,6 +1672,8 @@ zink_destroy_screen(struct pipe_screen *pscreen)
+    if (screen->copy_context)
+       screen->copy_context->base.destroy(&screen->copy_context->base);
+ 
++   /* zink_bo_deinit frees all slabs */
++   screen->destroying = true;
+    struct zink_batch_state *bs = screen->free_batch_states;
+    while (bs) {
+       struct zink_batch_state *bs_next = bs->next;
+diff --git a/src/gallium/drivers/zink/zink_types.h b/src/gallium/drivers/zink/zink_types.h
+index 4d053ddf700f..914209badf8a 100644
+--- a/src/gallium/drivers/zink/zink_types.h
++++ b/src/gallium/drivers/zink/zink_types.h
+@@ -1572,6 +1572,7 @@ struct zink_screen {
+    simple_mtx_t dt_lock;
+ 
+    bool device_lost;
++   bool destroying; //batch states are being freed, so bo usage must not be checked
+    int drm_fd;
+ #ifdef HAVE_LIBDRM
+    struct renderonly *ro;

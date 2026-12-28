@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Mon, 28 Dec 2026 08:23:34 +0100
+Subject: [PATCH] zink: fix race between contexts setting up the same generated
+ tcs
+
+A tessellation evaluation shader without a control shader gets a generated
+one, which all contexts using it share. Two contexts linking such programs
+at the same time could both create it, or both run zink_shader_tcs_init on
+the same NIR, which corrupted memory. Create it under the lock of the
+evaluation shader and initialize it under its own lock.
+
+Generated-by: LLM
+---
+ src/gallium/drivers/zink/zink_program.c | 21 ++++++++++++++++-----
+ 1 file changed, 16 insertions(+), 5 deletions(-)
+
+diff --git a/src/gallium/drivers/zink/zink_program.c b/src/gallium/drivers/zink/zink_program.c
+index 61560b5f3f7b..6f6767414b98 100644
+--- a/src/gallium/drivers/zink/zink_program.c
++++ b/src/gallium/drivers/zink/zink_program.c
+@@ -1391,8 +1391,11 @@ gfx_program_create(struct zink_context *ctx,
+    }
+    if (stages[MESA_SHADER_TESS_EVAL] && !stages[MESA_SHADER_TESS_CTRL]) {
+       util_queue_fence_wait(&stages[MESA_SHADER_TESS_EVAL]->precompile.fence);
++      /* the tes can be shared with other contexts */
++      simple_mtx_lock(&stages[MESA_SHADER_TESS_EVAL]->lock);
+       if (!prog->shaders[MESA_SHADER_TESS_EVAL]->non_fs.generated_tcs)
+          prog->shaders[MESA_SHADER_TESS_EVAL]->non_fs.generated_tcs = zink_shader_tcs_create(screen, vertices_per_patch);
++      simple_mtx_unlock(&stages[MESA_SHADER_TESS_EVAL]->lock);
+       prog->shaders[MESA_SHADER_TESS_CTRL] = prog->shaders[MESA_SHADER_TESS_EVAL]->non_fs.generated_tcs;
+       prog->stages_present |= BITFIELD_BIT(MESA_SHADER_TESS_CTRL);
+    }
+@@ -1441,12 +1444,20 @@ gfx_program_init(struct zink_context *ctx, struct zink_gfx_program *prog)
+    for (int i = MESA_SHADER_MESH; i >= MESA_SHADER_VERTEX; i--) {
+       if (prog->shaders[i]) {
+          util_queue_fence_wait(&prog->shaders[i]->precompile.fence);
+-         /* this may have already been precompiled for separate shader */
+-         if (prog->shaders[i]->info.stage == MESA_SHADER_TESS_CTRL && prog->shaders[i]->non_fs.is_generated && prog->shaders[MESA_SHADER_TESS_CTRL]->nir) {
+-            zink_shader_tcs_init(screen, prog->shaders[MESA_SHADER_TESS_CTRL], nir[MESA_SHADER_TESS_EVAL], &nir[i]);
+-            prog->shaders[MESA_SHADER_TESS_CTRL]->nir = NULL;
+-         } else
++         if (prog->shaders[i]->info.stage == MESA_SHADER_TESS_CTRL && prog->shaders[i]->non_fs.is_generated) {
++            /* another context may be initializing the same generated tcs */
++            simple_mtx_lock(&prog->shaders[i]->lock);
++            /* this may have already been precompiled for separate shader */
++            if (prog->shaders[i]->nir) {
++               zink_shader_tcs_init(screen, prog->shaders[i], nir[MESA_SHADER_TESS_EVAL], &nir[i]);
++               prog->shaders[i]->nir = NULL;
++            } else {
++               nir[i] = zink_shader_deserialize(screen, prog->shaders[i]);
++            }
++            simple_mtx_unlock(&prog->shaders[i]->lock);
++         } else {
+             nir[i] = zink_shader_deserialize(screen, prog->shaders[i]);
++         }
+       } else {
+          nir[i] = NULL;
+       }

@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Mon, 28 Dec 2026 06:17:34 +0100
+Subject: [PATCH] zink: free pipeline libraries when their first shader is
+ freed
+
+Each shader of a pipeline library cache holds a reference on it, so like
+the programs, the libraries of deleted programs stayed alive as long as any
+of their shaders was still used by another program.
+
+Generated-by: LLM
+---
+ src/gallium/drivers/zink/zink_compiler.c | 15 +++++++++++++++
+ src/gallium/drivers/zink/zink_types.h    |  2 +-
+ 2 files changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/src/gallium/drivers/zink/zink_compiler.c b/src/gallium/drivers/zink/zink_compiler.c
+index 326d447c5b08..f8785edd2010 100644
+--- a/src/gallium/drivers/zink/zink_compiler.c
++++ b/src/gallium/drivers/zink/zink_compiler.c
+@@ -6069,6 +6069,8 @@ zink_gfx_shader_free(struct zink_screen *screen, struct zink_shader *shader)
+    /* if the shader is still precompiling, the program set must be pruned under lock */
+    while (gfx_shader_prune(screen, shader));
+ 
++   /* like programs, pipeline libs are never used again once one of their shaders is gone */
++   simple_mtx_lock(&screen->shader_prune_lock);
+    while (util_dynarray_contains(&shader->pipeline_libs, struct zink_gfx_lib_cache*)) {
+       struct zink_gfx_lib_cache *libs = util_dynarray_pop(&shader->pipeline_libs, struct zink_gfx_lib_cache*);
+       if (!libs->removed) {
+@@ -6085,8 +6087,21 @@ zink_gfx_shader_free(struct zink_screen *screen, struct zink_shader *shader)
+             simple_mtx_unlock(&screen->pipeline_libs_lock[idx]);
+          }
+       }
++      for (unsigned i = 0; i < ARRAY_SIZE(libs->shaders); i++) {
++         struct zink_shader *zs = libs->shaders[i];
++         if (!zs || zs == shader)
++            continue;
++         simple_mtx_lock(&zs->lock);
++         const unsigned size = zs->pipeline_libs.size;
++         util_dynarray_delete_unordered(&zs->pipeline_libs, struct zink_gfx_lib_cache*, libs);
++         const bool removed = zs->pipeline_libs.size != size;
++         simple_mtx_unlock(&zs->lock);
++         if (removed)
++            zink_gfx_lib_cache_unref(screen, libs);
++      }
+       zink_gfx_lib_cache_unref(screen, libs);
+    }
++   simple_mtx_unlock(&screen->shader_prune_lock);
+    if (shader->info.stage == MESA_SHADER_TESS_EVAL &&
+        shader->non_fs.generated_tcs) {
+       /* automatically destroy generated tcs shaders when tes is destroyed */
+diff --git a/src/gallium/drivers/zink/zink_types.h b/src/gallium/drivers/zink/zink_types.h
+index a7f087ef5701..9c0a006efcfc 100644
+--- a/src/gallium/drivers/zink/zink_types.h
++++ b/src/gallium/drivers/zink/zink_types.h
+@@ -1501,7 +1501,7 @@ struct zink_screen {
+    simple_mtx_t desc_pool_keys_lock;
+    struct set desc_pool_keys[ZINK_DESCRIPTOR_BASE_TYPES];
+    struct util_live_shader_cache shaders;
+-   simple_mtx_t shader_prune_lock; //for removing a program when several contexts free its shaders
++   simple_mtx_t shader_prune_lock; //for removing programs and pipeline libs when several contexts free their shaders
+ 
+    uint64_t db_size[ZINK_DESCRIPTOR_ALL_TYPES];
+    unsigned base_descriptor_size;
