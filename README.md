@@ -239,6 +239,10 @@ pointer look as bright as in Windows, set it to Windows' SDR white level:
 Plasma calls it "SDR brightness", in nits. GNOME's brightness slider sets
 203 nits times its percentage, so 80 nits is about 39%.
 
+Without HDR in Windows, `ww-start-viewer /hdr:always` lets the desktop render
+HDR anyway, and the viewer fits the picture into SDR. `/hdr:off` never offers
+HDR to the desktop. See [HDR](docs/VIEWER.md#hdr).
+
 ### Desktop shortcut
 
 ```sh
@@ -560,6 +564,7 @@ ones you are most likely to need:
 | `/sdl-touchpad-raw` | Send every touchpad finger to the desktop (experimental) |
 | `/sdl-draw-cursor` | Draw the desktop's cursor in the viewer, for niri (experimental) |
 | `/sdl-show-stats[:<scale>]` | Overlay with frame rate and timings |
+| `/hdr:<mode>` | When to offer HDR to the desktop: `auto`, `always`, `tonemap` or `off` |
 | `/sdl-allow-screensaver:off` | Keep the monitor on while the viewer runs |
 | `/hotkey-mod:<keys>` | Keys to hold for the hotkeys, like `lctrl+lalt` |
 | `-sdl-vail` | Do not share GPU textures with the VM, see [How the frames reach the viewer](#how-the-frames-reach-the-viewer) |

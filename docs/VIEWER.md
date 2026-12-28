@@ -76,6 +76,37 @@ exactly where the compositor placed it. niri needs this: without it, the
 cursor appears offset from where you click. The cost is a little latency,
 because the cursor moves only after the desktop has moved it.
 
+## HDR
+
+`/hdr:<mode>` sets when the viewer offers HDR (high dynamic range) to the
+desktop, and what it does with HDR frames:
+
+| Mode | HDR offered | HDR frames |
+|---|---|---|
+| `auto` (default) | While Windows has HDR on | Shown as they are |
+| `always` | Always | Tone mapped while Windows has HDR off |
+| `tonemap` | Always | Always tone mapped |
+| `off` | Never | None |
+
+"Windows has HDR on" is about the monitor the viewer's window is on. The
+viewer follows when you turn HDR on or off, or move the window to another
+monitor. In each mode, HDR also needs to be turned on in the desktop's display
+settings.
+
+Tone mapping compresses the brightness range so that it fits into SDR. The
+viewer uses the AgX curve, which Blender and three.js also offer. Bright areas
+in HDR videos and games keep their detail instead of turning into plain white.
+
+The rest of the desktop looks different too while its frames are tone mapped.
+AgX leaves room for highlights, so white windows become light grey (202 of 255
+with the desktop's SDR brightness at 203 nits, which is 100% on GNOME's
+slider), and strong colours become paler. A higher SDR brightness in the
+desktop makes them brighter. Tone mapping is therefore meant for watching or
+playing something in HDR, not for everyday work.
+
+All modes but `off` need the viewer's Direct3D 11 presenter, which is on by
+default.
+
 ## Screen saver
 
 `ww-start-viewer` lets Windows turn the monitor off and start the screen

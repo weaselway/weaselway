@@ -49,6 +49,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   only the numbers that way has. The count of late frames is stricter than
   before: it has every frame that was not ready before its refresh, and
   every refresh that was missed.
+- New viewer option `/hdr:<mode>`. With `/hdr:always`, the desktop can render
+  HDR while Windows has HDR off, and the viewer tone maps the picture to SDR.
+  White windows then look light grey, and strong colours paler.
+  `/hdr:tonemap` tone maps even while Windows has HDR on, and `/hdr:off` never
+  offers HDR to the desktop. The default, `/hdr:auto`, is what the viewer did
+  before.
 
 ## v1.14.1 - 2026-12-20
 
