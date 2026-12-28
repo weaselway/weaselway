@@ -480,8 +480,8 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
   GTK's Vulkan renderer. Only `wulkan-host.exe` loads the Windows drivers then, so
   `wsl.useWindowsDriver`, `wslDriverCompat` and `LD_LIBRARY_PATH` are left out.
   It adds the services `wulkand`, which holds the memory shared with Windows, and `wulkan-host`,
-  which runs `wulkan-host.exe` from the store. The DRM device exists only while the two are
-  connected.
+  which runs `wulkan-host.exe` from the store, or a copy with `weaselway.copyTo`. The DRM device
+  exists only while the two are connected.
 
 ### Kernel modules and device nodes
 
@@ -588,8 +588,11 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
   [ADR 0038](docs/adr/0038-session-inhibitors-reach-windows.md).
 - `weaselway.copyTo` sets `WEASELWAY_VIEWER_COPY_TO` in the session variables.
   `ww-start-viewer` then copies the directory of `WEASELWAY_VIEWER` to a subdirectory named after
-  its store hash, and runs the copy. It copies into a temporary directory and renames it, so a
-  cut-short copy is never used, and it never replaces a directory that exists.
+  its store hash, and runs the copy. `libexec/copy-to-windows.sh` does the copying. It copies into a
+  temporary directory and renames it, so a cut-short copy is never used, and it never replaces a
+  directory that exists. The `wulkan-host` service uses the same script for `wulkan-host.exe`. It
+  runs the script as the default user, because root would own the directory it creates, and
+  `ww-start-viewer` could not write to it.
 
 ### WSL integration
 

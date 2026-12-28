@@ -516,7 +516,7 @@ deviates from the NixOS defaults in two places:
 | `weaselway.bluetooth.enable` | `false` | Bluetooth modules with rfkill |
 | `weaselway.usbip.devices` | `[ ]` | USB devices to keep attached |
 | `weaselway.idle.leaveToWindows` | `true` | No idle lock or screen off in the desktop |
-| `weaselway.copyTo` | `null` | Windows directory to run the viewer from |
+| `weaselway.copyTo` | `null` | Windows directory to run the viewer and wulkan from |
 | `weaselway.wulkan.enable` | `false` | Rendering with the Windows Vulkan driver (experimental, x86_64) |
 | `weaselway.wulkan.poolSize` | `2048` | MiB of memory for buffers the CPU can map, with wulkan |
 | `weaselway.wulkan.mesaExtensionOverrides` | `[ ]` | OpenGL extensions to report or hide, with wulkan |
@@ -640,7 +640,8 @@ weaselway.copyTo = "/mnt/c/work";
 `ww-start-viewer` then copies the viewer and its DLLs to
 `C:\work\<hash>\` and runs it from there. `<hash>` is the store hash of the
 viewer build, so it changes only when the viewer changes. A directory that is
-there is never replaced; old ones can be deleted.
+there is never replaced; old ones can be deleted. With
+`weaselway.wulkan.enable`, `wulkan-host.exe` is copied and run the same way.
 
 ### nixpkgs and the binary cache
 

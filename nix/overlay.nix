@@ -193,6 +193,13 @@ in
       if final.stdenv.hostPlatform.isAarch64 then "sdl-freerdp-arm64" else "sdl-freerdp"
     };
 
+  # Copies a program to a Windows directory, for weaselway.copyTo.
+  weaselway-copy-to-windows = final.writeShellApplication {
+    name = "weaselway-copy-to-windows";
+    runtimeInputs = [ final.coreutils ];
+    text = builtins.readFile ../libexec/copy-to-windows.sh;
+  };
+
   weaselway-scripts =
     let
       script =
@@ -220,6 +227,7 @@ in
             final.gnused
             final.systemd
             final.util-linux
+            final.weaselway-copy-to-windows
           ];
           # The viewer runs from the store over \\wsl.localhost, so it updates
           # with the flake.
