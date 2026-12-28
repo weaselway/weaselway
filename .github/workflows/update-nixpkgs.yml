@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-26.04
     outputs:
       changed: ${{ steps.update.outputs.changed }}
+      rev: ${{ steps.update.outputs.rev }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,6 +40,7 @@ jobs:
 
       - id: update
         run: |
+          echo "rev=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           nix flake update "${INPUT}"
           if git diff --quiet flake.lock; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -59,21 +61,22 @@ jobs:
     uses: ./.github/workflows/build-image.yml
     with:
       lock-artifact: flake-lock
-      ref: dev
+      ref: ${{ needs.lock.outputs.rev }}
     secrets: inherit
 
   # A push with GITHUB_TOKEN starts no workflow, which is fine: build has just
-  # built this lock. If dev moved meanwhile, the push fails and next week's
-  # run tries again.
+  # built this lock. The commit goes on the revision the lock was made from: if
+  # dev moved meanwhile, the push fails instead of undoing other changes to the
+  # lock, and next week's run tries again.
   commit:
-    needs: build
+    needs: [lock, build]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: dev
+          ref: ${{ needs.lock.outputs.rev }}
 
       - uses: actions/download-artifact@v8
         with:
