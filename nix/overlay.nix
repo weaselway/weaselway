@@ -22,12 +22,7 @@ let
         hash = "sha256-ItqhEqS+vy0rVx5Xd1UOFqdlfDvUZqLYtpYcd5TmJlw=";
       }
     else if lib.versionOlder prev.mesa.version "27" then
-      # branch mesa-26.2.8-wsl
-      {
-        version = "26.2.8";
-        rev = "e707f5950798d1f3afe460f76bb91e5234446c45";
-        hash = "sha256-Clhkf+IwhRmJ3Z/7pTIhpdKtSUxcM/hb7LTO4s0b3Pk=";
-      }
+      throw "weaselway needs a nixpkgs with Mesa 26.3 or newer (NixOS 26.11), this one has ${prev.mesa.version}"
     else
       # branch main
       {

@@ -280,8 +280,9 @@ for clean ports and an issue with the label `patch-conflict` for a patch that do
 - **mesa**: three branches carry the same commits: `mesa-26.2.8-wsl`, `mesa-26.3.3-wsl` (on the
   26.3.3 tag) and `main` (on upstream main). The overlay builds the branch that matches nixpkgs'
   Mesa with nixpkgs' package definition, because that definition only builds the Mesa release it
-  targets. As of 2026-12-28, both nixpkgs inputs have Mesa 26.3 and get `mesa-26.3.3-wsl`. Older
-  releases get `mesa-26.2.8-wsl`, and Mesa 27 or newer will get `main`.
+  targets. As of 2026-12-28, both nixpkgs inputs have Mesa 26.3 and get `mesa-26.3.3-wsl`. Mesa 27
+  or newer will get `main`, and an older nixpkgs stops with an error. `mesa-26.2.8-wsl` is for
+  the other distros and the Flatpak extension.
   The release branches also carry the upstream d3d12 and dzn fixes that their tag lacks, listed
   in `wsl-backports.json` on `main`.
   The commits change d3d12 and dzn (Mesa's Vulkan driver on D3D12):

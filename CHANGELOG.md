@@ -9,6 +9,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   moves to 26.11 with its next `nix flake update`; leave
   `system.stateVersion` in `/etc/nixos/configuration.nix` as it is. This
   brings GNOME 51, Plasma 6.8 and Mesa 26.3.3.
+- weaselway no longer builds on NixOS 26.05: a system with a nixpkgs of its
+  own needs one with Mesa 26.3 or newer.
 - The installer on Arch builds Mesa 26.3.3 instead of 26.3.2, with the same
   weaselway changes.
 - OpenGL on d3d12 gets fixes from upstream Mesa for stream output
