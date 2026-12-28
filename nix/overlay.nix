@@ -106,6 +106,12 @@ in
     postFixup = builtins.replaceStrings [ " $opencl/lib/libRusticlOpenCL.so" ] [ "" ] old.postFixup;
   });
 
+  # The Mesa for weaselway.wulkan: nixpkgs' own with our Zink fixes. The fork
+  # above is about d3d12, which wulkan does without.
+  weaselway-mesa-wulkan = prev.mesa.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ seriesPatches "mesa" old.version;
+  });
+
   # FreeRDP's FFmpeg backend treats 16-bit PCM as unsigned, which garbles
   # audio both ways. Only weaselwayd links this one. Fixed upstream in 3.34.2
   # (FreeRDP/FreeRDP#14492).
