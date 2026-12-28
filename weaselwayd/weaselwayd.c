@@ -506,7 +506,7 @@ fetch_frame(struct output *out, GError **error)
     };
     struct drm_dxgdrm_get_frame frame;
     uint32_t host_res;
-    bool resized, cursor_changed, tag_changed;
+    bool resized, flipped, cursor_changed, tag_changed;
 
     if (ioctl(p->drm_fd, p->wulkan ? WULKAN_IOCTL_GET_FRAME : DRM_IOCTL_DXGDRM_GET_FRAME,
               &reply)) {
@@ -587,10 +587,7 @@ fetch_frame(struct output *out, GError **error)
     out->width = (int)frame.width;
     out->height = (int)frame.height;
     out->buffer_id = frame.buffer_id;
-    /* A compositor that flips to another buffer without damage still wants the
-     * one before back, so the client has to move on too. */
-    if (host_res && out->host_res != host_res)
-        add_damage(out, 0, 0, 1, 1);
+    flipped = host_res && out->host_res != host_res;
     out->host_res = host_res;
     out->dumb = !(frame.flags & DXGDRM_FRAME_SHARED) && !out->host_res;
     out->pitch = frame.pitch;
@@ -631,6 +628,10 @@ fetch_frame(struct output *out, GError **error)
     /* Every pixel reads differently now. */
     if (tag_changed)
         add_full_damage(out);
+    /* A compositor that flips to another buffer without damage still wants the
+     * one before back, so the client has to move on too. */
+    if (flipped && !out->pending)
+        add_damage(out, 0, 0, 1, 1);
     out->primary_seq = frame.primary_seq;
     out->have_frame = true;
 
