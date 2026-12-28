@@ -507,6 +507,7 @@ deviates from the NixOS defaults in two places:
 | `weaselway.bluetooth.enable` | `false` | Bluetooth modules with rfkill |
 | `weaselway.usbip.devices` | `[ ]` | USB devices to keep attached |
 | `weaselway.idle.leaveToWindows` | `true` | No idle lock or screen off in the desktop |
+| `weaselway.copyTo` | `null` | Windows directory to run the viewer from |
 
 - **`weaselway.adapter`** matches a part of the GPU's name, for example
   `"nvidia"` or `"Intel"`. `null` selects the first adapter Windows lists.
@@ -523,6 +524,8 @@ deviates from the NixOS defaults in two places:
   dims, turns off nor locks the screen when idle. These are defaults, which
   the desktop's settings can still change. Set it to `false` for the
   desktops' own defaults.
+- **`weaselway.copyTo`** is described under [Viewer options](#viewer-options). It was
+  called `weaselway.viewer.copyTo`; the old name still works, with a warning.
 
 ### Viewer options
 
@@ -609,11 +612,11 @@ WEASELWAY_VIEWER=/mnt/c/Weaselway/sdl-freerdp.exe ww-start-viewer
 ```
 
 The viewer runs from the store, over `\\wsl.localhost`. To run it from a
-Windows directory instead, set `weaselway.viewer.copyTo` in
+Windows directory instead, set `weaselway.copyTo` in
 `/etc/nixos/configuration.nix`:
 
 ```nix
-weaselway.viewer.copyTo = "/mnt/c/work";
+weaselway.copyTo = "/mnt/c/work";
 ```
 
 `ww-start-viewer` then copies the viewer and its DLLs to

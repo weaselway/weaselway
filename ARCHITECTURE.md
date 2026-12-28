@@ -566,7 +566,7 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
   (`weaselwayd/inhibit.c`) and sends them to the viewer in a `wwdisplay` PDU. The viewer turns
   them into Windows power requests and drops the display request while Windows is locked. See
   [ADR 0038](docs/adr/0038-session-inhibitors-reach-windows.md).
-- `weaselway.viewer.copyTo` sets `WEASELWAY_VIEWER_COPY_TO` in the session variables.
+- `weaselway.copyTo` sets `WEASELWAY_VIEWER_COPY_TO` in the session variables.
   `ww-start-viewer` then copies the directory of `WEASELWAY_VIEWER` to a subdirectory named after
   its store hash, and runs the copy. It copies into a temporary directory and renames it, so a
   cut-short copy is never used, and it never replaces a directory that exists.

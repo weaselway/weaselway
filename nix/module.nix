@@ -53,6 +53,7 @@ in
       [ "weaselway" "plasma" "enable" ]
       [ "services" "desktopManager" "plasma6" "enable" ]
     )
+    (lib.mkRenamedOptionModule [ "weaselway" "viewer" "copyTo" ] [ "weaselway" "copyTo" ])
   ];
 
   options.weaselway = {
@@ -82,16 +83,16 @@ in
       description = "Session that `ww-start-session` starts when given none.";
     };
 
-    viewer.copyTo = lib.mkOption {
+    copyTo = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "/mnt/c/work";
       description = ''
-        Windows directory, as a path in the distro, that `ww-start-viewer`
-        copies the viewer to before it runs it, into a subdirectory named
-        after the store hash of the viewer build. A copy that is there is
-        never replaced. Null runs the viewer from the store over
-        \\wsl.localhost.
+        Windows directory, as a path in the distro, for copies of the programs
+        that weaselway runs on Windows. `ww-start-viewer` copies the viewer
+        there before it runs it, into a subdirectory named after the store
+        hash of the build. A copy that is there is never replaced. Null runs
+        the programs from the store over \\wsl.localhost.
       '';
     };
 
@@ -336,8 +337,8 @@ in
         // lib.optionalAttrs (cfg.adapter != null) {
           MESA_D3D12_DEFAULT_ADAPTER_NAME = cfg.adapter;
         }
-        // lib.optionalAttrs (cfg.viewer.copyTo != null) {
-          WEASELWAY_VIEWER_COPY_TO = cfg.viewer.copyTo;
+        // lib.optionalAttrs (cfg.copyTo != null) {
+          WEASELWAY_VIEWER_COPY_TO = cfg.copyTo;
         };
       }
 

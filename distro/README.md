@@ -376,7 +376,7 @@ chooses the GPU for one session only.
 - The distro's Mesa and compositor are rebuilt by the script and held, so
   they get the distro's updates only when you run the script again.
 - The viewer runs from `/opt/weaselway/viewer` over `\\wsl.localhost`.
-  `weaselway.viewer.copyTo` has no counterpart here. To run a copy from a
+  `weaselway.copyTo` has no counterpart here. To run a copy from a
   Windows directory, set `WEASELWAY_VIEWER` to its path in the distro.
 - `--flatpak` has no counterpart in the NixOS image, whose Flatpak apps get
   the runtime's Mesa without d3d12.
