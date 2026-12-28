@@ -33,3 +33,10 @@ runs:
         # (source tarballs, llvm-mingw, SDL zips) any machine can fetch again.
         # Together about 2.4 GB, which the 5 GB cache needs for built paths.
         pushFilter: '(-debug|-source|\.tar\.(xz|gz|zst)|\.zip)$'
+
+    # The action writes its hook with an empty line before the shebang, so sh
+    # (dash) runs it and stops at the first output pushFilter rejects: mesa's
+    # outputs sorted after its -debug output never reached the cache.
+    - if: inputs.cachix-auth-token != ''
+      shell: bash
+      run: sed -i '1i #!/bin/bash' "$CACHIX_DAEMON_DIR/post-build-hook.sh"
