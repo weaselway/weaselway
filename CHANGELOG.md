@@ -43,6 +43,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   (OpenGL on Vulkan): deleted OpenGL programs no longer stay in memory, and
   programs with several OpenGL contexts no longer crash now and then.
   `weaselway.copyTo` also applies to `wulkan-host.exe`, its Windows program.
+- The viewer's stats overlay (`/sdl-show-stats`) shows when each frame was
+  ready, against the refresh of the monitor it was for, instead of the time
+  between frames. It names the way the frames take to the screen, and shows
+  only the numbers that way has. The count of late frames is stricter than
+  before: it has every frame that was not ready before its refresh, and
+  every refresh that was missed.
 
 ## v1.14.1 - 2026-12-20
 
