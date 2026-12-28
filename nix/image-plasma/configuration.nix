@@ -51,5 +51,5 @@
   ];
 
   # Leave this at the release the distro was first installed with.
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }

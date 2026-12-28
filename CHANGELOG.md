@@ -5,13 +5,17 @@ release they led to. Weekly nixpkgs updates are not listed.
 
 ## Unreleased
 
-- Images on nixos-unstable and the installer on Arch build Mesa 26.3.3
-  instead of 26.3.2, with the same weaselway changes.
+- The images are built on NixOS 26.11 instead of 26.05. An installed image
+  moves to 26.11 with its next `nix flake update`; leave
+  `system.stateVersion` in `/etc/nixos/configuration.nix` as it is. This
+  brings GNOME 51, Plasma 6.8 and Mesa 26.3.3.
+- The installer on Arch builds Mesa 26.3.3 instead of 26.3.2, with the same
+  weaselway changes.
 - OpenGL on d3d12 gets fixes from upstream Mesa for stream output
   (transform feedback), query results, `gl_PrimitiveID` when drawing quads,
   and copies of multisampled stencil buffers that flip the image. Mesa
-  26.3.3 has them, and the Mesa 26.2 builds (stable NixOS, Ubuntu and
-  Fedora) get them as backports.
+  26.3.3 has them, and the Mesa 26.2 builds (Ubuntu and Fedora) get them as
+  backports.
 - The viewer no longer closes a working connection now and then. When it
   sent mouse or keyboard input at the moment another thread found no new
   data to read, it could take that for a broken connection. Its log then

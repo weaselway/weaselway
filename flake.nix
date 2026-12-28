@@ -2,7 +2,7 @@
   description = "weaselway: a GPU-accelerated Wayland desktop on WSL2, as a NixOS-WSL image";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     # For images that track nixos-unstable, see nixosConfigurations below.
     # The viewer and NixOS-WSL stay on the stable nixpkgs either way.
