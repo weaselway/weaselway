@@ -858,6 +858,7 @@ present_host(struct output *out)
             g_warning_once("the viewer is too old to show wulkan's frames");
         return;
     }
+    out->vail_shown = true;
     out->pending = false;
     p->frames++;
     out->frames++;
@@ -910,7 +911,7 @@ try_present(struct output *out)
     }
     if (!out->dumb && present_vail(out))
         return;
-    /* gfxredir's buffers missed what went over VAIL. */
+    /* gfxredir's buffers missed what went over VAIL or from wulkan-host.exe. */
     if (out->vail_shown) {
         out->vail_shown = false;
         add_full_damage(out);

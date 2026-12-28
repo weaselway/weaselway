@@ -131,8 +131,8 @@ struct output {
      * 1.3, which does not say. */
     uint32_t luid_low;
     int32_t luid_high;
-    /* The client's textures, and whether the client's screen came from them
-     * last, which gfxredir's buffers know nothing of. */
+    /* The client's textures, and whether the client's screen came from them or
+     * wulkan-host.exe's last, which gfxredir's buffers know nothing of. */
     struct ring ring;
     bool vail_shown;
     /* Wakes the loop when frames stop waiting for the ring's textures. */
