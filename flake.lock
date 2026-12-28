@@ -169,7 +169,6 @@
       },
       "original": {
         "owner": "weaselway",
-        "ref": "wulkan",
         "repo": "virglrenderer",
         "type": "github"
       }
@@ -206,11 +205,11 @@
         "virglrenderer": "virglrenderer"
       },
       "locked": {
-        "lastModified": 1798496231,
-        "narHash": "sha256-s8GQplEJbwFkdGZYeAiNxA8Bb7eLCV1E5XDpy32ye38=",
+        "lastModified": 1798496705,
+        "narHash": "sha256-vAHicimXuP+vhGbbjfteu4nOvvwxulELo5E40jeVZJA=",
         "owner": "weaselway",
         "repo": "wulkand",
-        "rev": "c0131a8b07e23f440d1973926f25153ab61abb8a",
+        "rev": "c699faf8f704830f573568dffb1bb9b40cb0c6ac",
         "type": "github"
       },
       "original": {
