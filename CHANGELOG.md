@@ -40,6 +40,7 @@ release they led to. Weekly nixpkgs updates are not listed.
   not work with it. It uses nixpkgs' Mesa with fixes for Zink
   (OpenGL on Vulkan): deleted OpenGL programs no longer stay in memory, and
   programs with several OpenGL contexts no longer crash now and then.
+  `weaselway.copyTo` also applies to `wulkan-host.exe`, its Windows program.
 
 ## v1.14.1 - 2026-12-20
 

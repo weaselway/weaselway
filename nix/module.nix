@@ -140,10 +140,11 @@ in
       example = "/mnt/c/work";
       description = ''
         Windows directory, as a path in the distro, for copies of the programs
-        that weaselway runs on Windows. `ww-start-viewer` copies the viewer
-        there before it runs it, into a subdirectory named after the store
-        hash of the build. A copy that is there is never replaced. Null runs
-        the programs from the store over \\wsl.localhost.
+        that weaselway runs on Windows: the viewer, and `wulkan-host.exe` with
+        `weaselway.wulkan.enable`. Each is copied before it runs, into a
+        subdirectory named after the store hash of the build. A copy that is
+        there is never replaced. Null runs the programs from the store over
+        \\wsl.localhost.
       '';
     };
 
@@ -427,7 +428,16 @@ in
           wantedBy = [ "multi-user.target" ];
           path = [ "/" ];
           script = ''
-            exec ${pkgs.weaselway-wulkan}/bin/wulkan-host.exe "$(wslinfo --vm-id -n)"
+            # The package links to the host's own.
+            host=$(readlink -f ${pkgs.weaselway-wulkan}/bin/wulkan-host.exe)
+          ''
+          + lib.optionalString (cfg.copyTo != null) ''
+            # As the user: ww-start-viewer writes to the same directory.
+            host=$(${pkgs.util-linux}/bin/runuser -u ${config.wsl.defaultUser} -- \
+              ${lib.getExe pkgs.weaselway-copy-to-windows} "$host" ${lib.escapeShellArg cfg.copyTo})
+          ''
+          + ''
+            exec "$host" "$(wslinfo --vm-id -n)"
           '';
           serviceConfig = {
             Restart = "always";

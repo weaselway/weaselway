@@ -17,27 +17,9 @@ fi
 VIEWER="${WEASELWAY_VIEWER:-/mnt/c/Weaselway/sdl-freerdp.exe}"
 
 # WEASELWAY_VIEWER_COPY_TO=/mnt/c/some/dir runs a copy from a Windows directory
-# instead, one subdirectory per viewer build, named after its store hash.
-# A copy that is there is never replaced: the hash changes with the build.
+# instead (NixOS only).
 if [ -n "${WEASELWAY_VIEWER_COPY_TO:-}" ]; then
-    BUILD="${VIEWER#/nix/store/}"
-    if [ "${BUILD}" = "${VIEWER}" ]; then
-        echo "error: WEASELWAY_VIEWER_COPY_TO needs a viewer in /nix/store, not ${VIEWER}" >&2
-        exit 1
-    fi
-    TARGET="${WEASELWAY_VIEWER_COPY_TO}/${BUILD%%-*}"
-    if [ ! -e "${TARGET}" ]; then
-        # Copy next to it and rename, so a copy cut short is never used.
-        mkdir -p "${WEASELWAY_VIEWER_COPY_TO}"
-        TMP="$(mktemp -d "${TARGET}.XXXXXX")"
-        cp -r "${VIEWER%/*}"/. "${TMP}"
-        # Store files are read-only, which Windows turns into the read-only
-        # attribute; old builds should be easy to delete.
-        chmod -R u+w "${TMP}"
-        # Another start may have won the race; then use its copy.
-        mv -T "${TMP}" "${TARGET}" 2> /dev/null || rm -rf "${TMP}"
-    fi
-    VIEWER="${TARGET}/${VIEWER##*/}"
+    VIEWER="$(weaselway-copy-to-windows "${VIEWER}" "${WEASELWAY_VIEWER_COPY_TO}")"
 fi
 
 # The port weaselwayd listens on: environment.d gives it to the user manager,
