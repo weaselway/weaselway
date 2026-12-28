@@ -17,10 +17,10 @@ search path on which they would be found.
   `microsoft-experimental` and swrast Vulkan drivers. The module passes it to
   `hardware.graphics.package`. It does not replace `pkgs.mesa`.
 - The source is a release branch of the Mesa fork, which can be newer than
-  nixpkgs' Mesa. As of 2026-12-04, the stable nixpkgs has Mesa 26.1.8 and
-  gets `mesa-26.2.8-wsl`. Rusticl is off, because
-  its crates are pinned to nixpkgs' release. While nixpkgs' Mesa is 26.3,
-  `mesa-26.3.3-wsl` is built, with the same commits. Once nixpkgs' Mesa is 27 or
+  nixpkgs' Mesa. While nixpkgs' Mesa is 26.3, as in NixOS 26.11,
+  `mesa-26.3.3-wsl` is built; an older nixpkgs gets `mesa-26.2.8-wsl`, with the
+  same commits. Rusticl is off, because its crates are pinned to nixpkgs'
+  release. Once nixpkgs' Mesa is 27 or
   newer, the fork's `main` is built instead, since nixpkgs' package fails on
   older majors.
 - LLVM is linked statically. Intel's driver compiles shaders with its own
