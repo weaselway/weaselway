@@ -19,12 +19,12 @@ properties, and 10-bit framebuffer formats.
 
 ## Decision
 
-- **The guest sees HDR only when Windows can show it.** The viewer reads the
-  HDR state of the Windows monitor its window is on and sends it in a
-  `HDR_INFO` message on the `wwdisplay` channel (0029). weaselwayd builds an
-  EDID per output and sets it with `DXGDRM_SET_MODE`. The EDID has the HDR
-  blocks only while Windows has HDR on for that monitor, so the desktop
-  offers its HDR switch only then.
+- **By default, the guest sees HDR only when Windows can show it.** The
+  viewer reads the HDR state of the Windows monitor its window is on and
+  sends it in a `HDR_INFO` message on the `wwdisplay` channel (0029).
+  weaselwayd builds an EDID per output and sets it with `DXGDRM_SET_MODE`.
+  The EDID has the HDR blocks only while the viewer reports HDR on for that
+  monitor, so the desktop offers its HDR switch only then.
 - **The viewer reads the state from Windows' own values.** It takes the
   colour space, the luminance and the primaries from
   `IDXGIOutput6::GetDesc1`, on a DXGI factory made for each query, because an
@@ -85,6 +85,16 @@ properties, and 10-bit framebuffer formats.
   aquamarine main reconnects an output whose EDID changed (commit b17d57d),
   so the first release with that commit needs no patch for this. Hyprland
   then sees the switch as an unplug and replug.
+- **`/hdr` changes when HDR is offered.** `auto` follows Windows as above,
+  and `off` always reports HDR off. With `always` while Windows has HDR off,
+  and with `tonemap` in any case, the viewer reports a made-up monitor:
+  BT.2020 primaries, a peak of 1000 nits, and 203 nits for SDR white and the
+  full-frame peak. 203 nits is the reference white of ITU-R BT.2408 and
+  mutter's default SDR white, and KWin takes its default from the full-frame
+  peak. A pixel shader then tone maps the PQ frames into the sRGB swap chain
+  with AgX, with 203 nits as 1.0. AgX is a polynomial there, so it needs no
+  lookup table. This is not the default, because it also changes SDR windows:
+  their white becomes 202 of 255.
 - **No version negotiation.** weaselwayd needs dxgdrm 1.5 for any of this,
   and without it sends no EDID and ignores `HDR_INFO`. The viewer and
   weaselway are released together, so the messages carry no capability flags.
