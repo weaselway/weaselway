@@ -28,10 +28,9 @@ let
     LIBVA_DRIVER_NAME = "none";
     # GTK's own default. 10-weaselway.conf sets gl because of dzn.
     GSK_RENDERER = "vulkan";
-  }
-  // lib.optionalAttrs (cfg.wulkan.mesaExtensionOverrides != [ ]) {
-    MESA_EXTENSION_OVERRIDE = lib.concatStringsSep " " cfg.wulkan.mesaExtensionOverrides;
   };
+
+  mesaExtensionOverride = lib.concatStringsSep " " cfg.mesaExtensionOverrides;
 
   prep-session = pkgs.writeShellApplication {
     name = "weaselway-prep-session";
@@ -93,6 +92,20 @@ in
       '';
     };
 
+    mesaExtensionOverrides = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "+GL_ARB_vertex_type_10f_11f_11f_rev" ];
+      description = ''
+        OpenGL extensions that Mesa reports (`+`) or hides (`-`) whatever the
+        driver supports, as in MESA_EXTENSION_OVERRIDE. The example is for
+        Intel GPUs with `weaselway.wulkan.enable`: Intel's Windows Vulkan
+        driver lacks that vertex format, without which Mesa reports OpenGL
+        4.3 instead of 4.6. A program that uses the format can then draw
+        wrong output or crash.
+      '';
+    };
+
     wulkan = {
       enable = lib.mkEnableOption ''
         rendering with the Windows Vulkan driver through wulkan, instead of
@@ -105,19 +118,6 @@ in
         description = ''
           Size in MiB of the memory for buffers that the CPU can map. It is
           allocated from Windows' memory when the distro starts.
-        '';
-      };
-
-      mesaExtensionOverrides = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ ];
-        example = [ "+GL_ARB_vertex_type_10f_11f_11f_rev" ];
-        description = ''
-          OpenGL extensions that Mesa reports (`+`) or hides (`-`) whatever the
-          driver supports, as in MESA_EXTENSION_OVERRIDE. Intel's Windows
-          driver lacks the vertex format of the example, without which Mesa
-          reports OpenGL 4.3 instead of 4.6. A program that uses the format
-          can then draw wrong output or crash.
         '';
       };
     };
@@ -319,6 +319,11 @@ in
           "environment.d/20-weaselway-adapter.conf".text = ''
             MESA_D3D12_DEFAULT_ADAPTER_NAME=${cfg.adapter}
           '';
+        }
+        // lib.optionalAttrs (cfg.mesaExtensionOverrides != [ ]) {
+          "environment.d/20-weaselway-mesa-extensions.conf".text = ''
+            MESA_EXTENSION_OVERRIDE=${mesaExtensionOverride}
+          '';
         };
 
         # Serves the compositor's frames, input and audio to the viewer. Waits
@@ -393,6 +398,9 @@ in
         }
         // lib.optionalAttrs (cfg.adapter != null) {
           MESA_D3D12_DEFAULT_ADAPTER_NAME = cfg.adapter;
+        }
+        // lib.optionalAttrs (cfg.mesaExtensionOverrides != [ ]) {
+          MESA_EXTENSION_OVERRIDE = mesaExtensionOverride;
         }
         // lib.optionalAttrs (cfg.copyTo != null) {
           WEASELWAY_VIEWER_COPY_TO = cfg.copyTo;

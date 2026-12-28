@@ -187,7 +187,7 @@ if [ "${SESSION}" = "kwin" ]; then
     # Plasma's own theme is not installed; GNOME's is.
     PROPERTIES+=(--property=Environment=XCURSOR_THEME=Adwaita)
 fi
-# Mesa on wulkan, from weaselway.wulkan.
+# Mesa on wulkan, from weaselway.wulkan, and weaselway.mesaExtensionOverrides.
 for NAME in MESA_LOADER_DRIVER_OVERRIDE ZINK_DEBUG VK_DRIVER_FILES venus_implicit_fencing \
     MESA_EXTENSION_OVERRIDE; do
     if [ -n "${!NAME:-}" ]; then

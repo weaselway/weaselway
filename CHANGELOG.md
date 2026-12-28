@@ -29,6 +29,8 @@ release they led to. Weekly nixpkgs updates are not listed.
   installer still downloads viewer v1.9.1, which is built on 3.34.1.
 - The option `weaselway.viewer.copyTo` is now called `weaselway.copyTo`. The
   old name still works, and `nixos-rebuild` warns about it.
+- New option `weaselway.mesaExtensionOverrides`: OpenGL extensions that Mesa
+  reports or hides, whatever the driver supports.
 
 - New option `weaselway.wulkan.enable` (experimental, NixOS on x86_64):
   the desktop renders with the Windows Vulkan driver through wulkan, and the
