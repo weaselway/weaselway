@@ -170,11 +170,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798396535,
-        "narHash": "sha256-zs06osjILd3xwxx3S6oRqKZ46FPQsE5wo/D0btexxdQ=",
+        "lastModified": 1798481406,
+        "narHash": "sha256-HfxzegVzNXPhMZXT6WT0uVsJ2lKC+GSzut+Nzmzb3TY=",
         "owner": "weaselway",
         "repo": "wulkand",
-        "rev": "109c6c781f457b37d02aa02cebd08abd9d3f342c",
+        "rev": "87d211b06c41f1c325ea8c5f5927c97db46e5cbc",
         "type": "github"
       },
       "original": {
