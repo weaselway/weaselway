@@ -39,4 +39,5 @@ runs:
     # outputs sorted after its -debug output never reached the cache.
     - if: inputs.cachix-auth-token != ''
       shell: bash
-      run: sed -i '1i #!/bin/bash' "$CACHIX_DAEMON_DIR/post-build-hook.sh"
+      run: |
+        sed -i '1i #!/bin/bash' "$CACHIX_DAEMON_DIR/post-build-hook.sh"
