@@ -112,11 +112,32 @@ While the viewer has the focus, hold the hotkey keys and press:
 
 ## Performance and troubleshooting
 
-`/sdl-show-stats` shows an overlay with the frame rate, frame times, latency
-and late or dropped frames. `/sdl-show-stats:<scale>` draws its text larger,
-for example `:2` on a high-resolution screen. Use it to check whether the
-desktop runs smoothly, or to compare settings. Right Shift+Right Ctrl+A
-turns it on and off.
+`/sdl-show-stats` shows an overlay with the way the frames take to the
+screen, the frame rate, frame times, latency and late or dropped frames.
+`/sdl-show-stats:<scale>` sets the text size: the default is 2, `:3` is
+larger. Use it to check whether the desktop runs smoothly, or to compare
+settings. Right Shift+Right Ctrl+A turns it on and off.
+
+The upper graph shows when each frame was ready to be drawn. It has one
+column per refresh of the monitor, the newest on the right. A point further
+up was ready earlier. The dotted line is the refresh, and the dashed line is
+the target 3 ms before it, which weaselway aims for.
+
+- White: ready in time.
+- Purple: ready in time, but the frame before was still waiting to be shown,
+  so this one had to wait for the refresh and shows one refresh later.
+- Red: ready after its refresh. A red column is a refresh without a frame,
+  after refreshes that all had one.
+- Cyan ring: never shown, because a newer frame replaced it.
+
+An app that draws fewer frames than the monitor refreshes leaves empty
+columns, which are not marked. Its points can lie anywhere, also below the
+refresh line, if its frame rate does not divide the monitor's. The graph
+stays empty with `/sdl-no-vsync`, because frames then do not wait for a refresh.
+
+The lower graph has the same columns and shows how long the steps of each
+frame took, in the colours of the table next to it. `refresh wait` is the
+time a finished frame waited for the one before it.
 
 `/sdl-show-damage` outlines the regions that change in each frame. It shows
 how much of the screen each update redraws. Right Shift+Right Ctrl+P turns
