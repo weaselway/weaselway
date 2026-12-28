@@ -801,9 +801,10 @@ yet, but it exists.
   from wsl-kernel with a nixpkgs of their own, so both channels share them
   ([ADR 0032](docs/adr/0032-stable-and-unstable-nixpkgs.md)). Updating `nixpkgs` does not rebuild
   the kernel trees.
-- The `hyprland` jobs build Hyprland with the patched aquamarine on both channels, for amd64. No image has
-  Hyprland, so these jobs are what notices when a nixpkgs update breaks those patches
-  ([ADR 0030](docs/adr/0030-hyprland-follows-the-window-size.md)).
+- The `extra` jobs build what no image has, for amd64: on both channels, Hyprland with the patched
+  aquamarine ([ADR 0030](docs/adr/0030-hyprland-follows-the-window-size.md)) and Mesa for
+  `weaselway.wulkan` ([ADR 0043](docs/adr/0043-render-through-wulkan.md)), and once wulkan itself. They
+  fill the cache and notice when a nixpkgs update breaks those patches.
 - [update-nixpkgs.yml](.github/workflows/update-nixpkgs.yml) runs `nix flake update nixpkgs` on
   Fridays and `nix flake update nixpkgs-unstable` on Saturdays, calls build-image.yml with the
   new lock, and commits the lock to `dev` only if that build passes. The push uses

@@ -145,15 +145,22 @@ jobs:
           nix build --print-build-logs --no-link \
             ".#nixosConfigurations.wsl-${DESKTOP}-unstable.config.system.build.toplevel"
 
-  # No image has Hyprland, so this is what checks that the aquamarine and
-  # Hyprland patches still apply and build on both channels.
-  hyprland:
+  # What no image has, on both channels: this checks that the aquamarine,
+  # Hyprland and Mesa patches still apply and build, and fills the cache for
+  # systems with Hyprland or weaselway.wulkan.
+  extra:
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
+        # Hyprland links aquamarine, so it builds both.
+        package: [hyprland, weaselway-mesa-wulkan]
         config: [wsl-gnome, wsl-gnome-unstable]
-    name: hyprland (${{ matrix.config }})
+        include:
+          # The same on both channels.
+          - package: weaselway-wulkan
+            config: wsl-gnome
+    name: ${{ matrix.package }} (${{ matrix.config }})
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
@@ -169,9 +176,7 @@ jobs:
         with:
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      # Hyprland links aquamarine, so this builds both.
-      - name: Build Hyprland
+      - name: Build ${{ matrix.package }}
         env:
-          CONFIG: ${{ matrix.config }}
-        run: |
-          nix build --print-build-logs --no-link ".#nixosConfigurations.${CONFIG}.pkgs.hyprland"
+          ATTR: nixosConfigurations.${{ matrix.config }}.pkgs.${{ matrix.package }}
+        run: nix build --print-build-logs --no-link ".#${ATTR}"
