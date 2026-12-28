@@ -5,7 +5,8 @@ Hyprland, aquamarine and cosmic-comp) and to Mesa, and the script that keeps
 them applying to new upstream versions. It is for anyone who changes a patch
 or fixes one that no longer applies.
 
-The Mesa patches fix Zink (OpenGL on Vulkan) for `weaselway.wulkan.enable`.
+The Mesa patches fix Zink (OpenGL on Vulkan) and Venus (Vulkan through
+wulkan) for `weaselway.wulkan.enable`.
 Only `nix/overlay.nix` uses them. The changes to the d3d12 and dzn drivers are
 in the fork [weaselway/mesa](https://github.com/weaselway/mesa) instead.
 

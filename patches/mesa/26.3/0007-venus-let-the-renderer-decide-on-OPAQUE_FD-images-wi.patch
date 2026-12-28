@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Bestmann <oliver.bestmann@googlemail.com>
+Date: Tue, 29 Dec 2026 00:33:10 +0100
+Subject: [PATCH] venus: let the renderer decide on OPAQUE_FD images without a
+ modifier
+
+vkGetPhysicalDeviceImageFormatProperties2 refused every external image
+that does not use a DRM format modifier if the renderer uses dma-bufs.
+For dma-bufs that is right. An opaque fd can only go to the same driver,
+where an image with the same create info has the same layout, so ask the
+renderer.
+
+dma-buf is no longer reported as a compatible handle type of images
+without a modifier.
+
+Chromium shares the canvas of WebGPU as an OPAQUE_FD image with optimal
+tiling, and lost the WebGPU device without it.
+
+Generated-by: LLM
+---
+ src/virtio/vulkan/vn_physical_device.c | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/src/virtio/vulkan/vn_physical_device.c b/src/virtio/vulkan/vn_physical_device.c
+index 77b9b928f829..1c3940e708ec 100644
+--- a/src/virtio/vulkan/vn_physical_device.c
++++ b/src/virtio/vulkan/vn_physical_device.c
+@@ -2677,9 +2677,14 @@ vn_sanitize_image_format_properties(
+ {
+    const VkExternalMemoryHandleTypeFlagBits renderer_handle_type =
+       physical_dev->external_memory.renderer_handle_type;
+-   const VkExternalMemoryHandleTypeFlags supported_handle_types =
++   VkExternalMemoryHandleTypeFlags supported_handle_types =
+       physical_dev->external_memory.supported_handle_types;
+ 
++   /* dma-bufs require a modifier */
++   if (info->tiling != VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT)
++      supported_handle_types &=
++         ~VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
++
+    /* sanitize VkExternalMemoryProperties */
+    VkExternalImageFormatProperties *external_props =
+       vk_find_struct(props->pNext, EXTERNAL_IMAGE_FORMAT_PROPERTIES);
+@@ -2817,9 +2822,14 @@ vn_GetPhysicalDeviceImageFormatProperties2(
+          external_info->handleType !=
+          VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID);
+ 
+-      /* venus doesn't support legacy tiling for scanout purpose */
++      /* venus doesn't support legacy tiling for scanout purpose. An opaque fd
++       * can only go to the same driver, where an image with the same create
++       * info has the same layout, so let the renderer decide.
++       */
+       if (renderer_handle_type ==
+              VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT &&
++          external_info->handleType !=
++             VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT &&
+           pImageFormatInfo->tiling !=
+              VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) {
+          return vn_error(physical_dev->instance,

@@ -19,9 +19,10 @@ buffer in a texture that other Windows processes can open.
 - `weaselway.wulkan.enable` replaces dxgdrm with wulkan's kernel module and
   the Mesa fork with nixpkgs' own Mesa plus the patches in `patches/mesa`
   (`weaselway-mesa-wulkan`). Off is the default.
-- The Mesa patches are fixes for Zink that are not upstream yet, kept like the
-  compositors' (0013): Zink kept a deleted OpenGL program as long as one of
-  its shaders was still in use, and contexts that share programs raced. A
+- The Mesa patches are not upstream yet and are kept like the compositors'
+  (0013). Zink kept a deleted OpenGL program as long as one of its shaders was
+  still in use, and contexts that share programs raced. Venus could not share
+  semaphores and images as `OPAQUE_FD`, which Chromium needs for WebGPU. A
   nixpkgs whose Mesa has no series does not evaluate with wulkan enabled.
 - No Linux program loads the Windows drivers then. The driver libraries, the
   libraries they need (OpenSSL among them) and `LD_LIBRARY_PATH` are left out.
