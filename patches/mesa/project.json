@@ -37,6 +37,12 @@
       "subject": "zink: fix use-after-free of batch states during screen destruction",
       "why": "only upstream main has d22c98ea1f8, which brought the bug",
       "since": "27.0"
+    },
+    {
+      "subject": "venus: support OPAQUE_FD binary semaphores"
+    },
+    {
+      "subject": "venus: let the renderer decide on OPAQUE_FD images without a modifier"
     }
   ],
   "skips": []

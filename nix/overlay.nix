@@ -106,8 +106,8 @@ in
     postFixup = builtins.replaceStrings [ " $opencl/lib/libRusticlOpenCL.so" ] [ "" ] old.postFixup;
   });
 
-  # The Mesa for weaselway.wulkan: nixpkgs' own with our Zink fixes. The fork
-  # above is about d3d12, which wulkan does without.
+  # The Mesa for weaselway.wulkan: nixpkgs' own with our fixes to Zink and
+  # Venus. The fork above is about d3d12, which wulkan does without.
   weaselway-mesa-wulkan = prev.mesa.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ seriesPatches "mesa" old.version;
   });

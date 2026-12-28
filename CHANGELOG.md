@@ -39,6 +39,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   not work with it. It uses nixpkgs' Mesa with fixes for Zink
   (OpenGL on Vulkan): deleted OpenGL programs no longer stay in memory, and
   programs with several OpenGL contexts no longer crash now and then.
+  Fixes for Mesa's Vulkan driver Venus let Chromium use the GPU for WebGPU if
+  you start it with `--use-angle=vulkan` and
+  `--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE`.
   `weaselway.copyTo` also applies to `wulkan-host.exe`, its Windows program.
 - The viewer's stats overlay (`/sdl-show-stats`) shows when each frame was
   ready, against the refresh of the monitor it was for, instead of the time

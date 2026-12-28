@@ -476,7 +476,7 @@ lock or screen off in the desktop, see [ADR 0038](docs/adr/0038-session-inhibito
 - Verified on an Intel HD 630: `eglinfo` reports `D3D12 (Intel(R) HD Graphics 630)`.
 
 - `weaselway.wulkan.enable` uses `weaselway-mesa-wulkan`, which is nixpkgs' Mesa with the Zink
-  fixes in [patches/mesa](patches/README.md), and sets the variables that select Zink, Venus and
+  and Venus fixes in [patches/mesa](patches/README.md), and sets the variables that select Zink, Venus and
   GTK's Vulkan renderer. Only `wulkan-host.exe` loads the Windows drivers then, so
   `wsl.useWindowsDriver`, `wslDriverCompat` and `LD_LIBRARY_PATH` are left out.
   It adds the services `wulkand`, which holds the memory shared with Windows, and `wulkan-host`,
