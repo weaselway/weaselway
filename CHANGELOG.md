@@ -27,6 +27,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   the fix.
 - The images build the viewer on FreeRDP 3.35.0 instead of 3.34.1. The
   installer still downloads viewer v1.9.1, which is built on 3.34.1.
+- The installer on Arch works again with FreeRDP 3.35.0. That version needs
+  no weaselway patch, and the installer then did not install FreeRDP at all,
+  so weaselwayd did not build.
 - The option `weaselway.viewer.copyTo` is now called `weaselway.copyTo`. The
   old name still works, and `nixos-rebuild` warns about it.
 

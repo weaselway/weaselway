@@ -1061,8 +1061,8 @@ class Arch(Distro):
     name = "Arch Linux"
     # Arch's FreeRDP links FFmpeg, so it needs the PCM patch.
     freerdp_uses_ffmpeg = True
-    # freerdp is not listed: the patched package is built from Arch's PKGBUILD,
-    # and asking for the repository's would replace it.
+    # freerdp is not listed: build_patched installs it, and asking for the
+    # repository's here would replace a patched one.
     base_packages = (
         "pipewire", "pipewire-pulse", "wireplumber", "upower", "glib2", "libpng", "libdrm", "libglvnd", "mesa",
         "vulkan-dzn", "vulkan-swrast", "wayland", "wayland-protocols", "vulkan-icd-loader", "mesa-utils", "vulkan-tools", "libva",
@@ -1128,8 +1128,9 @@ class Arch(Distro):
         version = srcinfo["pkgver"]
         patches, digest = weaselway_changes(package, version)
         if not patches and package != "mesa":
-            # The repository's package then replaces an earlier rebuild.
             print(f"{package} {version} needs no weaselway patch")
+            # Replaces an earlier rebuild, and freerdp is not in base_packages.
+            sudo("pacman", "-S", "--needed", "--noconfirm", package)
             self.stamp(package).unlink(missing_ok=True)
             return []
         # A sub-release above the repository's, so an upgrade does not replace
