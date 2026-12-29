@@ -231,19 +231,20 @@ run `kscreen-doctor --dpms on` and log in.
 
 **Hyprland** starts through `ww-start-session custom`, which runs
 `/usr/local/bin/custom-weaselway-session`. The script writes that file unless
-you already have one of your own. It points Hyprland at dxgdrm's card, since
-`card0` belongs to WSL's vgem (a virtual graphics device that cannot render).
+you already have one of your own. It points Hyprland at dxgdrm's card (with
+`--venus`, wulkan's), since `card0` belongs to WSL's vgem (a virtual graphics
+device that cannot render).
 Hyprland's default configuration opens kitty with Super+Q.
 
 **niri** starts through `ww-start-session custom` too, and needs no patched
 package. The script writes `/etc/niri/config.kdl`: niri's default
-configuration with dxgdrm's render node as the GPU. niri reads that file
-only while `~/.config/niri/config.kdl` does not exist. To change the
-configuration, copy the file there. If you have a configuration of your own,
-add the `debug` block from the end of `/etc/niri/config.kdl` to it. Super+T
-opens alacritty. Start the viewer with `ww-start-viewer /sdl-draw-cursor`, or
-some cursors, such as the resize arrows, show a few pixels off (see the
-[limitations](../README.md#limitations)).
+configuration with dxgdrm's (with `--venus`, wulkan's) render node as the
+GPU. niri reads that file only while `~/.config/niri/config.kdl` does not
+exist. To change the configuration, copy the file there. If you have a
+configuration of your own, add the `debug` block from the end of
+`/etc/niri/config.kdl` to it. Super+T opens alacritty. Start the viewer with
+`ww-start-viewer /sdl-draw-cursor`, or some cursors, such as the resize
+arrows, show a few pixels off (see the [limitations](../README.md#limitations)).
 
 ## Patched packages
 
@@ -350,6 +351,10 @@ here, which takes about 15 minutes.
 Give `--venus` on every run: a run without it switches the distro back to
 d3d12. Give `--flatpak` then too, or the Flatpak apps keep the wulkan
 extension. Only one running distro at a time can use wulkan.
+
+With Hyprland, add `hl.config({ cursor = { use_cpu_buffer = 1 } })` to your
+`hyprland.lua`. Without it, Hyprland draws the cursor into the picture and
+sends a frame for every mouse move.
 
 ## Bluetooth
 

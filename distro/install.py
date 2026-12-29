@@ -1619,6 +1619,11 @@ def install_configuration(options: Options) -> None:
         'KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660"\n',
     )
     sudo("usermod", "-aG", "render,video,input", user)
+    links = "/etc/udev/rules.d/70-weaselway-wulkan.rules"
+    if options.venus:
+        write_root(links, f"# {MARKER}.\n{WULKAN_LINKS_RULE}")
+    else:
+        sudo("rm", "-f", links)
 
     # Loads dxgdrm or wulkan, evdev, uinput and vhci_hcd, takes /tmp/.X11-unix back from
     # WSLg and mounts WSLg's shared memory, once per boot. It also gives the
@@ -1681,9 +1686,9 @@ def install_configuration(options: Options) -> None:
         for unit, content in wulkan_units().items():
             write_root(f"/etc/systemd/system/{unit}", content)
     if options.desktop in CUSTOM_SESSIONS:
-        install_custom_session(options.desktop)
+        install_custom_session(options.desktop, options.venus)
     if options.desktop is Desktop.NIRI:
-        install_niri_config()
+        install_niri_config(options.venus)
 
     sudo("systemctl", "daemon-reload")
     sudo("udevadm", "control", "--reload")
@@ -1734,13 +1739,31 @@ def wulkan_units() -> dict[str, str]:
     }
 
 
+# Links with fixed names to wulkan's device: the number in its by-path names
+# can change, and niri's config takes no pattern.
+WULKAN_LINKS_RULE: Final = (
+    'SUBSYSTEM=="drm", KERNEL=="card*", KERNELS=="wulkan.*", SYMLINK+="dri/weaselway-card"\n'
+    'SUBSYSTEM=="drm", KERNEL=="renderD*", KERNELS=="wulkan.*", SYMLINK+="dri/weaselway-render"\n'
+)
+
+
+def drm_device(node: str, venus: bool) -> str:
+    """The path of the GPU's card or render node, for a compositor's settings.
+
+    Not card0: from kernel 6.18.54.1 on that is WSL's vgem.
+
+    >>> drm_device("card", False), drm_device("render", True)
+    ('/dev/dri/by-path/platform-dxgdrm-card', '/dev/dri/weaselway-render')
+    """
+    return f"/dev/dri/weaselway-{node}" if venus else f"/dev/dri/by-path/platform-dxgdrm-{node}"
+
+
 # What custom-weaselway-session runs for the desktops without a session of
 # their own in ww-start-session.
 CUSTOM_SESSIONS: Final[Mapping[Desktop, str]] = {
     Desktop.HYPRLAND: (
         "export XDG_CURRENT_DESKTOP=Hyprland\n"
-        "# dxgdrm, not card0: from kernel 6.18.54.1 on card0 is WSL's vgem.\n"
-        "export AQ_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card\n"
+        "export AQ_DRM_DEVICES={card}\n"
         'exec Hyprland "$@"\n'
     ),
     # The GPU is in /etc/niri/config.kdl, see install_niri_config.
@@ -1748,7 +1771,7 @@ CUSTOM_SESSIONS: Final[Mapping[Desktop, str]] = {
 }
 
 
-def install_custom_session(desktop: Desktop) -> None:
+def install_custom_session(desktop: Desktop, venus: bool) -> None:
     # ww-start-session custom runs custom-weaselway-session. Keep one the user
     # wrote.
     path = Path("/usr/local/bin/custom-weaselway-session")
@@ -1757,15 +1780,15 @@ def install_custom_session(desktop: Desktop) -> None:
         return
     write_root(
         path,
-        f"#!/bin/sh\n# {MARKER}: {desktop} for `ww-start-session custom`.\n{CUSTOM_SESSIONS[desktop]}",
+        f"#!/bin/sh\n# {MARKER}: {desktop} for `ww-start-session custom`.\n"
+        + CUSTOM_SESSIONS[desktop].format(card=drm_device("card", venus)),
         0o755,
     )
 
 
-def install_niri_config() -> None:
+def install_niri_config(venus: bool) -> None:
     # niri reads /etc/niri/config.kdl while ~/.config/niri/config.kdl does not
-    # exist: niri's default config, with dxgdrm's render node instead of card0,
-    # which is WSL's vgem.
+    # exist: niri's default config, with the GPU's render node instead of card0.
     path = Path("/etc/niri/config.kdl")
     if path.exists() and MARKER not in path.read_text(errors="replace"):
         print(f"warning: keeping your {path}; it needs the render-drm-device of README.md", file=sys.stderr)
@@ -1773,14 +1796,15 @@ def install_niri_config() -> None:
     default = Path("/usr/share/doc/niri/default-config.kdl")
     if not default.exists():
         die(f"niri's package has no {default}")
+    device = drm_device("render", venus)
     write_root(
         path,
         f"// {MARKER}: niri's default config and the GPU for weaselway.\n"
         f"// Copy it to ~/.config/niri/config.kdl to change it.\n{default.read_text()}\n"
-        'debug {\n    render-drm-device "/dev/dri/by-path/platform-dxgdrm-render"\n}\n',
+        f'debug {{\n    render-drm-device "{device}"\n}}\n',
     )
     user = Path.home() / ".config" / "niri" / "config.kdl"
-    if user.exists() and "render-drm-device" not in user.read_text(errors="replace"):
+    if user.exists() and device not in user.read_text(errors="replace"):
         print(f"warning: niri reads your {user}, not {path}; add the debug block from {path}", file=sys.stderr)
 
 
