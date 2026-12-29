@@ -8,7 +8,9 @@ release they led to. Weekly nixpkgs updates are not listed.
 - The images are built on NixOS 26.11 instead of 26.05. An installed image
   moves to 26.11 with its next `nix flake update`; leave
   `system.stateVersion` in `/etc/nixos/configuration.nix` as it is. This
-  brings GNOME 51, Plasma 6.8 and Mesa 26.3.3.
+  brings GNOME 51, Plasma 6.8 and Mesa 26.3.3. For this update, run
+  `sudo env -u LD_LIBRARY_PATH nixos-rebuild switch`: without `env -u`,
+  it stops with ``version `OPENSSL_3.6.0' not found``.
 - weaselway no longer builds on NixOS 26.05: a system with a nixpkgs of its
   own needs one with Mesa 26.3 or newer.
 - The installer on Arch builds Mesa 26.3.3 instead of 26.3.2, with the same

@@ -697,6 +697,18 @@ This updates weaselway together with nixpkgs, NixOS-WSL, Mesa, the kernel
 module, weaselwayd and the viewer, to versions that were built and tested
 together.
 
+The first update of a system built on NixOS 26.05 (weaselway v1.14.1 or
+older) needs one more word, or `nixos-rebuild` stops with
+``version `OPENSSL_3.6.0' not found``:
+
+```sh
+sudo env -u LD_LIBRARY_PATH nixos-rebuild switch
+```
+
+The running system's OpenSSL, which `LD_LIBRARY_PATH` points at for the
+Windows drivers, does not fit the new system's programs. Later updates use
+the normal command.
+
 After a rebuild, restart the session so that it uses the new Mesa:
 `ww-start-session stop`, then `ww-start-session`. If the kernel module
 changed, run `wsl --shutdown` instead.
