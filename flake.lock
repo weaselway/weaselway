@@ -48,14 +48,14 @@
       "locked": {
         "lastModified": 1798491900,
         "narHash": "sha256-OoJ/j0fQl1dr6QYf93LvT95FQ25R7moFSvz0UjTQbsc=",
-        "ref": "weaselway/wulkan",
+        "ref": "main",
         "rev": "034ed73ef35499ffadcada1f4bb2cecdc08236ab",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/weaselway/freerdp"
       },
       "original": {
-        "ref": "weaselway/wulkan",
+        "ref": "main",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/weaselway/freerdp"

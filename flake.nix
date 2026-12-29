@@ -26,9 +26,8 @@
     # The Windows viewer. git, not a tarball: its .gitattributes has eol=
     # rules, which Nix versions apply differently to GitHub tarballs, breaking
     # the hash. The mesa fork is fetched in nix/overlay.nix.
-    # shortcut: this branch uses freerdp's wulkan branch. Back to main before a merge.
     freerdp = {
-      url = "git+https://github.com/weaselway/freerdp?ref=weaselway/wulkan&shallow=1";
+      url = "git+https://github.com/weaselway/freerdp?ref=main&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
