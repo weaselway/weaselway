@@ -17,6 +17,7 @@ lets the distro update the held packages first.
 from __future__ import annotations
 
 import argparse
+import configparser
 import enum
 import hashlib
 import json
@@ -41,6 +42,29 @@ from typing import ClassVar, Final, NoReturn
 # The versions the NixOS image ships (flake.lock, nix/overlay.nix).
 DXGDRM_VERSION: Final = "v1.7.0"
 VIEWER_VERSION: Final = "v1.10.0"
+# wulkan's modules, wulkand and wulkan-host.exe, for --venus.
+WULKAN_VERSION: Final = "v0.1.0"
+
+# MiB of the memory for buffers that the CPU can map, which wulkand takes from
+# Windows: weaselway.wulkan.poolSize of the NixOS image.
+WULKAN_POOL: Final = 2048
+# Mesa on wulkan's device, as wulkanEnv in nix/module.nix: Venus for Vulkan,
+# and Zink on it for OpenGL.
+VENUS_ENV: Final = {
+    "WEASELWAY_KMOD": "wulkan",
+    # Debian's Mesa packages leave the architecture out of the name.
+    "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/virtio_icd.json",
+    # Mesa's own choice for a virtio_gpu device is virgl.
+    "MESA_LOADER_DRIVER_OVERRIDE": "zink",
+    "GALLIUM_DRIVER": "zink",
+    "ZINK_DEBUG": "flushsync",
+    # The kernel waits for a frame on the GPU, not the client on the CPU.
+    "venus_implicit_fencing": "true",
+    # No video decoding: d3d12's would work on another device.
+    "LIBVA_DRIVER_NAME": "none",
+    # GTK's own default. 10-weaselway.conf sets gl because of dzn.
+    "GSK_RENDERER": "vulkan",
+}
 
 # The runtime branches the Flatpak GL extension is built for; apps on other
 # branches get the runtime's own Mesa.
@@ -198,6 +222,12 @@ class Options:
     usbip_devices: tuple[str, ...] | None
     # The WSL kernel release the modules are for.
     kernel: str
+    venus: bool = False
+
+    @property
+    def driver(self) -> str:
+        """The kernel module with the display, and the name of its directory in PREFIX."""
+        return "wulkan" if self.venus else "dxgdrm"
 
 
 def ask(question: str, choices: Sequence[str], default: str) -> str:
@@ -237,6 +267,12 @@ def make_parser() -> argparse.ArgumentParser:
         epilog="Options that are not given are asked for interactively.",
     )
     parser.add_argument("--desktop", choices=[d.value for d in Desktop], help="the desktop to install")
+    parser.add_argument(
+        "--venus",
+        action="store_true",
+        help="render with the Windows Vulkan driver through wulkan (Mesa's Venus and Zink) instead of d3d12; "
+        "Ubuntu on x86_64 only",
+    )
     parser.add_argument(
         "--flatpak",
         action=argparse.BooleanOptionalAction,
@@ -309,6 +345,7 @@ def complete_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         leave_idle_to_windows=args.leave_idle_to_windows,
         usbip_devices=args.usbip_devices,
         kernel=args.ci_kernel or os.uname().release,
+        venus=args.venus,
     )
 
 
@@ -366,6 +403,8 @@ MESA_REVS: Final[Mapping[Version, str]] = {
     (26, 2): "e707f5950798d1f3afe460f76bb91e5234446c45",  # branch mesa-26.2.8-wsl
     (26, 3): "9b24873c936b6aa582b809339ff0df4fe372fe79",  # branch mesa-26.3.3-wsl
 }
+# The release of MESA_REVS that --venus builds: wulkan needs 26.3 or newer.
+MESA_VENUS_VERSION: Final = "26.3.3"
 # Bump when the changes to the distros' Mesa packaging change, so that
 # existing installs rebuild Mesa.
 MESA_PACKAGING: Final = 2
@@ -448,13 +487,21 @@ def mesa_rev(version: str) -> str:
     return rev
 
 
-def weaselway_changes(package: str, version: str) -> tuple[list[Path], str]:
+def weaselway_changes(package: str, version: str, venus: bool = False) -> tuple[list[Path], str]:
     """The patches for a package version, and a digest of what weaselway changes.
 
-    Mesa gets no patches: its source is replaced with the fork's.
+    Mesa's source is replaced with the fork's, which has the fixes for d3d12;
+    those for Venus and Zink are patches.
+
+    >>> [len(weaselway_changes("mesa", "26.3.3-0", venus)[0]) for venus in (False, True)]
+    [0, 7]
     """
     if package == "mesa":
-        return [], f"{mesa_rev(version)[:16]}.{MESA_PACKAGING}"
+        digest = f"{mesa_rev(version)[:16]}.{MESA_PACKAGING}"
+        if not venus:
+            return [], digest
+        patches = backport_patches(package, version)
+        return patches, f"{digest}.{patch_digest(patches)}"
     patches = backport_patches(package, version)
     return patches, patch_digest(patches)
 
@@ -491,7 +538,7 @@ def mesa_tarball(rev: str, path: Path, prefix: str) -> None:
     run("git", "-C", source, "-c", "tar.tar.xz.command=xz -T0 -c", "archive", f"--prefix={prefix}/", "-o", path, rev)
 
 
-def trim_debian_rules(rules: str) -> str:
+def trim_debian_rules(rules: str, venus: bool = False) -> str:
     r"""Debian's and Ubuntu's debian/rules for Mesa, for weaselway's drivers only.
 
     The rules move each driver's drirc file in a loop that only fails on the
@@ -511,16 +558,20 @@ def trim_debian_rules(rules: str) -> str:
       -Dbuild-tests=false \
     <BLANKLINE>
     """
+    vulkan = [*MESA_VULKAN_DRIVERS, *(["virtio"] if venus else [])]
     drivers = (
         "# weaselway: only the drivers for WSL.\n"
         f"GALLIUM_DRIVERS = {' '.join(MESA_GALLIUM_DRIVERS)}\n"
         "GALLIUM_DEFAULTS = d3d12 zink\n"
-        f"VULKAN_DRIVERS = {' '.join(MESA_VULKAN_DRIVERS)}\n"
-        "VULKAN_DEFAULTS = lavapipe dzn\n"
+        f"VULKAN_DRIVERS = {' '.join(vulkan)}\n"
+        f"VULKAN_DEFAULTS = lavapipe dzn{' venus' if venus else ''}\n"
         "confflags_GALLIUM := $(filter-out -Dgallium-rusticl=true,$(confflags_GALLIUM))\n"
         # arm64 turns it on, for NPU drivers that are not built.
         "confflags_TEFLON = -Dteflon=false\n"
     )
+    if venus:
+        # Gone in Mesa 26.3, which is newer than Ubuntu 26.10's packaging.
+        drivers += "VULKAN_LAYERS := $(filter-out anti-lag,$(VULKAN_LAYERS))\n"
     what = "Mesa's debian/rules"
     rules = substitute(r"^empty:=\n", lambda match: drivers + match.group(), rules, what, count=1)
     # Ubuntu builds without GLES 1. Then no EGL config has EGL_OPENGL_ES_BIT,
@@ -793,9 +844,11 @@ class Distro(ABC):
 
 
 def change_summary(package: str, version: str, patches: Sequence[Path]) -> str:
+    names = ", ".join(p.name for p in patches)
     if package == "mesa":
-        return f"source from the Mesa fork at {mesa_rev(version)[:12]}, WSL drivers only"
-    return ", ".join(p.name for p in patches)
+        source = f"source from the Mesa fork at {mesa_rev(version)[:12]}, WSL drivers only"
+        return f"{source}, {names}" if names else source
+    return names
 
 
 class Ubuntu(Distro):
@@ -856,10 +909,10 @@ class Ubuntu(Distro):
         self.apt_get("install", "-y", *self.packages(options))
 
     @staticmethod
-    def trim_mesa(tree: Path) -> None:
+    def trim_mesa(tree: Path, venus: bool) -> None:
         debian = tree / "debian"
         rules = debian / "rules"
-        rules.write_text(trim_debian_rules(rules.read_text()))
+        rules.write_text(trim_debian_rules(rules.read_text(), venus))
         # The fork has the fixes Ubuntu picked from upstream.
         series = debian / "patches" / "series"
         if series.exists():
@@ -881,7 +934,11 @@ class Ubuntu(Distro):
         if not match:
             die(f"{dsc.name} has no version")
         version = match.group(1)
-        patches, digest = weaselway_changes(package, version)
+        # wulkan needs a newer Mesa than Ubuntu's: the fork's release in Ubuntu's packaging.
+        newer_mesa = package == "mesa" and options.venus
+        if newer_mesa:
+            version = f"{MESA_VENUS_VERSION}-0"
+        patches, digest = weaselway_changes(package, version, options.venus)
         target = f"{version}+weaselway1"
         key = f"{target} {digest}"
 
@@ -896,7 +953,14 @@ class Ubuntu(Distro):
         if current is not None:
             return current
 
-        if package == "mesa":
+        if newer_mesa:
+            # A binary build does not need the source package's orig tarball.
+            mesa_tarball(mesa_rev(version), work / "fork.tar.xz", "mesa")
+            run("tar", "-xf", "fork.tar.xz", cwd=work)
+            (debian,) = work.glob("*.debian.tar.xz")
+            run("tar", "-xf", debian, "-C", "mesa", cwd=work)
+            fetch_venus_protocol(work / "mesa")
+        elif package == "mesa":
             (orig,) = work.glob("*.orig.tar.xz")
             mesa_tarball(mesa_rev(version), orig, "mesa")
             # --no-check: the tarball no longer has the checksum in the .dsc.
@@ -905,7 +969,7 @@ class Ubuntu(Distro):
             run("dpkg-source", "-x", dsc.name, cwd=work)
         (tree,) = [d for d in work.iterdir() if d.is_dir()]
         if package == "mesa":
-            self.trim_mesa(tree)
+            self.trim_mesa(tree, options.venus)
         for patch in patches:
             run("patch", "-p1", "-i", patch, cwd=tree)
         distribution = output("dpkg-parsechangelog", "-S", "Distribution", cwd=tree)
@@ -1232,6 +1296,17 @@ def mesa_flags(prefix: str, quick_build: bool) -> list[str]:
     return flags
 
 
+def fetch_venus_protocol(mesa: Path) -> None:
+    """Puts the Venus driver's subproject in place: Debian's build may not download it."""
+    wrap = configparser.ConfigParser()
+    wrap.read(mesa / "subprojects" / "venus-protocol.wrap")
+    git = wrap["wrap-git"]
+    target = mesa / "subprojects" / git["directory"]
+    # git clean keeps a repository inside another one.
+    shutil.rmtree(target, ignore_errors=True)
+    run("git", "clone", "-q", "--depth", "1", "--branch", git["revision"], git["url"], target)
+
+
 def fetch_mesa(rev: str) -> Path:
     source = BUILD / "mesa"
     if not (source / ".git").exists():
@@ -1239,6 +1314,7 @@ def fetch_mesa(rev: str) -> Path:
         run("git", "-C", source, "remote", "add", "origin", "https://github.com/weaselway/mesa.git")
     run("git", "-C", source, "fetch", "-q", "--depth", "1", "origin", rev)
     run("git", "-C", source, "checkout", "-q", "--force", "FETCH_HEAD")
+    run("git", "-C", source, "clean", "-qdfx")
     return source
 
 
@@ -1274,6 +1350,9 @@ if [ -f "${OUT}/mesa-build/build.ninja" ]; then
 else
     meson setup "${OUT}/mesa-build" "${SRC}" "$@"
 fi
+# Mesa 26.3 downloads a wayland-protocols newer than the SDK's, which fails the
+# SDK's wayland-scanner --strict. compile configures again after this.
+find "${SRC}/subprojects" -path '*/include/wayland-protocols/meson.build' -exec sed -i "/'--strict'/d" {} +
 meson compile -C "${OUT}/mesa-build" -j "${JOBS}"
 DESTDIR="${OUT}/dest" meson install -C "${OUT}/mesa-build" --no-rebuild --quiet
 
@@ -1287,18 +1366,29 @@ make -s -j"${JOBS}" LT_VERSION=2:0:0
 FLATPAK_GL_PREFIX: Final = f"/usr/lib/{MACHINE}-linux-gnu/GL/host"
 
 
+def fetch_flatpak_mesa(venus: bool) -> Path:
+    if not venus:
+        return fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES])
+    source = fetch_mesa(mesa_rev(MESA_VENUS_VERSION))
+    for patch in weaselway_changes("mesa", MESA_VENUS_VERSION, venus=True)[0]:
+        run("patch", "-p1", "-i", patch, cwd=source)
+    fetch_venus_protocol(source)
+    return source
+
+
 def install_flatpak_extensions(options: Options) -> None:
-    tarballs = download_flatpak_tarballs()
+    # CI builds the extension for d3d12 only.
+    tarballs = None if options.venus else download_flatpak_tarballs()
     step(f"{'Installing' if tarballs else 'Building'} the Flatpak GL extension for {', '.join(FLATPAK_BRANCHES)}")
     # Flatpak apps bring their own Mesa, without d3d12. This builds ours in the
     # SDK of each runtime branch, against its libraries, and installs it as an
     # unmaintained extension, which Flatpak prefers over the runtime's
     # GL.default. Apps see the one for their runtime's branch. prep-session.sh
     # gives it /dev/dxg and WSL's libraries at boot.
-    source = None if tarballs else fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES])
+    source = None if tarballs else fetch_flatpak_mesa(options.venus)
     for branch in FLATPAK_BRANCHES:
         if source:
-            stage = build_flatpak_extension(source, branch, options.jobs, options.quick_build)
+            stage = build_flatpak_extension(source, branch, options.jobs, options.quick_build, options.venus)
         else:
             assert tarballs
             stage = BUILD / f"flatpak-{branch}" / "stage"
@@ -1384,7 +1474,7 @@ def build_flatpak_tarball(branch: str, jobs: int, quick_build: bool) -> None:
     print(tarball)
 
 
-def build_flatpak_extension(source: Path, branch: str, jobs: int, quick_build: bool) -> Path:
+def build_flatpak_extension(source: Path, branch: str, jobs: int, quick_build: bool, venus: bool = False) -> Path:
     """Builds Mesa in the SDK of a runtime branch; returns the extension's files."""
     sudo("flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
     sudo("flatpak", "install", "-y", "--noninteractive", "--or-update", "flathub", f"org.freedesktop.Sdk//{branch}")
@@ -1397,9 +1487,10 @@ def build_flatpak_extension(source: Path, branch: str, jobs: int, quick_build: b
 
     # Only the drivers for WSL, and without LLVM,
     # which the SDK only has as an extension: softpipe instead of llvmpipe.
+    # For venus d3d12 stays for VA-API's build, but not dzn, which would offer a second device.
     flags = mesa_flags(FLATPAK_GL_PREFIX, quick_build) + [
-        "-Dgallium-drivers=d3d12,softpipe",
-        "-Dvulkan-drivers=microsoft-experimental",
+        f"-Dgallium-drivers=d3d12,softpipe{',zink' if venus else ''}",
+        f"-Dvulkan-drivers={'virtio' if venus else 'microsoft-experimental'}",
         "-Dllvm=disabled",
     ]
     out = BUILD / f"flatpak-{branch}"
@@ -1442,11 +1533,15 @@ def install_weaselwayd() -> None:
 
 
 def install_releases(options: Options) -> None:
-    step("Installing dxgdrm and the viewer")
-    sudo("rm", "-rf", PREFIX / "dxgdrm" / "lib" / "modules" / options.kernel)
-    sudo("mkdir", "-p", PREFIX / "dxgdrm")
-    sudo("tar", "-C", PREFIX / "dxgdrm", "-xzf", BUILD / "dxgdrm.tar.gz")
-    sudo("install", "-m644", PREFIX / "dxgdrm/lib/udev/rules.d/99-dxgdrm.rules", "/etc/udev/rules.d/")
+    driver = options.driver
+    step(f"Installing {driver} and the viewer")
+    sudo("rm", "-rf", PREFIX / driver / "lib" / "modules" / options.kernel)
+    sudo("mkdir", "-p", PREFIX / driver)
+    sudo("tar", "-C", PREFIX / driver, "-xzf", BUILD / f"{driver}.tar.gz")
+    sudo("install", "-m644", PREFIX / driver / f"lib/udev/rules.d/99-{driver}.rules", "/etc/udev/rules.d/")
+    if options.venus:
+        for program in ("wulkand", "wulkan-host.exe"):
+            sudo("install", "-D", "-m755", BUILD / program, PREFIX / driver / "bin" / program)
 
     viewer = BUILD / "viewer.zip"
     url = (
@@ -1492,20 +1587,31 @@ def install_configuration(options: Options) -> None:
     # Login shells: WSL points PULSE_SERVER at WSLg's PulseAudio, which would
     # hide PipeWire, and ww-start-viewer needs to know where the viewer is.
     viewer = f"{PREFIX}/viewer/sdl-freerdp.exe"
+    env = VENUS_ENV if options.venus else {}
+    exports = "".join(f"export {name}={value}\n" for name, value in env.items())
     write_root(
         "/etc/profile.d/weaselway.sh",
-        f"# {MARKER}.\nunset PULSE_SERVER\n"
+        f"# {MARKER}.\nunset PULSE_SERVER\n{exports}"
         f'export WEASELWAY_VIEWER="${{WEASELWAY_VIEWER:-{viewer}}}"\n'
         f'export WEASELWAY_DEFAULT_SESSION="${{WEASELWAY_DEFAULT_SESSION:-{session}}}"\n',
     )
     # fish, CachyOS's user shell, does not read /etc/profile.d.
     if shutil.which("fish"):
+        fish_exports = "".join(f"set -gx {name} {value}\n" for name, value in env.items())
         write_root(
             "/etc/fish/conf.d/weaselway.fish",
             f"# {MARKER}.\nset -e PULSE_SERVER\n"
+            f"{fish_exports}"
             f"set -q WEASELWAY_VIEWER; or set -gx WEASELWAY_VIEWER {viewer}\n"
             f"set -q WEASELWAY_DEFAULT_SESSION; or set -gx WEASELWAY_DEFAULT_SESSION {session}\n",
         )
+
+    # After 10-weaselway.conf, whose driver variables it replaces.
+    environment = "/etc/environment.d/15-weaselway-wulkan.conf"
+    if env:
+        write_root(environment, f"# {MARKER}.\n" + "".join(f"{name}={value}\n" for name, value in env.items()))
+    else:
+        sudo("rm", "-f", environment)
 
     # weaselwayd creates the viewer's input devices through uinput, as the user.
     write_root(
@@ -1514,7 +1620,7 @@ def install_configuration(options: Options) -> None:
     )
     sudo("usermod", "-aG", "render,video,input", user)
 
-    # Loads dxgdrm, evdev, uinput and vhci_hcd, takes /tmp/.X11-unix back from
+    # Loads dxgdrm or wulkan, evdev, uinput and vhci_hcd, takes /tmp/.X11-unix back from
     # WSLg and mounts WSLg's shared memory, once per boot. It also gives the
     # Flatpak GL extension /dev/dri/dxg and WSL's libraries.
     write_root(
@@ -1526,7 +1632,8 @@ def install_configuration(options: Options) -> None:
         "[Service]\n"
         "Type=oneshot\n"
         "RemainAfterExit=yes\n"
-        f"Environment=DXGDRM_ROOT={PREFIX}/dxgdrm\n"
+        f"Environment=DXGDRM_ROOT={PREFIX}/{options.driver}\n"
+        f"Environment=WEASELWAY_KMOD={options.driver}\n"
         f"ExecStart={PREFIX}/libexec/prep-session.sh\n\n"
         "[Install]\n"
         "WantedBy=multi-user.target\n",
@@ -1535,7 +1642,7 @@ def install_configuration(options: Options) -> None:
     # only opens DRM devices if it is loaded before logind starts.
     write_root(
         "/etc/systemd/system/modprobe@drm.service.d/weaselway.conf",
-        f"[Service]\nExecStart=\nExecStart=-modprobe -abq -d {PREFIX}/dxgdrm drm\n",
+        f"[Service]\nExecStart=\nExecStart=-modprobe -abq -d {PREFIX}/{options.driver} drm\n",
     )
     # Lets weaselwayd lower its nice value to -11, and KWin make its main and
     # commit threads SCHED_RR at priority 1.
@@ -1570,6 +1677,9 @@ def install_configuration(options: Options) -> None:
         "WantedBy=default.target\n",
     )
 
+    if options.venus:
+        for unit, content in wulkan_units().items():
+            write_root(f"/etc/systemd/system/{unit}", content)
     if options.desktop in CUSTOM_SESSIONS:
         install_custom_session(options.desktop)
     if options.desktop is Desktop.NIRI:
@@ -1578,6 +1688,11 @@ def install_configuration(options: Options) -> None:
     sudo("systemctl", "daemon-reload")
     sudo("udevadm", "control", "--reload")
     sudo("systemctl", "enable", "weaselway-prep.service")
+    for unit in wulkan_units():
+        if options.venus:
+            sudo("systemctl", "enable", unit)
+        elif Path(f"/etc/systemd/system/{unit}").exists():
+            sudo("systemctl", "disable", unit)
     sudo("systemctl", "--global", "enable", "weaselwayd.service")
     # WSL's unit links pulse/native in the runtime directory to WSLg's
     # PulseAudio, over pipewire-pulse's socket.
@@ -1594,6 +1709,29 @@ def install_configuration(options: Options) -> None:
     if display_manager.is_symlink():
         sudo("systemctl", "disable", "--now", display_manager.resolve().name)
         sudo("rm", "-f", str(display_manager))
+
+
+def wulkan_units() -> dict[str, str]:
+    """The system services for --venus, as in nix/module.nix."""
+    programs = PREFIX / "wulkan" / "bin"
+    service = "Restart=always\nRestartSec=1\n\n[Install]\nWantedBy=multi-user.target\n"
+    return {
+        # Has the memory for wulkan-host.exe and the connection to it, and
+        # brings up the DRM device for as long as that lasts.
+        "wulkand.service": "[Unit]\n"
+        "Description=wulkan's connection to Windows\n"
+        "After=weaselway-prep.service\n"
+        "Requires=weaselway-prep.service\n\n"
+        "[Service]\n"
+        f"ExecStart={programs}/wulkand {WULKAN_POOL}\n" + service,
+        # On Windows, through WSL interop. It ends with the connection.
+        "wulkan-host.service": "[Unit]\n"
+        "Description=wulkan's Vulkan renderer on Windows\n"
+        "After=wulkand.service\n"
+        "StartLimitIntervalSec=0\n\n"
+        "[Service]\n"
+        f"ExecStart=/bin/sh -c 'exec {programs}/wulkan-host.exe \"$$(wslinfo --vm-id -n)\"'\n" + service,
+    }
 
 
 # What custom-weaselway-session runs for the desktops without a session of
@@ -1759,13 +1897,25 @@ def install_usbip(options: Options) -> None:
 def download_releases(options: Options) -> None:
     # First, so that an unsupported kernel fails before anything is installed.
     kernel = options.kernel
-    step(f"Downloading dxgdrm {DXGDRM_VERSION} for {kernel}")
-    base = f"https://github.com/weaselway/dxgdrm/releases/download/{DXGDRM_VERSION}"
-    download(
-        f"{base}/dxgdrm-{ASSET_ARCH}-{kernel}.tar.gz",
-        BUILD / "dxgdrm.tar.gz",
-        f"dxgdrm {DXGDRM_VERSION} has no module for the kernel {kernel}",
-    )
+    if options.venus:
+        step(f"Downloading wulkan {WULKAN_VERSION} for {kernel}")
+        base = f"https://github.com/weaselway/wulkand/releases/download/{WULKAN_VERSION}"
+        download(
+            f"{base}/wulkan-{ASSET_ARCH}-{kernel}.tar.gz",
+            BUILD / "wulkan.tar.gz",
+            f"wulkan {WULKAN_VERSION} has no module for the kernel {kernel}",
+        )
+        for program in ("wulkand", "wulkan-host.exe"):
+            download(f"{base}/{program}", BUILD / program, f"wulkan {WULKAN_VERSION} has no {program}")
+    else:
+        step(f"Downloading dxgdrm {DXGDRM_VERSION} for {kernel}")
+        download(
+            f"https://github.com/weaselway/dxgdrm/releases/download/{DXGDRM_VERSION}/"
+            f"dxgdrm-{ASSET_ARCH}-{kernel}.tar.gz",
+            BUILD / "dxgdrm.tar.gz",
+            f"dxgdrm {DXGDRM_VERSION} has no module for the kernel {kernel}",
+        )
+    # weaselwayd builds against it for either driver.
     download(
         f"https://raw.githubusercontent.com/weaselway/dxgdrm/{DXGDRM_VERSION}/dxgdrm_drm.h",
         BUILD / "dxgdrm_drm.h",
@@ -1795,6 +1945,8 @@ def check_system(ci: bool) -> None:
 def install(options: Options, distro: Distro) -> None:
     if options.desktop not in distro.desktop_packages:
         die(f"{distro.name} has no {options.desktop.value} packages")
+    if options.venus and (not isinstance(distro, Ubuntu) or ARM64):
+        die("--venus works on Ubuntu on x86_64 only")
     BUILD.mkdir(parents=True, exist_ok=True)
     download_releases(options)
 

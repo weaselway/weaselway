@@ -111,6 +111,7 @@ command line instead:
 - `--desktop gnome|kde|hyprland|niri` picks the desktop.
 - `--flatpak` installs Mesa for Flatpak apps, see [Flatpak apps](#flatpak-apps).
   `--no-flatpak` skips it.
+- `--venus` sets up wulkan instead of d3d12, see [wulkan](#wulkan).
 - `--bluetooth` sets up Bluetooth adapters attached with usbipd, see
   [Bluetooth](#bluetooth). `--no-bluetooth` skips it.
 - `--usbip-devices 2357:0604,18d1:4eed` keeps these USB devices attached
@@ -328,6 +329,28 @@ runtime's Mesa, which renders on the CPU. Without LLVM in the SDK the
 extension has softpipe instead of llvmpipe as the CPU fallback, which is
 slow.
 
+## wulkan
+
+With `--venus`, the distro renders with the Windows Vulkan driver through
+[wulkan](https://github.com/weaselway/wulkand) instead of d3d12, as
+`weaselway.wulkan.enable` does on NixOS: Mesa's Venus driver for Vulkan, and
+Zink on it for OpenGL. It is experimental, tested on Ubuntu 26.10 with one
+Intel GPU, and needs x86_64. Video decoding on the GPU does not work with it.
+
+```sh
+./distro/install.py --venus
+```
+
+wulkan needs Mesa 26.3, so the script builds the Mesa fork's 26.3 release in
+Ubuntu's packaging. It downloads the wulkan kernel module, `wulkand` and
+`wulkan-host.exe` from GitHub releases. The services `wulkand` and
+`wulkan-host` run them. With `--flatpak` it builds the Flatpak extension
+here, which takes about 15 minutes.
+
+Give `--venus` on every run: a run without it switches the distro back to
+d3d12. Give `--flatpak` then too, or the Flatpak apps keep the wulkan
+extension. Only one running distro at a time can use wulkan.
+
 ## Bluetooth
 
 WSL's kernel has no rfkill (the kernel's switch for radios), and the desktops
@@ -344,7 +367,8 @@ are loaded already: `systemctl status weaselway-bluetooth` says so, and
 
 ## Updating
 
-Pull the repository and run the script again:
+Pull the repository and run the script again (with `--venus` if you set up
+wulkan):
 
 ```sh
 cd weaselway
