@@ -47,8 +47,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   you start it with `--use-angle=vulkan` and
   `--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE`.
   `weaselway.copyTo` also applies to `wulkan-host.exe`, its Windows program.
-- New installer option `--venus` (experimental, Ubuntu on x86_64, tested on
-  26.10): sets up wulkan instead of d3d12, including the Flatpak extension.
+- New installer option `--venus` (experimental, Ubuntu, Fedora and Arch on
+  x86_64, tested on Ubuntu 26.10, Fedora 45 and Arch): sets up wulkan instead
+  of d3d12, including the Flatpak extension.
 - The viewer's stats overlay (`/sdl-show-stats`) shows when each frame was
   ready, against the refresh of the monitor it was for, instead of the time
   between frames. It names the way the frames take to the screen, and shows

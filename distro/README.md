@@ -250,8 +250,8 @@ arrows, show a few pixels off (see the [limitations](../README.md#limitations)).
 
 The script rebuilds Mesa from the distro's own source package, with the
 source replaced by the branch of [weaselway's Mesa fork](https://github.com/weaselway/mesa)
-for the same release series: `mesa-26.2.8-wsl` for Mesa 26.2 (Ubuntu 26.04,
-Fedora 45) and `mesa-26.3.3-wsl` for Mesa 26.3 (Arch). The distro's own
+for the same release series: `mesa-26.2.8-wsl` for Mesa 26.2 (Ubuntu 26.04)
+and `mesa-26.3.3-wsl` for Mesa 26.3 (Fedora 45, Arch). The distro's own
 packaging builds it, with only the drivers for WSL: d3d12 and dzn on the GPU,
 llvmpipe and lavapipe without one, and zink. The fork already has the fixes
 the distros pick from upstream, so their Mesa patches are left out. When the
@@ -335,18 +335,19 @@ slow.
 With `--venus`, the distro renders with the Windows Vulkan driver through
 [wulkan](https://github.com/weaselway/wulkand) instead of d3d12, as
 `weaselway.wulkan.enable` does on NixOS: Mesa's Venus driver for Vulkan, and
-Zink on it for OpenGL. It is experimental, tested on Ubuntu 26.10 with one
-Intel GPU, and needs x86_64. Video decoding on the GPU does not work with it.
+Zink on it for OpenGL. It is experimental, tested on Ubuntu 26.10, Fedora 45
+and Arch with one Intel GPU, and needs x86_64. Video decoding on the GPU does
+not work with it.
 
 ```sh
 ./distro/install.py --venus
 ```
 
-wulkan needs Mesa 26.3, so the script builds the Mesa fork's 26.3 release in
-Ubuntu's packaging. It downloads the wulkan kernel module, `wulkand` and
-`wulkan-host.exe` from GitHub releases. The services `wulkand` and
-`wulkan-host` run them. With `--flatpak` it builds the Flatpak extension
-here, which takes about 15 minutes.
+wulkan needs Mesa 26.3. Fedora 45 and Arch have it; on Ubuntu the script
+builds the Mesa fork's 26.3 release in Ubuntu's packaging. It downloads the
+wulkan kernel module, `wulkand` and `wulkan-host.exe` from GitHub releases.
+The services `wulkand` and `wulkan-host` run them. With `--flatpak` it builds
+the Flatpak extension here, which takes about 15 minutes.
 
 Give `--venus` on every run: a run without it switches the distro back to
 d3d12. Give `--flatpak` then too, or the Flatpak apps keep the wulkan

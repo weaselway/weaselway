@@ -52,7 +52,7 @@ WULKAN_POOL: Final = 2048
 # and Zink on it for OpenGL.
 VENUS_ENV: Final = {
     "WEASELWAY_KMOD": "wulkan",
-    # Debian's Mesa packages leave the architecture out of the name.
+    # Fedora's has the architecture in the name, see install_configuration.
     "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/virtio_icd.json",
     # Mesa's own choice for a virtio_gpu device is virgl.
     "MESA_LOADER_DRIVER_OVERRIDE": "zink",
@@ -271,7 +271,7 @@ def make_parser() -> argparse.ArgumentParser:
         "--venus",
         action="store_true",
         help="render with the Windows Vulkan driver through wulkan (Mesa's Venus and Zink) instead of d3d12; "
-        "Ubuntu on x86_64 only",
+        "x86_64 only",
     )
     parser.add_argument(
         "--flatpak",
@@ -538,6 +538,10 @@ def mesa_tarball(rev: str, path: Path, prefix: str) -> None:
     run("git", "-C", source, "-c", "tar.tar.xz.command=xz -T0 -c", "archive", f"--prefix={prefix}/", "-o", path, rev)
 
 
+def vulkan_drivers(venus: bool) -> tuple[str, ...]:
+    return (*MESA_VULKAN_DRIVERS, "virtio") if venus else MESA_VULKAN_DRIVERS
+
+
 def trim_debian_rules(rules: str, venus: bool = False) -> str:
     r"""Debian's and Ubuntu's debian/rules for Mesa, for weaselway's drivers only.
 
@@ -558,12 +562,11 @@ def trim_debian_rules(rules: str, venus: bool = False) -> str:
       -Dbuild-tests=false \
     <BLANKLINE>
     """
-    vulkan = [*MESA_VULKAN_DRIVERS, *(["virtio"] if venus else [])]
     drivers = (
         "# weaselway: only the drivers for WSL.\n"
         f"GALLIUM_DRIVERS = {' '.join(MESA_GALLIUM_DRIVERS)}\n"
         "GALLIUM_DEFAULTS = d3d12 zink\n"
-        f"VULKAN_DRIVERS = {' '.join(vulkan)}\n"
+        f"VULKAN_DRIVERS = {' '.join(vulkan_drivers(venus))}\n"
         f"VULKAN_DEFAULTS = lavapipe dzn{' venus' if venus else ''}\n"
         "confflags_GALLIUM := $(filter-out -Dgallium-rusticl=true,$(confflags_GALLIUM))\n"
         # arm64 turns it on, for NPU drivers that are not built.
@@ -636,13 +639,13 @@ def spec_files_section(spec: str, package: str, files: str) -> str:
     return "".join([*lines[:start], header, files, "\n", *lines[end:]])
 
 
-def trim_mesa_spec(spec: str) -> str:
+def trim_mesa_spec(spec: str, venus: bool = False) -> str:
     r"""Fedora's mesa.spec, for weaselway's drivers only.
 
     %{?with_x:...} only asks whether a macro is defined, so turning something
     off means deleting the line that defines it.
 
-    >>> spec = ("%global with_d3d12 1\n%global with_opencl 1\nPatch1: x.patch\n"
+    >>> spec = ("%global with_d3d12 1\n%global with_virtio 1\n%global with_opencl 1\nPatch1: x.patch\n"
     ...         "  -Dgallium-drivers=llvmpipe,virgl \\\n  -Dvulkan-drivers=%{?vulkan_drivers} \\\n"
     ...         "%files dri-drivers\n/a\n%files vulkan-drivers\n/b\n")
     >>> print(trim_mesa_spec(spec))  # doctest: +ELLIPSIS
@@ -655,23 +658,29 @@ def trim_mesa_spec(spec: str) -> str:
     %files vulkan-drivers
     %{_libdir}/libvulkan_*.so
     ...
+    >>> with_venus = trim_mesa_spec(spec, venus=True)
+    >>> "with_virtio" in with_venus, "swrast,virtio " in with_venus, "00-venus-defaults.conf" in with_venus
+    (True, True, True)
     """
     what = "Fedora's mesa.spec"
-    keep = "|".join(FEDORA_MESA_KEEP)
+    # with_virtio also pulls in venus-protocol-devel.
+    keep = "|".join((*FEDORA_MESA_KEEP, *(["virtio"] if venus else [])))
     spec = substitute(rf"^%global with_(?!(?:{keep})\s)\w+\s.*\n", "", spec, what)
     # The fork has the fixes the distro picked from upstream.
     spec = re.sub(r"^Patch\d*:.*\n", "", spec, flags=re.MULTILINE)
     spec = meson_options(
         spec,
-        {"gallium-drivers": ",".join(MESA_GALLIUM_DRIVERS), "vulkan-drivers": ",".join(MESA_VULKAN_DRIVERS)},
+        {"gallium-drivers": ",".join(MESA_GALLIUM_DRIVERS), "vulkan-drivers": ",".join(vulkan_drivers(venus))},
         what,
     )
     for package, files in FEDORA_MESA_FILES.items():
+        if venus and package == "vulkan-drivers":
+            files += "%{_datadir}/drirc.d/00-venus-defaults.conf\n"
         spec = spec_files_section(spec, package, files)
     return spec
 
 
-def trim_pkgbuild(pkgbuild: str, integrity: Iterable[str]) -> str:
+def trim_pkgbuild(pkgbuild: str, integrity: Iterable[str], venus: bool = False) -> str:
     r"""Arch's mesa PKGBUILD, for weaselway's drivers only and the fork's source.
 
     >>> options = "-D gallium-drivers=all -D gallium-rusticl=true -D html-docs=enabled -D intel-rt=enabled"
@@ -685,12 +694,15 @@ def trim_pkgbuild(pkgbuild: str, integrity: Iterable[str]) -> str:
     ...
     b2sums[0]=SKIP
     <BLANKLINE>
+    >>> with_venus = trim_pkgbuild(options.replace(" -D", "\n-D") + "\n-D vulkan-drivers=amd\n", [], venus=True)
+    >>> "swrast,virtio\n" in with_venus, "vulkan-mesa-layers vulkan-virtio)" in with_venus
+    (True, True)
     """
     pkgbuild = meson_options(
         pkgbuild,
         {
             "gallium-drivers": ",".join(MESA_GALLIUM_DRIVERS),
-            "vulkan-drivers": ",".join(MESA_VULKAN_DRIVERS),
+            "vulkan-drivers": ",".join(vulkan_drivers(venus)),
             "gallium-rusticl": "false",
             "html-docs": "disabled",
             # Needs the Intel Vulkan driver.
@@ -705,7 +717,8 @@ def trim_pkgbuild(pkgbuild: str, integrity: Iterable[str]) -> str:
         pkgbuild
         + (
             "\n# weaselway: only the drivers for WSL, from the fork's source.\n"
-            "pkgname=(mesa vulkan-dzn vulkan-swrast vulkan-mesa-implicit-layers vulkan-mesa-layers)\n"
+            "pkgname=(mesa vulkan-dzn vulkan-swrast vulkan-mesa-implicit-layers vulkan-mesa-layers"
+            f"{' vulkan-virtio' if venus else ''})\n"
             "prepare() {\n"
             "  cd mesa-$_pkgver\n"
             '  echo "$_pkgver-arch$epoch.$pkgrel" >VERSION\n'
@@ -1057,7 +1070,7 @@ class Fedora(Distro):
         run("dnf", "download", "-q", "--source", f"--destdir={work}", package)
         (srpm,) = work.glob("*.src.rpm")
         version, release = output("rpm", "-qp", "--qf", "%{VERSION} %{RELEASE}", srpm).split()
-        patches, digest = weaselway_changes(package, version)
+        patches, digest = weaselway_changes(package, version, options.venus)
         target = f"{version}-{release}.weaselway1"
         key = f"{target} {digest}"
 
@@ -1079,7 +1092,7 @@ class Fedora(Distro):
         if package == "mesa":
             (tarball,) = (topdir / "SOURCES").glob("mesa-*.tar.xz")
             mesa_tarball(mesa_rev(version), tarball, tarball.name.removesuffix(".tar.xz"))
-            text = trim_mesa_spec(text)
+            text = trim_mesa_spec(text, options.venus)
         if patches:
             # %build starts in the unpacked source, after %prep.
             commands = "# weaselway\n" + "".join(f"patch -p1 -i {shlex.quote(str(p))}\n" for p in patches)
@@ -1190,7 +1203,7 @@ class Arch(Distro):
             # The first value, from pkgbase.
             srcinfo.setdefault(key, value)
         version = srcinfo["pkgver"]
-        patches, digest = weaselway_changes(package, version)
+        patches, digest = weaselway_changes(package, version, options.venus)
         if not patches and package != "mesa":
             print(f"{package} {version} needs no weaselway patch")
             # Replaces an earlier rebuild, and freerdp is not in base_packages.
@@ -1216,7 +1229,7 @@ class Arch(Distro):
             tarball = source.split("::")[0] if "::" in source else source.rsplit("/", 1)[-1]
             mesa_tarball(mesa_rev(version), work / tarball, tarball.removesuffix(".tar.xz"))
             sums = ("b2sums", "sha512sums", "sha384sums", "sha256sums", "sha224sums", "sha1sums", "md5sums", "cksums")
-            text = trim_pkgbuild(text, [key for key in sums if key in srcinfo])
+            text = trim_pkgbuild(text, [key for key in sums if key in srcinfo], options.venus)
         pkgbuild.write_text(text + f"\n# weaselway: {change_summary(package, version, patches)}\npkgrel={pkgrel}\n")
         conf = self.makepkg_conf(options)
         env = {**self.build_env(options), "PKGDEST": str(work)}
@@ -1233,6 +1246,8 @@ class Arch(Distro):
         run(*makepkg, "--noextract", "--nocheck", "--force", cwd=work, env=env)
 
         wanted = set(output("pacman", "-Qq").split()) | {package}
+        if package == "mesa" and options.venus:
+            wanted.add("vulkan-virtio")
         built = [p for p in sorted(work.glob("*.pkg.tar.*")) if not p.name.endswith(".sig")]
         files = {output("pacman", "-Qqp", p): p for p in built}
         files = {name: file for name, file in files.items() if name in wanted}
@@ -1587,7 +1602,12 @@ def install_configuration(options: Options) -> None:
     # Login shells: WSL points PULSE_SERVER at WSLg's PulseAudio, which would
     # hide PipeWire, and ww-start-viewer needs to know where the viewer is.
     viewer = f"{PREFIX}/viewer/sdl-freerdp.exe"
-    env = VENUS_ENV if options.venus else {}
+    env: dict[str, str] = {}
+    if options.venus:
+        env = dict(VENUS_ENV)
+        icd = Path(f"/usr/share/vulkan/icd.d/virtio_icd.{MACHINE}.json")
+        if icd.exists():
+            env["VK_DRIVER_FILES"] = str(icd)
     exports = "".join(f"export {name}={value}\n" for name, value in env.items())
     write_root(
         "/etc/profile.d/weaselway.sh",
@@ -1969,8 +1989,8 @@ def check_system(ci: bool) -> None:
 def install(options: Options, distro: Distro) -> None:
     if options.desktop not in distro.desktop_packages:
         die(f"{distro.name} has no {options.desktop.value} packages")
-    if options.venus and (not isinstance(distro, Ubuntu) or ARM64):
-        die("--venus works on Ubuntu on x86_64 only")
+    if options.venus and ARM64:
+        die("--venus works on x86_64 only")
     BUILD.mkdir(parents=True, exist_ok=True)
     download_releases(options)
 
