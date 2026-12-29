@@ -18,9 +18,9 @@ Generated-by: LLM
  src/virtio/vulkan/vn_queue.c            |   8 +-
  src/virtio/vulkan/vn_renderer.h         |   2 +
  src/virtio/vulkan/vn_renderer_virtgpu.c |   1 +
- src/virtio/vulkan/vn_sync.c             | 100 ++++++++++++++++++------
+ src/virtio/vulkan/vn_sync.c             | 106 ++++++++++++++++++------
  src/virtio/vulkan/vn_sync.h             |  15 +++-
- 6 files changed, 110 insertions(+), 30 deletions(-)
+ 6 files changed, 115 insertions(+), 31 deletions(-)
 
 diff --git a/src/virtio/vulkan/vn_physical_device.c b/src/virtio/vulkan/vn_physical_device.c
 index 1eb8ff7d4465..77b9b928f829 100644
@@ -118,7 +118,7 @@ index e2739dc946dd..783b445f214b 100644
     info->has_implicit_fencing = false;
  
 diff --git a/src/virtio/vulkan/vn_sync.c b/src/virtio/vulkan/vn_sync.c
-index b5f71bb10c5f..491097055c79 100644
+index b5f71bb10c5f..f89d20670024 100644
 --- a/src/virtio/vulkan/vn_sync.c
 +++ b/src/virtio/vulkan/vn_sync.c
 @@ -319,6 +319,14 @@ vn_GetFenceFdKHR(VkDevice device,
@@ -184,20 +184,25 @@ index b5f71bb10c5f..491097055c79 100644
        sem->permanent.type = VN_SYNC_TYPE_SYNC;
        return vn_renderer_sync_create(dev->renderer, initial_val,
                                       &sem->payload->sync);
-@@ -432,9 +438,10 @@ vn_CreateSemaphore(VkDevice device,
+@@ -432,9 +438,14 @@ vn_CreateSemaphore(VkDevice device,
  
     const struct VkExportSemaphoreCreateInfo *export_info =
        vk_find_struct_const(pCreateInfo->pNext, EXPORT_SEMAPHORE_CREATE_INFO);
 -   sem->sync_fd_export =
-+   sem->sync_export =
-       export_info && (export_info->handleTypes &
+-      export_info && (export_info->handleTypes &
 -                      VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT);
-+                      (VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT |
-+                       VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT));
++   /* FFmpeg asks for exportable timeline semaphores without checking that they
++    * are supported. They live in the renderer like any other.
++    */
++   sem->sync_export =
++      sem->type == VK_SEMAPHORE_TYPE_BINARY && export_info &&
++      (export_info->handleTypes &
++       (VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT |
++        VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT));
  
     VkResult result = vn_semaphore_init_payloads(dev, sem, initial_val, alloc);
     if (result != VK_SUCCESS)
-@@ -443,7 +450,7 @@ vn_CreateSemaphore(VkDevice device,
+@@ -443,7 +454,7 @@ vn_CreateSemaphore(VkDevice device,
     if (sem->type == VK_SEMAPHORE_TYPE_TIMELINE &&
         sem->payload->type == VN_SYNC_TYPE_DEVICE_ONLY &&
         !VN_PERF(NO_SEMAPHORE_FEEDBACK)) {
@@ -206,7 +211,7 @@ index b5f71bb10c5f..491097055c79 100644
  
        result = vn_sync_feedback_init(dev, &sem->feedback, initial_val);
        if (result != VK_SUCCESS)
-@@ -451,7 +458,7 @@ vn_CreateSemaphore(VkDevice device,
+@@ -451,7 +462,7 @@ vn_CreateSemaphore(VkDevice device,
     }
  
     VkSemaphore sem_handle = vn_semaphore_to_handle(sem);
@@ -215,7 +220,7 @@ index b5f71bb10c5f..491097055c79 100644
        vn_async_vkCreateSemaphore(dev->primary_ring, device, pCreateInfo, NULL,
                                   &sem_handle);
     }
-@@ -484,7 +491,7 @@ vn_DestroySemaphore(VkDevice device,
+@@ -484,7 +495,7 @@ vn_DestroySemaphore(VkDevice device,
     if (!sem)
        return;
  
@@ -224,7 +229,7 @@ index b5f71bb10c5f..491097055c79 100644
        vn_async_vkDestroySemaphore(dev->primary_ring, device, semaphore, NULL);
     }
  
-@@ -797,6 +804,31 @@ vn_WaitSemaphores(VkDevice device,
+@@ -797,6 +808,31 @@ vn_WaitSemaphores(VkDevice device,
     return vn_result(dev->instance, result);
  }
  
@@ -256,7 +261,7 @@ index b5f71bb10c5f..491097055c79 100644
  VKAPI_ATTR VkResult VKAPI_CALL
  vn_ImportSemaphoreFdKHR(
     VkDevice device, const VkImportSemaphoreFdInfoKHR *pImportSemaphoreFdInfo)
-@@ -810,6 +842,13 @@ vn_ImportSemaphoreFdKHR(
+@@ -810,6 +846,13 @@ vn_ImportSemaphoreFdKHR(
        VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
     const int fd = pImportSemaphoreFdInfo->fd;
  
@@ -270,7 +275,7 @@ index b5f71bb10c5f..491097055c79 100644
     assert(sync_file);
  
     if (!vn_sync_valid_fd(fd))
-@@ -836,11 +875,24 @@ vn_GetSemaphoreFdKHR(VkDevice device,
+@@ -836,11 +879,24 @@ vn_GetSemaphoreFdKHR(VkDevice device,
        pGetFdInfo->handleType == VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
     struct vn_sync_payload *payload = sem->payload;
  
@@ -298,7 +303,7 @@ index b5f71bb10c5f..491097055c79 100644
        fd = vn_renderer_sync_export_syncobj(dev->renderer, payload->sync,
                                             sync_file);
        vn_renderer_sync_reset(dev->renderer, payload->sync);
-@@ -853,11 +905,11 @@ vn_GetSemaphoreFdKHR(VkDevice device,
+@@ -853,11 +909,11 @@ vn_GetSemaphoreFdKHR(VkDevice device,
        /* transfer ownership of imported sync fd to save a dup */
        fd = payload->fd;
        payload->fd = -1;
