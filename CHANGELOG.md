@@ -25,10 +25,9 @@ release they led to. Weekly nixpkgs updates are not listed.
   data to read, it could take that for a broken connection. Its log then
   shows `BIO_read returned a system error 11: Resource temporarily
   unavailable`. The error is reproduced in a test on Linux, but not in the
-  Windows viewer. The installer now downloads viewer v1.9.1, which has
-  the fix.
-- The images build the viewer on FreeRDP 3.35.0 instead of 3.34.1. The
-  installer still downloads viewer v1.9.1, which is built on 3.34.1.
+  Windows viewer.
+- The images and the installer's viewer, now v1.10.0, are built on FreeRDP
+  3.35.0 instead of 3.34.1.
 - The installer on Arch works again with FreeRDP 3.35.0. That version needs
   no weaselway patch, and the installer then did not install FreeRDP at all,
   so weaselwayd did not build.
