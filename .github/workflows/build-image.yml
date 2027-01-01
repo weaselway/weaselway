@@ -2,11 +2,12 @@
 # amd64 builds on x86_64 runners, arm64 on arm runners, each natively.
 name: Build NixOS-WSL image
 
-# Pushes to dev and main, and pull requests; other branches can be built with
-# workflow_dispatch. Tags are release-image.yml's.
+# Pushes to dev and pull requests; other branches can be built with
+# workflow_dispatch. main only gets commits that dev has built, and tags are
+# release-image.yml's.
 on:
   push:
-    branches: [dev, main]
+    branches: [dev]
   pull_request:
   workflow_dispatch:
   # From update-nixpkgs.yml, with the updated flake.lock as an artifact.

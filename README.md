@@ -1,7 +1,7 @@
 # Weaselway
 
 [![Release](https://img.shields.io/github/v/release/weaselway/weaselway?include_prereleases)](https://github.com/weaselway/weaselway/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/weaselway/weaselway/build-image.yml?branch=main)](https://github.com/weaselway/weaselway/actions/workflows/build-image.yml)
+[![Build](https://img.shields.io/github/actions/workflow/status/weaselway/weaselway/build-image.yml?branch=dev)](https://github.com/weaselway/weaselway/actions/workflows/build-image.yml)
 [![License](https://img.shields.io/github/license/weaselway/weaselway)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/6HG8ac8XWZ)
 
@@ -836,7 +836,7 @@ details.
 ## Development
 
 Work happens on the `dev` branch. Commits, pushes and pull requests go to
-`dev`, and CI builds and tests it like `main`. The weekly nixpkgs update and
+`dev`, and CI builds and tests it there. The weekly nixpkgs update and
 the daily patch ports go to `dev` too. `main` holds the latest
 release and gets no commits of its own: to release, tag the release commit on
 `dev` and fast-forward `main` to it. A plain `git clone` and the flake input

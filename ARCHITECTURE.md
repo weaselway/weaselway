@@ -781,8 +781,8 @@ The shell tests are not part of the build. They need mutter or KWin, D-Bus and, 
 
 Work happens on the `dev` branch, and `main` holds the latest release (see
 [Development](README.md#development)).
-[build-image.yml](.github/workflows/build-image.yml) runs on pushes to `dev` and `main` and on pull
-requests.
+[build-image.yml](.github/workflows/build-image.yml) runs on pushes to `dev` and on pull requests.
+It does not run on `main`, which only gets commits that `dev` has built.
 [release-image.yml](.github/workflows/release-image.yml) runs on `v*` tags and attaches
 `nixos-weaselway-<desktop>-<arch>-<tag>.wsl` to the release, for the desktops `gnome` and `plasma`
 and the architectures `amd64` and `arm64`. Both use the composite action
