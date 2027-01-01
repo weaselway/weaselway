@@ -13,12 +13,12 @@ release they led to. Weekly nixpkgs updates are not listed.
   it stops with ``version `OPENSSL_3.6.0' not found``.
 - weaselway no longer builds on NixOS 26.05: a system with a nixpkgs of its
   own needs one with Mesa 26.3 or newer.
-- The installer on Arch builds Mesa 26.3.3 instead of 26.3.2, with the same
-  weaselway changes.
+- The installer builds Mesa 26.3.3 on Arch and Fedora 45, with the same
+  weaselway changes. Fedora 45 has moved from Mesa 26.2 to 26.3.
 - OpenGL on d3d12 gets fixes from upstream Mesa for stream output
   (transform feedback), query results, `gl_PrimitiveID` when drawing quads,
   and copies of multisampled stencil buffers that flip the image. Mesa
-  26.3.3 has them, and the Mesa 26.2 builds (Ubuntu and Fedora) get them as
+  26.3.3 has them, and the Mesa 26.2 build for Ubuntu 26.04 gets them as
   backports.
 - The viewer no longer closes a working connection now and then. When it
   sent mouse or keyboard input at the moment another thread found no new
@@ -35,7 +35,6 @@ release they led to. Weekly nixpkgs updates are not listed.
   old name still works, and `nixos-rebuild` warns about it.
 - New option `weaselway.mesaExtensionOverrides`: OpenGL extensions that Mesa
   reports or hides, whatever the driver supports.
-
 - New option `weaselway.wulkan.enable` (experimental, NixOS on x86_64):
   the desktop renders with the Windows Vulkan driver through wulkan, and the
   viewer draws the compositor's frames without a copy. GNOME, Plasma, niri
