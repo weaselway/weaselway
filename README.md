@@ -94,6 +94,12 @@ system you already have, see
 [distro/README.md](distro/README.md) installs it into an Ubuntu, Fedora, Arch
 Linux or CachyOS distro instead.
 
+By default, programs draw with the Windows Direct3D 12 driver. On x86_64 they
+can use the Windows Vulkan driver instead, through
+[wulkan](https://github.com/weaselway/wulkand) (experimental, see the
+[limitations](#limitations)). Turn it on with `weaselway.wulkan.enable` in the
+NixOS configuration, or with the installer's option `--venus`.
+
 ### From the image
 
 1. Download `nixos-weaselway-gnome-amd64-<version>.wsl` or
@@ -809,6 +815,9 @@ viewer's hotkeys.
 - HDR has been tested on an Intel GPU only. After Windows turns HDR off and
   on again, GNOME stays in SDR: turn HDR on again in its display settings.
   niri has no HDR output.
+- wulkan (`weaselway.wulkan.enable`, or `--venus` in the installer) is
+  experimental. It has been tested on one Intel GPU only. Video decoding on the
+  GPU does not work with it, and only one running distro at a time can use it.
 
 [Known issues](ARCHITECTURE.md#known-issues) in ARCHITECTURE.md has the
 details.

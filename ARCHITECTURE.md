@@ -1023,6 +1023,9 @@ when working on the code.
   place of those in the LLVM 14 that Intel's shader compiler brings. Mesa cannot fix this. The
   blender.org build hides its LLVM symbols and works. nixpkgs' Blender with `--gpu-backend vulkan`
   is untested.
+- wulkan ([0043](docs/adr/0043-render-through-wulkan.md)) has no video decoding on the GPU. All WSL
+  distros share one kernel and one vsock port, so only one running distro at a time can use it. It
+  has been tested with one Intel GPU, and with HDR only on a simulated HDR monitor.
 - HDR ([0042](docs/adr/0042-hdr-follows-windows.md)):
   - dxgdrm sets `hotplug_mode_update`, so mutter keeps its current configuration on a hotplug
     instead of the saved one. After Windows turns HDR off and on, GNOME stays in SDR until the user
