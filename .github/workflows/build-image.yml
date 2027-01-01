@@ -39,12 +39,10 @@ jobs:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
-        name: [kernel, viewer, mesa-freerdp, gnome, plasma]
+        name: [kernel-viewer, mesa-freerdp, gnome, plasma]
         include:
-          - name: kernel
-            attrs: .#dxgdrm-all
-          - name: viewer
-            attrs: .#weaselway-viewer
+          - name: kernel-viewer
+            attrs: .#dxgdrm-all .#weaselway-viewer
           - name: mesa-freerdp
             attrs: .#weaselway-mesa .#weaselwayd
           - name: gnome
@@ -72,7 +70,8 @@ jobs:
           ATTRS: ${{ matrix.attrs }}
         run: |
           read -ra attrs <<< "${ATTRS}"
-          nix build --print-build-logs --no-link "${attrs[@]}"
+          # One broken package still leaves the others in the cache.
+          nix build --print-build-logs --keep-going --no-link "${attrs[@]}"
 
   build:
     needs: packages
@@ -153,14 +152,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Hyprland links aquamarine, so it builds both.
-        package: [hyprland, weaselway-mesa-wulkan]
-        config: [wsl-gnome, wsl-gnome-unstable]
         include:
-          # The same on both channels.
-          - package: weaselway-wulkan
-            config: wsl-gnome
-    name: ${{ matrix.package }} (${{ matrix.config }})
+          # Hyprland links aquamarine, so it builds both. wulkan is the same
+          # on both channels.
+          - config: wsl-gnome
+            packages: hyprland weaselway-mesa-wulkan weaselway-wulkan
+          - config: wsl-gnome-unstable
+            packages: hyprland weaselway-mesa-wulkan
+    name: extra (${{ matrix.config }})
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
@@ -176,7 +175,11 @@ jobs:
         with:
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: Build ${{ matrix.package }}
+      - name: Build ${{ matrix.packages }}
         env:
-          ATTR: nixosConfigurations.${{ matrix.config }}.pkgs.${{ matrix.package }}
-        run: nix build --print-build-logs --no-link ".#${ATTR}"
+          CONFIG: ${{ matrix.config }}
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          read -ra packages <<< "${PACKAGES}"
+          nix build --print-build-logs --keep-going --no-link \
+            "${packages[@]/#/.#nixosConfigurations.${CONFIG}.pkgs.}"

@@ -791,10 +791,9 @@ amd64 on the `ubuntu-26.04` runner, arm64 natively on `ubuntu-26.04-arm`. They s
 [.github/actions/setup-nix](.github/actions/setup-nix). actionlint does not know the runner label
 yet, but it exists.
 
-- Before the images, build-image.yml builds what cache.nixos.org lacks in one job per part and
-  architecture: the
-  kernel trees with dxgdrm, the Windows viewer, mesa with weaselwayd's freerdp, and the patched
-  GNOME and Plasma packages. Each pushes to Cachix, and the image jobs only download them. The
+- Before the images, build-image.yml builds what cache.nixos.org lacks in four jobs per
+  architecture: the kernel trees with dxgdrm and the Windows viewer, mesa with weaselwayd's
+  freerdp, the patched GNOME packages, and the patched Plasma packages. Each pushes to Cachix, and the image jobs only download them. The
   viewer is built with llvm-mingw, a prebuilt toolchain the freerdp flake downloads, so no job
   compiles a compiler.
 - The images of a build run are kept as artifacts for one day, the shortest GitHub allows.
@@ -804,9 +803,10 @@ yet, but it exists.
   from wsl-kernel with a nixpkgs of their own, so both channels share them
   ([ADR 0032](docs/adr/0032-stable-and-unstable-nixpkgs.md)). Updating `nixpkgs` does not rebuild
   the kernel trees.
-- The `extra` jobs build what no image has, for amd64: on both channels, Hyprland with the patched
+- The `extra` jobs, one per channel, build what no image has, for amd64: Hyprland with the patched
   aquamarine ([ADR 0030](docs/adr/0030-hyprland-follows-the-window-size.md)) and Mesa for
-  `weaselway.wulkan` ([ADR 0043](docs/adr/0043-render-through-wulkan.md)), and once wulkan itself. They
+  `weaselway.wulkan` ([ADR 0043](docs/adr/0043-render-through-wulkan.md)). The stable one also
+  builds wulkan itself, which is the same on both channels. They
   fill the cache and notice when a nixpkgs update breaks those patches.
 - [update-nixpkgs.yml](.github/workflows/update-nixpkgs.yml) runs `nix flake update nixpkgs` on
   Fridays and `nix flake update nixpkgs-unstable` on Saturdays, calls build-image.yml with the
