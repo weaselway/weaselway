@@ -335,8 +335,8 @@ slow.
 With `--venus`, the distro renders with the Windows Vulkan driver through
 [wulkan](https://github.com/weaselway/wulkand) instead of d3d12, as
 `weaselway.wulkan.enable` does on NixOS: Mesa's Venus driver for Vulkan, and
-Zink on it for OpenGL. It is experimental, tested on Ubuntu 26.10, Fedora 45
-and Arch with one Intel GPU, and needs x86_64. Video decoding on the GPU does
+Zink on it for OpenGL. It is experimental, tested on Ubuntu 26.04 and 26.10,
+Fedora 45 and Arch with one Intel GPU, and needs x86_64. Video decoding on the GPU does
 not work with it.
 
 ```sh
@@ -355,7 +355,8 @@ extension. Only one running distro at a time can use wulkan.
 
 With Hyprland, add `hl.config({ cursor = { use_cpu_buffer = 1 } })` to your
 `hyprland.lua`. Without it, Hyprland draws the cursor into the picture and
-sends a frame for every mouse move.
+sends a frame for every mouse move. Ubuntu 26.04's Hyprland reads
+`hyprland.conf` instead: there, add `cursor:use_cpu_buffer = 1`.
 
 ## Bluetooth
 

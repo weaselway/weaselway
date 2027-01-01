@@ -934,6 +934,12 @@ class Ubuntu(Distro):
         # that are missing, and dh_missing on files no package takes.
         for package in ("mesa-opencl-icd", "mesa-drm-shim", "mesa-teflon-delegate"):
             (debian / f"{package}.install").write_text("")
+        if venus:
+            # Mesa's own copy of wayland-protocols installs itself too.
+            (debian / "not-installed").write_text(
+                "usr/include/wayland-protocols\nusr/share/wayland-protocols\n"
+                "usr/share/pkgconfig/wayland-protocols.pc\n"
+            )
         with (debian / "mesa-vulkan-drivers.install").open("a") as install:
             install.write("usr/bin/spirv2dxil\nusr/lib/*/libspirv_to_dxil.*\n")
 
@@ -973,6 +979,7 @@ class Ubuntu(Distro):
             (debian,) = work.glob("*.debian.tar.xz")
             run("tar", "-xf", debian, "-C", "mesa", cwd=work)
             fetch_venus_protocol(work / "mesa")
+            fetch_wayland_protocols(work / "mesa")
         elif package == "mesa":
             (orig,) = work.glob("*.orig.tar.xz")
             mesa_tarball(mesa_rev(version), orig, "mesa")
@@ -1320,6 +1327,25 @@ def fetch_venus_protocol(mesa: Path) -> None:
     # git clean keeps a repository inside another one.
     shutil.rmtree(target, ignore_errors=True)
     run("git", "clone", "-q", "--depth", "1", "--branch", git["revision"], git["url"], target)
+
+
+def fetch_wayland_protocols(mesa: Path) -> None:
+    """Puts Mesa's wayland-protocols in place, for Ubuntu 26.04: its own is too old for Mesa 26.3.
+
+    Meson takes the distro's where that is new enough.
+    """
+    wrap = configparser.ConfigParser()
+    wrap.read(mesa / "subprojects" / "wayland-protocols.wrap")
+    file = wrap["wrap-file"]
+    url = file["source_url"]
+    archive = BUILD / file["source_filename"]
+    download(url, archive, f"{url} does not exist")
+    if sha256(archive) != file["source_hash"]:
+        die(f"{url} does not have the expected sha256 {file['source_hash']}")
+    run("tar", "-xf", archive, "-C", mesa / "subprojects")
+    # Ubuntu 26.04's wayland-scanner does not know all attributes and would fail.
+    headers = mesa / "subprojects" / file["directory"] / "include" / "wayland-protocols" / "meson.build"
+    headers.write_text(substitute(r"'--strict',", "", headers.read_text(), "wayland-protocols' meson.build"))
 
 
 def fetch_mesa(rev: str) -> Path:
