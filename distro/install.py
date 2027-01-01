@@ -1418,8 +1418,7 @@ def fetch_flatpak_mesa(venus: bool) -> Path:
 
 
 def install_flatpak_extensions(options: Options) -> None:
-    # CI builds the extension for d3d12 only.
-    tarballs = None if options.venus else download_flatpak_tarballs()
+    tarballs = download_flatpak_tarballs(options.venus)
     step(f"{'Installing' if tarballs else 'Building'} the Flatpak GL extension for {', '.join(FLATPAK_BRANCHES)}")
     # Flatpak apps bring their own Mesa, without d3d12. This builds ours in the
     # SDK of each runtime branch, against its libraries, and installs it as an
@@ -1454,18 +1453,20 @@ def flatpak_commits() -> list[str]:
     """The commits whose CI build of the extension matches this checkout, newest first.
 
     The extension depends only on this file (the Mesa revision, libedit and
-    the build script), so every commit back to its last change qualifies.
-    None if this file has local changes or the checkout is not a git one.
+    the build script) and, with --venus, on the Mesa patches, so every commit
+    back to their last change qualifies. Empty if they have local changes or
+    the checkout is not a git one.
     """
     git = ("git", "-C", REPO)
-    if run(*git, "diff", "--quiet", "HEAD", "--", "distro/install.py", check=False, capture=True).returncode:
+    sources = ("distro/install.py", "patches/mesa")
+    if run(*git, "diff", "--quiet", "HEAD", "--", *sources, check=False, capture=True).returncode:
         return []
-    last = output(*git, "rev-list", "-n1", "--first-parent", "HEAD", "--", "distro/install.py")
+    last = output(*git, "rev-list", "-n1", "--first-parent", "HEAD", "--", *sources)
     commits = output(*git, "rev-list", "--first-parent", "HEAD").split()
     return commits[: commits.index(last) + 1]
 
 
-def download_flatpak_tarballs() -> Path | None:
+def download_flatpak_tarballs(venus: bool) -> Path | None:
     """Downloads the extension CI built for this checkout; None if there is none."""
     registry = f"https://ghcr.io/v2/{FLATPAK_GL_IMAGE}"
     accept = {"Accept": "application/vnd.oci.image.manifest.v1+json"}
@@ -1475,7 +1476,7 @@ def download_flatpak_tarballs() -> Path | None:
         for commit in flatpak_commits():
             layers = {}
             for branch in FLATPAK_BRANCHES:
-                tag = f"{branch}-{ASSET_ARCH}-{commit}"
+                tag = f"{branch}-{ASSET_ARCH}{'-venus' if venus else ''}-{commit}"
                 request = urllib.request.Request(f"{registry}/manifests/{tag}", headers=auth | accept)
                 try:
                     with urllib.request.urlopen(request) as response:
@@ -1502,20 +1503,20 @@ def download_flatpak_tarballs() -> Path | None:
     return None
 
 
-def build_flatpak_tarball(branch: str, jobs: int, quick_build: bool) -> None:
+def build_flatpak_tarball(branch: str, jobs: int, quick_build: bool, venus: bool) -> None:
     """Builds the GL extension for one branch into a tarball, for CI."""
     step(f"Building the Flatpak GL extension for {branch}")
     if not shutil.which("flatpak"):
         die("flatpak is not installed")
     BUILD.mkdir(parents=True, exist_ok=True)
-    stage = build_flatpak_extension(fetch_mesa(MESA_REVS[FLATPAK_MESA_SERIES]), branch, jobs, quick_build)
+    stage = build_flatpak_extension(fetch_flatpak_mesa(venus), branch, jobs, quick_build, venus)
     tarball = BUILD / f"flatpak-gl-{branch}.tar.xz"
     with tarfile.open(tarball, "w:xz") as tar:
         tar.add(stage, arcname=".")
     print(tarball)
 
 
-def build_flatpak_extension(source: Path, branch: str, jobs: int, quick_build: bool, venus: bool = False) -> Path:
+def build_flatpak_extension(source: Path, branch: str, jobs: int, quick_build: bool, venus: bool) -> Path:
     """Builds Mesa in the SDK of a runtime branch; returns the extension's files."""
     sudo("flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
     sudo("flatpak", "install", "-y", "--noninteractive", "--or-update", "flathub", f"org.freedesktop.Sdk//{branch}")
@@ -2058,7 +2059,7 @@ def main(argv: Sequence[str]) -> int:
     args = parser.parse_args(argv)
     try:
         if args.flatpak_only:
-            build_flatpak_tarball(args.flatpak_only, args.jobs, args.quick_build)
+            build_flatpak_tarball(args.flatpak_only, args.jobs, args.quick_build, args.venus)
             return 0
         check_system(ci=bool(args.ci_kernel))
         distro = detect_distro()

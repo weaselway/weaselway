@@ -57,7 +57,7 @@ jobs:
   # The Flatpak GL extension builds in the Flatpak SDK, not against the
   # distro, so one Linux runner per runtime branch and architecture builds it
   # for all and pushes it to the GitHub container registry, tagged with the
-  # commit.
+  # commit. --venus has an extension of its own, on amd64 only.
   flatpak:
     runs-on: ${{ matrix.platform.runner }}
     permissions:
@@ -69,6 +69,7 @@ jobs:
         branch: ['25.08', '26.08']
         platform:
           - { runner: ubuntu-26.04, arch: amd64 }
+          - { runner: ubuntu-26.04, arch: amd64-venus, option: --venus }
           - { runner: ubuntu-26.04-arm, arch: arm64 }
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +85,7 @@ jobs:
       - name: Build the extension
         env:
           XDG_CACHE_HOME: ${{ runner.temp }}
-        run: distro/install.py --flatpak-only ${{ matrix.branch }}
+        run: distro/install.py --flatpak-only ${{ matrix.branch }} ${{ matrix.platform.option }}
       - uses: oras-project/setup-oras@v2
       - name: Push the extension
         working-directory: ${{ runner.temp }}/weaselway-build
@@ -118,14 +119,14 @@ jobs:
         include:
           - { distro: Ubuntu-26.04, desktop: gnome, flatpak: --flatpak, patched: mutter-common, mesa: libgl1-mesa-dri }
           - { distro: Ubuntu-26.04, desktop: kde, flatpak: --no-flatpak, patched: kwin-wayland, mesa: libgl1-mesa-dri }
-          - { distro: Ubuntu-26.04, desktop: hyprland, venus: --venus, flatpak: --no-flatpak, patched: hyprland, mesa: libgl1-mesa-dri }
+          - { distro: Ubuntu-26.04, desktop: hyprland, venus: --venus, flatpak: --flatpak, patched: hyprland, mesa: libgl1-mesa-dri }
           - { distro: FedoraLinux-45, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa-dri-drivers }
           - { distro: FedoraLinux-45, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa-dri-drivers }
-          - { distro: FedoraLinux-45, desktop: niri, venus: --venus, flatpak: --no-flatpak, patched: '', mesa: mesa-dri-drivers }
+          - { distro: FedoraLinux-45, desktop: niri, venus: --venus, flatpak: --flatpak, patched: '', mesa: mesa-dri-drivers }
           - { distro: archlinux, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa }
           - { distro: archlinux, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa }
           - { distro: archlinux, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: mesa }
-          - { distro: archlinux, desktop: niri, venus: --venus, flatpak: --no-flatpak, patched: '', mesa: mesa }
+          - { distro: archlinux, desktop: niri, venus: --venus, flatpak: --flatpak, patched: '', mesa: mesa }
     env:
       DISTRO: ${{ matrix.distro }}
       # The ccache directory of the last run of this job, as a tar file.
@@ -282,7 +283,7 @@ jobs:
           ls ~/.cache/weaselway-build/flatpak-gl/flatpak-gl-{25.08,26.08}.tar.xz
           # The extensions and the binds prep-session.sh makes for them.
           for EXT in /var/lib/flatpak/extension/org.freedesktop.Platform.GL.host/x86_64/{25.08,26.08}; do
-            ls "${EXT}"/lib/libgallium-*.so "${EXT}/vulkan/icd.d/dzn_icd.x86_64.json"
+            ls "${EXT}"/lib/libgallium-*.so "${EXT}/vulkan/icd.d/${{ matrix.venus && 'virtio' || 'dzn' }}_icd.x86_64.json"
             sudo nsenter -t 1 -m mountpoint "${EXT}/wsl/lib"
           done
           EOF

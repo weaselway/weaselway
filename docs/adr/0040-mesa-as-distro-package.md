@@ -55,8 +55,9 @@ Fedora 45 was asked for as a third distro. Its repositories have Mesa
   offers GNOME and Plasma.
 - A rerun removes `/opt/weaselway/mesa` and its `ld.so.conf.d` file and
   manifest link, which earlier versions installed.
-- The Flatpak GL extension still builds the fork's 26.2 branch with meson,
-  since it builds inside the freedesktop SDK, not for the distro.
+- The Flatpak GL extension still builds the fork's 26.2 branch (26.3 with
+  `--venus`) with meson, since it builds inside the freedesktop SDK, not for
+  the distro.
 
 ## Consequences
 

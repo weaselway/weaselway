@@ -701,7 +701,8 @@ With `--bluetooth` the script installs the Bluetooth modules from `nix/bluetooth
 which `release-image.yml` attaches to every release as `wsl-bluetooth-<kernel>.tar.gz`, and loads
 them with `weaselway-bluetooth.service` like the NixOS module does.
 
-With `--flatpak` the script builds the Mesa fork's 26.2 branch in each `org.freedesktop.Sdk`
+With `--flatpak` the script builds the Mesa fork's 26.2 branch (with `--venus` the 26.3 branch and
+the patches in `patches/mesa`) in each `org.freedesktop.Sdk`
 branch in `FLATPAK_BRANCHES` and installs it as the unmaintained GL extension
 `org.freedesktop.Platform.GL.host` in `/var/lib/flatpak/extension`, which Flatpak activates for
 every app and prefers over `GL.default`. A sandbox has no `/dev/dxg` and no `/usr/lib/wsl`, so
@@ -827,11 +828,12 @@ yet, but it exists.
   its older cache entries, so each job keeps one entry of 60 MB to 0.9 GB. A separate Linux job
   per Flatpak runtime branch and architecture runs `install.py --flatpak-only <branch>`, which
   builds only the Flatpak GL extension. It pushes the tarball to `ghcr.io/weaselway/flatpak-gl`,
-  tagged `<branch>-<arch>-<commit>`. With `--flatpak`, `install.py` downloads both tarballs of
+  tagged `<branch>-<arch>-<commit>`. Two more jobs build the extension for `--venus`, tagged
+  `<branch>-amd64-venus-<commit>`. With `--flatpak`, `install.py` downloads both tarballs of
   its architecture from there without a login, for users and for the CI jobs alike. The extension
-  depends only on `install.py`, so the script takes the newest commit with a build, from its
-  checkout's HEAD back to the last change of `install.py`. It builds the extension itself if
-  `install.py` has local changes or no such build exists. The CI jobs check that they downloaded
+  depends only on `install.py` and `patches/mesa`, so the script takes the newest commit with a
+  build, from its checkout's HEAD back to their last change. It builds the extension itself if
+  they have local changes or no such build exists. The CI jobs check that they downloaded
   it.
 - Windows on Arm runners have no WSL2, so the `install-arm64` job in the same workflow runs
   `install.py` for GNOME with `--flatpak` directly on the `ubuntu-26.04-arm` runner. Its

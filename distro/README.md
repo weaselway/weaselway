@@ -311,9 +311,9 @@ Flatpak apps run on a runtime with its own Mesa, which has no d3d12 driver,
 and in a sandbox without `/dev/dxg` and WSL's libraries. With `--flatpak`,
 the script installs weaselway's Mesa built against the freedesktop runtimes
 `25.08` and `26.08`, which most current apps are based on. CI builds it for
-each push to `main` that changes the script, and the script downloads that
-build from `ghcr.io/weaselway/flatpak-gl`. If the script has local changes or
-CI has no build for it, the script builds Mesa itself. It installs the result
+each push that changes the script or the Mesa patches, and the script
+downloads that build from `ghcr.io/weaselway/flatpak-gl`. If either has local
+changes or CI has no build for them, the script builds Mesa itself. It installs the result
 as the local GL extension `org.freedesktop.Platform.GL.host`, which Flatpak
 prefers over the runtime's Mesa. At boot, `weaselway-prep.service` creates
 `/dev/dri/dxg`, a copy of `/dev/dxg` that apps with GPU access see, and binds
@@ -346,8 +346,8 @@ not work with it.
 wulkan needs Mesa 26.3. Fedora 45 and Arch have it; on Ubuntu the script
 builds the Mesa fork's 26.3 release in Ubuntu's packaging. It downloads the
 wulkan kernel module, `wulkand` and `wulkan-host.exe` from GitHub releases.
-The services `wulkand` and `wulkan-host` run them. With `--flatpak` it builds
-the Flatpak extension here, which takes about 15 minutes.
+The services `wulkand` and `wulkan-host` run them. With `--flatpak` it
+downloads a Flatpak extension built for wulkan.
 
 Give `--venus` on every run: a run without it switches the distro back to
 d3d12. Give `--flatpak` then too, or the Flatpak apps keep the wulkan
