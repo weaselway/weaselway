@@ -8,6 +8,9 @@ name: Distro install script
 
 on:
   push:
+    # main only gets commits that dev has tested, but a branch can read no
+    # other branch's compiler caches than main's: its run stores them for
+    # update-patches.yml's branches.
     branches: [dev, main]
     # What install.py installs; README-only pushes would just recompile Mesa.
     paths:
@@ -20,6 +23,7 @@ on:
       - environment.d/**
       - pipewire/**
       - .github/workflows/distro-install.yml
+      - '!**/*.md'
   workflow_dispatch:
 
 permissions:

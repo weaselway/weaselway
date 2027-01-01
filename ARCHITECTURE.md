@@ -815,7 +815,9 @@ yet, but it exists.
 - [distro-install.yml](.github/workflows/distro-install.yml) runs `distro/install.py` with
   `--quick-build` (no optimization) in fresh Ubuntu 26.04, Fedora 45 and Arch Linux distros, once
   per desktop, on `windows-2025` runners, restarts WSL and checks what the script set up.
-  It runs on pushes to `dev` and `main` that change what the script installs. The runner has no
+  It runs on pushes to `dev` and `main` that change what the script installs. The runs on `main`
+  store the compiler caches for the patch port branches, because a branch can read only its own
+  caches and those of `main`. The runner has no
   GPU, so it tests the install and the preparation at boot, not a session on the viewer. Each job keeps a
   ccache (a compiler cache that reuses an object file when the source, the headers and the flags
   are the same) in the GitHub Actions cache, so the packages are still rebuilt on every run, but
