@@ -3,7 +3,7 @@
 Notable changes per release. Pre-releases (`-rcN`) are folded into the
 release they led to. Weekly nixpkgs updates are not listed.
 
-## Unreleased
+## v1.15.0 - 2027-01-01
 
 - The images are built on NixOS 26.11 instead of 26.05. An installed image
   moves to 26.11 with its next `nix flake update`; leave
