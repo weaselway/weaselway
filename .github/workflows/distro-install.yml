@@ -113,18 +113,19 @@ jobs:
       fail-fast: false
       matrix:
         # patched: a package install.py rebuilds for the desktop, if any; mesa:
-        # one of the Mesa packages it rebuilds.
+        # one of the Mesa packages it rebuilds. One job per distro installs
+        # wulkan instead of dxgdrm: its Mesa is another build of the packages.
         include:
           - { distro: Ubuntu-26.04, desktop: gnome, flatpak: --flatpak, patched: mutter-common, mesa: libgl1-mesa-dri }
           - { distro: Ubuntu-26.04, desktop: kde, flatpak: --no-flatpak, patched: kwin-wayland, mesa: libgl1-mesa-dri }
-          - { distro: Ubuntu-26.04, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: libgl1-mesa-dri }
+          - { distro: Ubuntu-26.04, desktop: hyprland, venus: --venus, flatpak: --no-flatpak, patched: hyprland, mesa: libgl1-mesa-dri }
           - { distro: FedoraLinux-45, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa-dri-drivers }
           - { distro: FedoraLinux-45, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa-dri-drivers }
-          - { distro: FedoraLinux-45, desktop: niri, flatpak: --no-flatpak, patched: '', mesa: mesa-dri-drivers }
+          - { distro: FedoraLinux-45, desktop: niri, venus: --venus, flatpak: --no-flatpak, patched: '', mesa: mesa-dri-drivers }
           - { distro: archlinux, desktop: gnome, flatpak: --flatpak, patched: mutter, mesa: mesa }
           - { distro: archlinux, desktop: kde, flatpak: --no-flatpak, patched: kwin, mesa: mesa }
           - { distro: archlinux, desktop: hyprland, flatpak: --no-flatpak, patched: hyprland, mesa: mesa }
-          - { distro: archlinux, desktop: niri, flatpak: --no-flatpak, patched: '', mesa: mesa }
+          - { distro: archlinux, desktop: niri, venus: --venus, flatpak: --no-flatpak, patched: '', mesa: mesa }
     env:
       DISTRO: ${{ matrix.distro }}
       # The ccache directory of the last run of this job, as a tar file.
@@ -202,7 +203,7 @@ jobs:
           ccache -z
           for WRAPPERS in /usr/lib/ccache/bin /usr/lib64/ccache /usr/lib/ccache; do [ -d "\${WRAPPERS}" ] && break; done
           START=\$(date +%s)
-          PATH="\${WRAPPERS}:\${PATH}" ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.flatpak }} --no-bluetooth --quick-build
+          PATH="\${WRAPPERS}:\${PATH}" ./weaselway/distro/install.py --desktop ${{ matrix.desktop }} ${{ matrix.venus }} ${{ matrix.flatpak }} --no-bluetooth --quick-build
           ccache -s
           ccache --evict-older-than "\$(( \$(date +%s) - START ))s"
           ccache -s | grep 'Cache size'
@@ -236,7 +237,7 @@ jobs:
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           systemctl is-system-running --wait || systemctl --failed
           systemctl status --no-pager weaselway-prep.service
-          grep '^dxgdrm ' /proc/modules
+          grep "^${{ matrix.venus && 'wulkan' || 'dxgdrm' }} " /proc/modules
           # llvmpipe here, but from the Mesa install.py built.
           eglinfo -B -p surfaceless | grep -i 'renderer'
           # It needs a GPU behind dxgdrm and exits without one.
@@ -259,6 +260,18 @@ jobs:
           done
           test ! -e /opt/weaselway/mesa
           if [ "${{ matrix.desktop }}" = niri ]; then niri validate -c /etc/niri/config.kdl; fi
+          EOF
+
+      # wulkand waits for wulkan-host.exe, which ends right away: the runner has
+      # no Vulkan driver.
+      - name: Check wulkan
+        if: matrix.venus
+        run: |
+          wsl -d "${DISTRO}" -- bash -euxs <<'EOF'
+          systemctl is-active wulkand.service
+          systemctl is-enabled wulkan-host.service
+          . /etc/profile.d/weaselway.sh
+          ls "${VK_DRIVER_FILES}"
           EOF
 
       - name: Check the Flatpak GL extensions
